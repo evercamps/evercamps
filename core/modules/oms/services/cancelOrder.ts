@@ -6,7 +6,6 @@ import {
   PoolClient,
   rollback,
   select,
-  del,
   startTransaction
 } from '@evershop/postgres-query-builder';
 import { error } from '../../../lib/log/logger.js';
@@ -53,62 +52,55 @@ async function updateShipmentStatusToCancel(
   await updateShipmentStatus(orderID, 'canceled', connection);
 }
 
-async function reStockAfterCancel(orderID: number, connection: PoolClient) {
-  const orderItems = await select()
-    .from('order_item')
-    .where('order_item_order_id', '=', orderID)
-    .execute(connection, false);
-
-  await Promise.all(
-    orderItems.map(async (orderItem) => {
-      await execute(
-        connection,
-        `UPDATE product_inventory SET qty = qty + ${orderItem.qty} WHERE product_inventory_product_id = ${orderItem.product_id}`
-      );
-    })
+/**
+ * Gives the order's seats back: deletes its inventory_reservation rows (what
+ * the availability check counts) and, like the order-placed trigger, restores
+ * the legacy product_inventory.qty only for products that manage stock.
+ */
+export async function releaseOrderSeats(
+  orderID: number,
+  connection: PoolClient
+) {
+  await execute(
+    connection,
+    `DELETE FROM inventory_reservation WHERE order_id = ${Number(orderID)}`
+  );
+  await execute(
+    connection,
+    `UPDATE product_inventory pi
+     SET qty = pi.qty + oi.qty
+     FROM (
+       SELECT product_id, SUM(qty) AS qty
+       FROM order_item
+       WHERE order_item_order_id = ${Number(orderID)}
+       GROUP BY product_id
+     ) oi
+     WHERE pi.product_inventory_product_id = oi.product_id
+       AND pi.manage_stock = TRUE`
   );
 }
 
-async function removeRegistrationsAndParticipants(
+/**
+ * Cancels exactly the registrations linked to the order through
+ * order_item_registration.registration_id. Nothing is matched by name and
+ * nothing is deleted: the registration, its order link and the participant
+ * stay, so the order still shows who it was for (GLOSSARY: Cancelled
+ * registration).
+ */
+export async function cancelOrderRegistrations(
   orderID: number,
   connection: PoolClient
-) {  
-  const orderItemRegs = await select()
-  .from('order_item_registration')
-  .leftJoin('order_item')
-  .on('order_item.order_item_id', '=', 'order_item_registration.order_item_id')
-  .and('order_item.order_item_order_id', '=', orderID)
-  .execute(connection, false);
-
-  if (orderItemRegs.length === 0) {
-    return;
-  }
-
-  for (const reg of orderItemRegs) {
-    const participant = await select()
-      .from('participant')
-      .where('first_name', '=', reg.first_name)
-      .and('last_name', '=', reg.last_name)
-      .load(connection, false);
-
-    if (participant) {
-      await del('registration')
-        .where('registration_participant_id', '=', participant.participant_id)
-        .and('registration_product_id', '=', reg.product_id)
-        .execute(connection);
-      
-      const remainingRegs = await select()
-        .from('registration')
-        .where('registration_participant_id', '=', participant.participant_id)
-        .execute(connection, false);
-
-      if (remainingRegs.length === 0) {
-        await del('participant')
-          .where('participant_id', '=', participant.participant_id)
-          .execute(connection);
-      }
-    }
-  }  
+) {
+  await execute(
+    connection,
+    `UPDATE registration r
+     SET status = 'canceled', canceled_at = NOW()
+     FROM order_item_registration oir
+     JOIN order_item oi ON oi.order_item_id = oir.order_item_id
+     WHERE oi.order_item_order_id = ${Number(orderID)}
+       AND oir.registration_id = r.registration_id
+       AND r.status <> 'canceled'`
+  );
 }
 
 async function addCancellationActivity(
@@ -159,8 +151,8 @@ async function cancelOrder(uuid: string, reason: string | undefined) {
       reason,
       connection
     );
-    await hookable(reStockAfterCancel, { order })(order.order_id, connection);
-    await hookable(removeRegistrationsAndParticipants, { order })(
+    await hookable(releaseOrderSeats, { order })(order.order_id, connection);
+    await hookable(cancelOrderRegistrations, { order })(
       order.order_id,
       connection
     );

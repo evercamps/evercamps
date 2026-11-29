@@ -31,7 +31,9 @@ function addressOf(row: any, prefix: string) {
 }
 
 export async function collectAttestCandidates(year: number): Promise<CollectedYear> {
-  // 1. Registrations on registration products (eligible or not).
+  // 1. Registrations on registration products (eligible or not). Cancelled
+  // registrations are skipped before anything else, even with an override
+  // amount; attests already sent get a cancellation line via corrections.ts.
   const registrations = await query(
     `SELECT r.registration_id, r.created_at, r.registration_product_id, r.product_variant_id,
             p.participant_id, p.first_name, p.last_name, p.birth_date, p.customer_id AS participant_customer_id,
@@ -42,7 +44,8 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
      JOIN participant p ON p.participant_id = r.registration_participant_id
      JOIN product pr ON pr.product_id = r.registration_product_id AND pr.manage_registrations
      LEFT JOIN product_description pd ON pd.product_description_product_id = pr.product_id
-     LEFT JOIN product_variant pv ON pv.product_variant_id = r.product_variant_id`
+     LEFT JOIN product_variant pv ON pv.product_variant_id = r.product_variant_id
+     WHERE r.status = 'active'`
   );
   if (registrations.length === 0) {
     return { year, candidates: [], notEligible: [] };

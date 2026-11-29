@@ -97,7 +97,9 @@ async function customerRegistrations(customerId: number, participantId?: number)
   query
     .leftJoin('product_variant')
     .on('product_variant.product_variant_id', '=', 'registration.product_variant_id');
-  const where = query.where('participant.customer_id', '=', customerId);
+  const where = query
+    .where('participant.customer_id', '=', customerId)
+    .and('registration.status', '=', 'active');
   if (participantId) {
     where.and('participant.participant_id', '=', participantId);
   }
