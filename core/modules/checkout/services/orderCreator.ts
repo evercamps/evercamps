@@ -5,7 +5,6 @@ import {
   PoolClient,
   rollback,
   select,
-  sql,
   startTransaction,
   update
 } from '@evershop/postgres-query-builder';
@@ -17,9 +16,13 @@ import { PaymentStatus, ShipmentStatus } from '../../../types/order.js';
 import { resolveOrderStatus } from '../../oms/services/updateOrderStatus.js';
 import { Cart } from './cart/Cart.js';
 import { validateBeforeCreateOrder } from './orderValidator.js';
-import { getSetting } from '../../setting/services/setting.js';
 import { MEMBERSHIP_NUMBER_FIELD } from '../../camp/services/membership.js';
 import { memberPricesEnabled } from '../../camp/services/memberPricesSetting.js';
+import {
+  findCustomerParticipant,
+  linkParticipantToCustomer,
+  resolveParticipantCustomer
+} from '../../camp/services/participant/customerParticipant.js';
 
 async function disableCart(cartId: number, connection: PoolClient) {
   const cart = await update('cart')
@@ -104,11 +107,6 @@ async function saveOrder(cart: Cart, connection: PoolClient, context: { skipShip
   return order;
 }
 
-interface ParticipantCheckoutField {
-  code: string;
-  useForUniqueness: boolean;
-}
-
 function parseExtraData(raw: unknown): Record<string, string> {
   if (!raw) return {};
   if (typeof raw === 'string') {
@@ -128,6 +126,7 @@ const PROTECTED_PARTICIPANT_COLUMNS = new Set([
   'first_name',
   'last_name',
   'customer_id',
+  'customer_email',
   'created_at'
 ]);
 
@@ -172,103 +171,88 @@ async function saveOrderItems(
   orderId: number,
   connection: PoolClient
 ) {
-  const rawFields = await getSetting('participant_checkout_fields', null);
-  const allFields: ParticipantCheckoutField[] = (() => {
-    try {
-      const parsed = typeof rawFields === 'string' ? JSON.parse(rawFields) : rawFields;
-      return Array.isArray(parsed) ? parsed : [];
-    } catch { return []; }
-  })();
-  const uniquenessFields = allFields.filter((f) => f.useForUniqueness);
+  // The customer the participants belong to: the cart's account, or the
+  // account with the cart's email, or just that email for a guest (#216).
+  const customer = await resolveParticipantCustomer(connection, {
+    customerId: cart.getData('customer_id'),
+    email: cart.getData('customer_email')
+  });
   // While member prices are switched off, a membership number left in the
   // cart is not copied to the participant (#210).
   const copyMembershipNumber = await memberPricesEnabled();
 
+  // One line at a time: the same new child on two lines (two weeks) must
+  // find the participant the first line created, not create a second one.
   const items = cart.getItems();
-  const savedItems = await Promise.all(
-    items.map(async (item) => {
-      const orderItem = await insert('order_item')
+  const savedItems: any[] = [];
+  for (const item of items) {
+    const orderItem = await insert('order_item')
+      .given({
+        ...item.export(),
+        uuid: uuidv4().replace(/-/g, ''),
+        order_item_order_id: orderId
+      })
+      .execute(connection);
+
+    const registrations = item.getData('registrations') || [];
+    for (const reg of registrations) {
+      const extraData = parseExtraData(reg.extraData);
+
+      // Same customer + same name = same participant; other fields don't
+      // decide identity, they only fill empty participant fields below.
+      let participantId = await findCustomerParticipant(
+        connection,
+        customer,
+        reg.firstName,
+        reg.lastName
+      );
+      if (participantId) {
+        await linkParticipantToCustomer(connection, participantId, customer);
+      } else {
+        const participant = await insert('participant')
+          .given({
+            first_name: reg.firstName,
+            last_name: reg.lastName,
+            customer_id: customer.customerId,
+            customer_email: customer.email
+          })
+          .execute(connection);
+        participantId = participant.insertId as number;
+      }
+
+      const participantData = { ...extraData };
+      if (!copyMembershipNumber) {
+        delete participantData[MEMBERSHIP_NUMBER_FIELD];
+      }
+      await fillEmptyParticipantFields(participantId, participantData, connection);
+
+      const registration = await insert('registration')
         .given({
-          ...item.export(),
-          uuid: uuidv4().replace(/-/g, ''),
-          order_item_order_id: orderId
+          registration_participant_id: participantId,
+          registration_product_id: item.getData('product_id'),
+          product_variant_id: item.getData('product_variant_id')
         })
         .execute(connection);
 
-      const registrations = item.getData('registrations') || [];
-      for (const reg of registrations) {
-        const extraData = parseExtraData(reg.extraData);
+      const registrationId = registration.insertId;
 
-        let participantQuery = select()
-          .from('participant')
-          .where('first_name', '=', reg.firstName)
-          .and('last_name', '=', reg.lastName);
+      const customerId = cart.getData('customer_id');
 
-        for (const field of uniquenessFields) {
-          participantQuery = participantQuery.and(field.code, '=', extraData[field.code] ?? null);
-        }
+      await insert('order_item_registration')
+        .given({
+          order_item_id: orderItem.insertId,
+          first_name: reg.firstName,
+          last_name: reg.lastName,
+          registration_id: registrationId,
+          // The payer of this registration (fiscal attests); was never set.
+          customer_id: customerId || null,
+          extra_data: Object.keys(extraData).length > 0 ? JSON.stringify(extraData) : null
+        })
+        .execute(connection);
+    }
 
-        let participant = await participantQuery.load(connection);
-
-        let participantId: number;
-        if (participant) {
-          participantId = participant.participant_id;
-        } else {
-          const extraInsert = Object.fromEntries(
-            uniquenessFields.map((f) => [f.code, extraData[f.code] ?? null])
-          );
-          participant = await insert('participant')
-            .given({
-              first_name: reg.firstName,
-              last_name: reg.lastName,
-              ...extraInsert
-            })
-            .execute(connection);
-          participantId = participant.insertId;
-        }
-
-        const participantData = { ...extraData };
-        if (!copyMembershipNumber) {
-          delete participantData[MEMBERSHIP_NUMBER_FIELD];
-        }
-        await fillEmptyParticipantFields(participantId, participantData, connection);
-
-        const registration = await insert('registration')
-          .given({
-            registration_participant_id: participantId,
-            registration_product_id: item.getData('product_id'),
-            product_variant_id: item.getData('product_variant_id')
-          })
-          .execute(connection);
-
-        const registrationId = registration.insertId;
-
-        const customerId = cart.getData('customer_id');
-
-        await insert('order_item_registration')
-          .given({
-            order_item_id: orderItem.insertId,
-            first_name: reg.firstName,
-            last_name: reg.lastName,
-            registration_id: registrationId,
-            // The payer of this registration (fiscal attests); was never set.
-            customer_id: customerId || null,
-            extra_data: Object.keys(extraData).length > 0 ? JSON.stringify(extraData) : null
-          })
-          .execute(connection);
-
-        if (customerId) {
-          await update('participant')
-            .given({ customer_id: customerId })
-            .where('participant_id', '=', participantId)
-            .and('customer_id', 'IS', sql('NULL'))
-            .execute(connection);
-        }
-      }
-
-      return orderItem;
-    })
-  );
+    savedItems.push(orderItem);
+  }
   return savedItems;
 }
 

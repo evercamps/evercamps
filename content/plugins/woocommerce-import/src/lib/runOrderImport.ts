@@ -9,7 +9,17 @@ import {
   startTransaction,
   update
 } from '@evershop/postgres-query-builder';
-import { debug, pool, resolveOrderStatus, createCustomer, createParticipant, createRegistration, getEnabledExtensions} from '../core.js';
+import {
+  debug,
+  pool,
+  resolveOrderStatus,
+  createCustomer,
+  createParticipant,
+  createRegistration,
+  getEnabledExtensions,
+  findCustomerParticipant,
+  resolveParticipantCustomer
+} from '../core.js';
 import {
   findMapByExternalId,
   findOrderMapByExternalId,
@@ -632,70 +642,39 @@ function extractParticipants(
     });
 }
 
+/**
+ * The customer's participant with this name, or a new one (#216). A
+ * participant belongs to one customer (the order's email); within that
+ * customer the name alone decides identity. Birth date and national number
+ * only fill fields that are still empty.
+ */
 async function findOrCreateParticipant(
   participant: ImportedParticipant,
   customerId: number | null,
+  customerEmail: string | null,
   nationalNumberEnabled: boolean
 ): Promise<number> {
-  // First try to find the participant by national number.
-  // The national number is the strongest identifier we have.
-  if (nationalNumberEnabled && participant.nationalNumber) {
-    const existingByNationalNumber = await select('participant_id')
-      .from('participant')
-      .where('national_number', '=', participant.nationalNumber)
-      .load(pool);
+  const customer = await resolveParticipantCustomer(pool, {
+    customerId,
+    email: customerEmail
+  });
 
-    if (existingByNationalNumber) {
-      return existingByNationalNumber.participant_id;
-    }
+  const existingId = await findCustomerParticipant(
+    pool,
+    customer,
+    participant.firstName,
+    participant.lastName
+  );
+  if (existingId) {
+    await fillEmptyImportedFields(existingId, participant, nationalNumberEnabled);
+    return existingId;
   }
 
-  // Try to find the participant by name + birth date.
-  let query = select('participant_id')
-    .from('participant')
-    .where('first_name', '=', participant.firstName)
-    .and('last_name', '=', participant.lastName);
-
-  if (participant.birthDate) {
-    query = query.and('birth_date', '=', participant.birthDate);
-  }
-
-  const existingParticipant = await query.load(pool);
-
-  if (existingParticipant) {
-    return existingParticipant.participant_id;
-  }
-
-  // If WooCommerce has a birth date but the existing participant
-  // doesn't have one yet, find the participant by name and fill it in.
-  if (participant.birthDate) {
-    const existingWithoutBirthDate = await select('participant_id')
-      .from('participant')
-      .where('first_name', '=', participant.firstName)
-      .and('last_name', '=', participant.lastName)
-      .load(pool);
-
-    if (existingWithoutBirthDate) {
-      await update('participant')
-        .given({
-          birth_date: participant.birthDate
-        })
-        .where(
-          'participant_id',
-          '=',
-          existingWithoutBirthDate.participant_id
-        )
-        .execute(pool);
-
-      return existingWithoutBirthDate.participant_id;
-    }
-  }
-
-  // Build participant data.
   const data: any = {
     first_name: participant.firstName,
     last_name: participant.lastName,
-    customer_id: customerId
+    customer_id: customer.customerId,
+    customer_email: customer.email
   };
 
   if (participant.birthDate) {
@@ -718,40 +697,6 @@ async function findOrCreateParticipant(
   } catch (error) {
     const message = (error as Error).message;
 
-    // Handle a participant that was created between our lookup
-    // and the create operation.
-    if (message.includes('Participant already exists')) {
-      const existingParticipant = await query.load(pool);
-
-      if (existingParticipant) {
-        return existingParticipant.participant_id;
-      }
-
-      // It may be an existing participant without a birth date.
-      if (participant.birthDate) {
-        const existingWithoutBirthDate = await select('participant_id')
-          .from('participant')
-          .where('first_name', '=', participant.firstName)
-          .and('last_name', '=', participant.lastName)
-          .load(pool);
-
-        if (existingWithoutBirthDate) {
-          await update('participant')
-            .given({
-              birth_date: participant.birthDate
-            })
-            .where(
-              'participant_id',
-              '=',
-              existingWithoutBirthDate.participant_id
-            )
-            .execute(pool);
-
-          return existingWithoutBirthDate.participant_id;
-        }
-      }
-    }
-
     // If the national-number extension is enabled but the imported
     // national number is invalid, create the participant without it.
     if (
@@ -765,20 +710,41 @@ async function findOrCreateParticipant(
         `${participant.nationalNumber}. Creating without national number.`
       );
 
-      const created = await createParticipant({
-        first_name: participant.firstName,
-        last_name: participant.lastName,
-        ...(participant.birthDate
-          ? { birth_date: participant.birthDate }
-          : {}),
-        national_number_not_applicable: true,
-        customer_id: customerId
-      });
+      delete data.national_number;
+      data.national_number_not_applicable = true;
+      const created = await createParticipant(data);
 
       return created.insertId;
     }
 
     throw error;
+  }
+}
+
+// Birth date and national number from the import, only where the existing
+// participant has none yet. They never decide which participant it is.
+async function fillEmptyImportedFields(
+  participantId: number,
+  participant: ImportedParticipant,
+  nationalNumberEnabled: boolean
+): Promise<void> {
+  if (participant.birthDate) {
+    await update('participant')
+      .given({ birth_date: participant.birthDate })
+      .where('participant_id', '=', participantId)
+      .and('birth_date', 'IS NULL', null)
+      .execute(pool);
+  }
+  if (
+    nationalNumberEnabled &&
+    participant.nationalNumber &&
+    isValidNationalNumber(participant.nationalNumber)
+  ) {
+    await pool.query(
+      `UPDATE participant SET national_number = $2
+       WHERE participant_id = $1 AND (national_number IS NULL OR national_number = '')`,
+      [participantId, participant.nationalNumber]
+    );
   }
 }
 
@@ -1066,6 +1032,7 @@ async function importParticipantsForOrder(
       const participantId = await findOrCreateParticipant(
         participant,
         customerId,
+        mapped.customer_email,
         nationalNumberEnabled
       );
 

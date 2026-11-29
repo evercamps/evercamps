@@ -18,6 +18,10 @@ export { buildVariantOptionHash } from '../../../../dist/modules/catalog/service
 export { default as createCustomer} from '../../../../dist/modules/customer/services/customer/createCustomer.js';
 export { default as createParticipant} from '../../../../dist/modules/camp/services/participant/createParticipant.js';
 export { default as createRegistration} from '../../../../dist/modules/camp/services/registration/createRegistration.js';
+export {
+  findCustomerParticipant,
+  resolveParticipantCustomer
+} from '../../../../dist/modules/camp/services/participant/customerParticipant.js';
 export { resolveOrderStatus } from '../../../../dist/modules/oms/services/updateOrderStatus.js';
 export { debug, error } from '../../../../dist/lib/log/logger.js';
 export { uploadFile } from '../../../../dist/modules/cms/services/uploadFile.js';

@@ -274,8 +274,7 @@ export default function ProductForm({ product, action, currentCustomer, loginUrl
               code: 'membership_number',
               label: _('Membership number (members only)'),
               type: 'text',
-              required: false,
-              useForUniqueness: false
+              required: false
             }
           ]
         : extraFields,
