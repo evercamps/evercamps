@@ -17,7 +17,7 @@ import { memberPricesEnabled } from './memberPricesSetting.js';
 //     ]);
 //
 // - *configured* fields: the ones the admin enabled (setting
-//   participant_checkout_fields), with label / required / useForUniqueness.
+//   participant_checkout_fields), with label / required.
 //
 // Values are stored per registration in cart_item_registration.extra_data and
 // order_item_registration.extra_data.
@@ -35,7 +35,6 @@ export interface ConfiguredParticipantField {
   label: string;
   type: 'text' | 'date' | 'select';
   required: boolean;
-  useForUniqueness: boolean;
 }
 
 const CORE_FIELDS: AvailableParticipantField[] = [

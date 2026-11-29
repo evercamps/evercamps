@@ -8,6 +8,7 @@ import {
   startTransaction
 } from '@evershop/postgres-query-builder';
 import { getConnection, pool } from '../../../../lib/postgres/connection.js';
+import { resolveParticipantCustomer } from './customerParticipant.js';
 
 async function addCustomer(
   participantId: string,
@@ -36,8 +37,11 @@ async function addCustomer(
       throw new Error('This participant already has a customer assigned');
     }
     
+    // The participant now belongs to this customer (#216): keep its email
+    // alongside, so guest checkouts with that email find the participant.
+    const owner = await resolveParticipantCustomer(connection, { customerId });
     const customer = await update('participant')
-      .given({ customer_id: customerId })
+      .given({ customer_id: customerId, customer_email: owner.email })
       .where('uuid', '=', participantId)
       .execute(connection);
 
