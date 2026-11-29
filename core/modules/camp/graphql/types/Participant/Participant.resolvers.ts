@@ -32,6 +32,8 @@ export default {
       const query = await getRegistrationsByParticipantBaseQuery(
         participant.participantId
       );
+      // Cancelled registrations don't hold a place (GLOSSARY).
+      query.andWhere('registration.status', '=', 'active');
       const root = new RegistrationCollection(query);
       await root.init(filters, !!user);
       return root;

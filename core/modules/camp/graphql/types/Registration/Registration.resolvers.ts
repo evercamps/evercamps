@@ -14,6 +14,8 @@ export default {
     },
     registrations: async (_: unknown, { filters = [] }: { filters: any[] }, { user }: { user: any }) => {
       const query = getRegistrationsBaseQuery();
+      // Cancelled registrations don't hold a place (GLOSSARY).
+      query.andWhere('registration.status', '=', 'active');
       const root = new RegistrationCollection(query);
       await root.init(filters, !!user);
       console.log(root);

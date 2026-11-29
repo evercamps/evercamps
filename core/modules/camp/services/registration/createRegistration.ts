@@ -92,13 +92,15 @@ async function createRegistration(data: RegistrationData, context: Record<string
     registrationData.product_variant_id = variantId;
 
     // Duplicate rule: (participant, product, variant) - a participant can be
-    // registered for several weeks (variants) of the same camp.
+    // registered for several weeks (variants) of the same camp. A cancelled
+    // registration doesn't count: the participant can register again.
     // (Previously this read participant_id/product_id, which no caller sends,
     // so duplicates were never caught.)
     const duplicateQuery = select('registration_id')
       .from('registration')
       .where('registration_participant_id', '=', participantId)
-      .and('registration_product_id', '=', productId);
+      .and('registration_product_id', '=', productId)
+      .and('status', '=', 'active');
     if (variantId === null) {
       duplicateQuery.and('product_variant_id', 'IS NULL', null);
     } else {
