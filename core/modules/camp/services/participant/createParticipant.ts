@@ -3,22 +3,21 @@ import {
   insert,
   PoolClient,
   rollback,
-  select,
   startTransaction
 } from '@evershop/postgres-query-builder';
 import { JSONSchemaType } from 'ajv';
 import { emit } from '../../../../lib/event/emitter.js';
-import {
-  getConnection,
-  pool
-} from '../../../../lib/postgres/connection.js';
+import { getConnection } from '../../../../lib/postgres/connection.js';
 import { hookable } from '../../../../lib/util/hookable.js';
 import {
   getValue,
   getValueSync
 } from '../../../../lib/util/registry.js';
 import { getAjv } from '../../../base/services/getAjv.js';
-import { getSetting } from '../../../setting/services/setting.js';
+import {
+  findCustomerParticipant,
+  resolveParticipantCustomer
+} from './customerParticipant.js';
 import participantDataSchema from './participantDataSchema.json' with { type: 'json' };
 
 export type ParticipantData = {  
@@ -67,30 +66,25 @@ async function createParticipant(data: ParticipantData, context: Record<string, 
     validateParticipantDataBeforeInsert(participantData);
     const { first_name, last_name } = participantData;
 
-    // Check if participant already exists, including configured uniqueness fields
-    const rawFields = await getSetting('participant_checkout_fields', null);
-    const allFields: { code: string; useForUniqueness: boolean }[] = (() => {
-      try {
-        const parsed = typeof rawFields === 'string' ? JSON.parse(rawFields) : rawFields;
-        return Array.isArray(parsed) ? parsed : [];
-      } catch { return []; }
-    })();
-    const uniquenessFields = allFields.filter((f) => f.useForUniqueness);
+    // A participant belongs to one customer; within that customer the name
+    // decides identity (#216). Without a customer, only participants without
+    // a customer count.
+    const customer = await resolveParticipantCustomer(connection, {
+      customerId: participantData.customer_id,
+      email: participantData.customer_email
+    });
+    participantData.customer_id = customer.customerId;
+    participantData.customer_email = customer.email;
 
-    let existingQuery = select()
-      .from('participant')
-      .where('first_name', '=', first_name)
-      .andWhere('last_name', '=', last_name);
-
-    for (const field of uniquenessFields) {
-      existingQuery = existingQuery.and(field.code, '=', participantData[field.code] ?? null);
-    }
-
-    const existingParticipant = await existingQuery.load(pool);
-
-    if (existingParticipant) {
+    const existingParticipantId = await findCustomerParticipant(
+      connection,
+      customer,
+      first_name,
+      last_name
+    );
+    if (existingParticipantId) {
       throw new Error('Participant already exists');
-    }    
+    }
     // Insert participant data
     const participant = await hookable(insertParticipantData, context)(participantData, connection); 
 

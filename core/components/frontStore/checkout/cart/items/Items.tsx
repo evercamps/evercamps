@@ -247,8 +247,7 @@ export default function Items({ items, setting: { priceIncludingTax, participant
                             code: 'membership_number',
                             label: _('Membership number (members only)'),
                             type: 'text',
-                            required: false,
-                            useForUniqueness: false
+                            required: false
                           }
                         ]
                       : extraFields

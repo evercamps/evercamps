@@ -19,7 +19,6 @@ interface ParticipantCheckoutField {
   label: string;
   type: 'text' | 'date' | 'select';
   required: boolean;
-  useForUniqueness: boolean;
 }
 
 function parseParticipantFields(raw?: string): ParticipantCheckoutField[] {
@@ -35,11 +34,14 @@ function participantFieldsDataFilter(data: Record<string, any>): Record<string, 
   const fields = Array.isArray(data.participant_checkout_fields)
     ? data.participant_checkout_fields
     : [];
-  data.participant_checkout_fields = fields.map((f: any) => ({
-    ...f,
-    required: f.required === 'true',
-    useForUniqueness: f.useForUniqueness === 'true'
-  }));
+  // useForUniqueness was removed (#216): a participant is matched by
+  // customer + name only. Dropped here so an older saved value goes away.
+  data.participant_checkout_fields = fields.map(
+    ({ useForUniqueness: _removed, ...f }: any) => ({
+      ...f,
+      required: f.required === 'true'
+    })
+  );
   return data;
 }
 
@@ -60,7 +62,7 @@ function ParticipantCheckoutFields({
     if (!nextAvailable) return;
     setFields((prev) => [
       ...prev,
-      { code: nextAvailable.code, label: nextAvailable.label, type: nextAvailable.type, required: false, useForUniqueness: false }
+      { code: nextAvailable.code, label: nextAvailable.label, type: nextAvailable.type, required: false }
     ]);
   };
 
@@ -92,7 +94,6 @@ function ParticipantCheckoutFields({
               <th>Field</th>
               <th>Label</th>
               <th>Required</th>
-              <th>Use for uniqueness</th>
               <th></th>
             </tr>
           </thead>
@@ -130,19 +131,6 @@ function ParticipantCheckoutFields({
                     name={`participant_checkout_fields[${index}][required]`}
                     value={field.required ? 'true' : 'false'}
                     onChange={(e) => updateField(index, 'required', e.target.value === 'true')}
-                  >
-                    <option value="false">No</option>
-                    <option value="true">Yes</option>
-                  </select>
-                </td>
-                <td>
-                  <select
-                    className="form-select"
-                    name={`participant_checkout_fields[${index}][useForUniqueness]`}
-                    value={field.useForUniqueness ? 'true' : 'false'}
-                    onChange={(e) =>
-                      updateField(index, 'useForUniqueness', e.target.value === 'true')
-                    }
                   >
                     <option value="false">No</option>
                     <option value="true">Yes</option>

@@ -36,7 +36,8 @@ async function removeCustomer(
     }
     
     const result = await update('participant')
-      .given({ customer_id: null })
+      // Also drop the email, or a checkout with it would still find them (#216).
+      .given({ customer_id: null, customer_email: null })
       .where('uuid', '=', participantId)
       .execute(connection);
 

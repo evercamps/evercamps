@@ -43,7 +43,6 @@ export interface ParticipantCheckoutField {
   label: string;
   type: 'text' | 'date' | 'select';
   required: boolean;
-  useForUniqueness: boolean;
 }
 
 export interface CheckoutSetting {
