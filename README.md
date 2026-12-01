@@ -184,6 +184,8 @@ Start with tokens, and override components only when tokens aren't enough. The s
   Font files in the theme's `public/` folder are served from the site root, for example `url('/fonts/raleway.woff2')`.
 - **`src/tailwind.config.js`** (optional) is deep-merged into the storefront Tailwind config. It extends the defaults and only replaces the keys you set. Use it to add your own utilities, for example `theme.extend.colors.brand`.
 - If a theme overrides `pages/all/Layout`, its own Layout has to import the core tokens (`@default-theme/cms/frontStore/all/tokens.scss`) first and `@theme-styles` last.
+- A theme overrides a widget's storefront component by putting a file at the same path under its `src/components/`, e.g. `src/components/frontStore/widgets/CollectionProducts.tsx` replaces core's *Collection products* widget. The override is the whole widget: it needs its own `query` (and `variables`, `fragments`) if the widget uses data. Widget setting forms in the admin can't be themed.
+- `theme.scss` loads after Tailwind, so a theme class that sets `display` beats a visibility utility on the same element (`md:hidden`). Use Tailwind's important modifier there: `md:!hidden`, `max-md:!hidden`.
 
 For contribution workflow (branching, PRs, code of conduct), see [CONTRIBUTING.md](./CONTRIBUTING.md).
 

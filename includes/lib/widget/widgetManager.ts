@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Widget } from '../../types/widget.js';
 import { warning } from '../log/logger.js';
+import { getEnabledTheme } from '../util/getEnabledTheme.js';
 import { generateComponentKey } from '../webpack/util/keyGenerator.js';
 
 /**
@@ -61,6 +62,54 @@ function isValidType(type: string | undefined): boolean {
     type.trim() !== '' &&
     /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(type)
   );
+}
+
+const themeComponents = new Map<string, string>();
+
+/**
+ * The storefront component of a widget, or the active theme's override of it.
+ * A theme overrides a widget the way it overrides any component: the same path
+ * after `components/`, in its own `src/components/` (compiled to
+ * `dist/components/`). E.g. core's `dist/components/frontStore/widgets/CollectionProducts.js`
+ * is replaced by `<theme>/dist/components/frontStore/widgets/CollectionProducts.js`.
+ * The override is a whole widget component, including its `query`.
+ * Admin setting components can't be themed.
+ */
+function resolveThemeComponent(componentPath: string): string {
+  const cached = themeComponents.get(componentPath);
+  if (cached !== undefined) {
+    return cached;
+  }
+  let resolved = componentPath;
+  const theme = getEnabledTheme();
+  if (theme) {
+    const parts = path.resolve(componentPath).split(path.sep);
+    const componentsIndex = parts.lastIndexOf('components');
+    if (componentsIndex !== -1) {
+      const override = path.join(
+        theme.path,
+        'dist',
+        'components',
+        ...parts.slice(componentsIndex + 1)
+      );
+      if (isValidJsFilePath(override)) {
+        resolved = override;
+      }
+    }
+  }
+  themeComponents.set(componentPath, resolved);
+  return resolved;
+}
+
+/** A widget as consumers see it: theme override applied, component keys added */
+function withComponentKeys(widget: Widget): Widget {
+  const component = resolveThemeComponent(widget.component);
+  return {
+    ...widget,
+    component,
+    settingComponentKey: generateComponentKey(widget.settingComponent),
+    componentKey: generateComponentKey(component)
+  };
 }
 
 class WidgetManager {
@@ -302,14 +351,7 @@ const widgetManager = new WidgetManager();
  * @returns {Widget[]} An array of all registered widgets.
  */
 export function getAllWidgets(): Widget[] {
-  const allWidgets = widgetManager.getAllWidgets();
-  return allWidgets.map((widget) => {
-    return {
-      ...widget,
-      settingComponentKey: generateComponentKey(widget.settingComponent),
-      componentKey: generateComponentKey(widget.component)
-    };
-  });
+  return widgetManager.getAllWidgets().map(withComponentKeys);
 }
 
 /**
@@ -319,16 +361,10 @@ export function getAllWidgets(): Widget[] {
  * @returns {Widget[]} An array of enabled widgets.
  */
 export function getEnabledWidgets(): Widget[] {
-  const allWidgets = widgetManager.getAllWidgets();
-  return allWidgets
+  return widgetManager
+    .getAllWidgets()
     .filter((widget) => widget.enabled)
-    .map((widget) => {
-      return {
-        ...widget,
-        settingComponentKey: generateComponentKey(widget.settingComponent),
-        componentKey: generateComponentKey(widget.component)
-      };
-    });
+    .map(withComponentKeys);
 }
 
 /**

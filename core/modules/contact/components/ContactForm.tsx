@@ -56,21 +56,28 @@ export default function ContactForm({ contactFormWidget, action }: Props) {
             }}
             onComplete={() => setLoading(false)}
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-              <Field
-                name="name"
-                type="text"
-                label={_('Name')}
-                placeholder={_('Name')}
-                validationRules={['notEmpty']}
-              />
-              <Field
-                name="email"
-                type="text"
-                label={_('Email')}
-                placeholder={_('Email')}
-                validationRules={['notEmpty', 'email']}
-              />
+            {/* Each field in its own div: a field container gets a top
+                margin unless it is the first child, which would push the
+                email field below the name field */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-8">
+              <div>
+                <Field
+                  name="name"
+                  type="text"
+                  label={_('Name')}
+                  placeholder={_('Name')}
+                  validationRules={['notEmpty']}
+                />
+              </div>
+              <div>
+                <Field
+                  name="email"
+                  type="text"
+                  label={_('Email')}
+                  placeholder={_('Email')}
+                  validationRules={['notEmpty', 'email']}
+                />
+              </div>
             </div>
             <Field
               name="phone"
