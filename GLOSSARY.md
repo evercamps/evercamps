@@ -46,7 +46,7 @@ _Avoid_: Member discount, club price
 ### Registration
 
 **Customer**:
-The person who books and pays, usually a parent, with or without an account. A customer is recognised by their email address and exists from their first order on, even if they never created an account. A customer manages one or more participants. A customer gives a phone number so the organiser can reach them about their registrations.
+The person who books and pays, usually a parent, with or without an account. A customer is recognised by their email address and exists from their first order on, even if they never created an account. A customer manages one or more participants. A customer usually gives a phone number so the organiser can reach them about their registrations.
 _Avoid_: Parent, user, member, guest
 
 **Account**:
@@ -54,7 +54,7 @@ A customer who has set their own password and can log in to the storefront. A cu
 _Avoid_: Login, user, registered customer
 
 **Phone number**:
-The number on which the organiser can reach a customer, for example when something urgent comes up during a camp. Every order asks for one.
+The number on which the organiser can reach a customer, for example when something urgent comes up during a camp. Every order placed in the storefront asks for one; an organiser who creates an order in the admin may leave it out.
 _Avoid_: Telephone, mobile, GSM
 
 **Participant**:
@@ -74,12 +74,16 @@ Something asked once per order about the customer, such as the payer's national 
 _Avoid_: Participant field, payer field
 
 **Registration**:
-A participant's place on one variant, such as a specific camp week.
+A participant's place on one variant, such as a specific camp week. Every registration comes from an order, also when an organiser adds it in the admin; a free place is an order with nothing to pay.
 _Avoid_: Booking, enrolment, inscription
 
 **Cancelled registration**:
-A registration that no longer holds a place, because the order it came from was cancelled. It is kept, together with its participant, so the order still shows who it was for. Cancelling an order cancels exactly that order's registrations and never removes the participant.
+A registration that no longer holds a place, because the order it came from was cancelled, or because the organiser took it off an open order. It is kept, together with its participant, so the order still shows who it was for. Cancelling an order cancels exactly that order's registrations and never removes the participant.
 _Avoid_: Deleted registration, removed registration
+
+**Open order**:
+An order the organiser created in the admin that is not paid yet. The organiser can still add registrations for the same customer to it, or take one off, which changes what is owed. Once it is paid or cancelled it is no longer open.
+_Avoid_: Draft order, pending order, admin cart
 
 **Membership**:
 A participant's membership of the organiser's club for one calendar year, shown by the membership number the customer enters when registering the participant. The organiser checks it.
