@@ -1,0 +1,80 @@
+"""
+A participant field asked when a participant is registered (GLOSSARY:
+Participant field, ADR-0009), with its Camp settings applied.
+"""
+type AskedParticipantField {
+  code: String!
+  label: String!
+  """
+  text, long_text, date, choice or yes_no
+  """
+  type: String!
+  """
+  The options of a choice list
+  """
+  options: [String!]!
+  placeholder: String
+  required: Boolean!
+  """
+  The plugin draws the input itself: core only places an Area
+  "participantField_<code>"
+  """
+  drawnByPlugin: Boolean!
+}
+
+"""
+A participant field with the participant's stored answer
+"""
+type ParticipantFieldAnswer {
+  code: String!
+  label: String!
+  type: String!
+  options: [String!]!
+  placeholder: String
+  """
+  Asked as Required (only enforced when a parent registers)
+  """
+  required: Boolean!
+  drawnByPlugin: Boolean!
+  """
+  Whether the field is asked (Optional or Required); a field that is not
+  asked is listed only while it still has an answer
+  """
+  asked: Boolean!
+  value: String
+}
+
+extend type Query {
+  """
+  The participant fields asked on screens that are not about one camp (a
+  new participant in the admin)
+  """
+  participantFieldsToAsk: [AskedParticipantField!]!
+}
+
+extend type BookableVariant {
+  """
+  The participant fields to ask when registering for this variant, in order
+  """
+  participantFields: [AskedParticipantField!]!
+}
+
+extend type CartItem {
+  """
+  The participant fields asked for this item's variant, in order
+  """
+  participantFields: [AskedParticipantField!]!
+}
+
+extend type Participant {
+  """
+  Every asked participant field, plus every field that still has an answer,
+  with the stored answer. Only for an admin user or the participant's own
+  customer; empty for anyone else.
+  """
+  fieldAnswers: [ParticipantFieldAnswer!]!
+  """
+  Where the participant's own customer saves the answers (account page)
+  """
+  saveFieldAnswersApi: String!
+}

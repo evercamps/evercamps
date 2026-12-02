@@ -5,174 +5,383 @@ import { Form } from '@components/form/Form';
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 
-// Fields an admin can enable. Core offers birth_date; plugins add more through
-// the availableParticipantCheckoutFields value processor (see
-// camp/services/participantCheckoutFields.ts), loaded via GraphQL.
-interface AvailableParticipantField {
+// Participant fields (#225, ADR-0009): every field from core, active plugins
+// and the organiser, with Not asked / Optional / Required, a label and a
+// position. Saved as the setting participant_fields (the camp module
+// normalises it on save and keeps entries of switched-off plugins). The
+// organiser creates, changes, deletes and erases the answers of their own
+// fields through the participantFields API.
+
+type FieldType = 'text' | 'long_text' | 'date' | 'choice' | 'yes_no';
+type FieldState = 'not_asked' | 'optional' | 'required';
+
+interface ParticipantFieldSetting {
   code: string;
   label: string;
-  type: 'text' | 'date' | 'select';
+  defaultLabel: string;
+  type: FieldType;
+  options: string[];
+  source: 'core' | 'plugin' | 'organiser';
+  state: FieldState;
+  stateLocked: boolean;
+  drawnByPlugin: boolean;
+  hasCondition: boolean;
+  hasAnswers: boolean;
+  updateApi?: string | null;
+  deleteApi?: string | null;
+  eraseAnswersApi?: string | null;
 }
 
-interface ParticipantCheckoutField {
-  code: string;
-  label: string;
-  type: 'text' | 'date' | 'select';
-  required: boolean;
-}
+const TYPE_LABELS: Record<FieldType, string> = {
+  text: 'Text',
+  long_text: 'Long text',
+  date: 'Date',
+  choice: 'Choice list',
+  yes_no: 'Yes / no'
+};
 
-function parseParticipantFields(raw?: string): ParticipantCheckoutField[] {
-  if (!raw) return [];
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return [];
+const SOURCE_LABELS: Record<ParticipantFieldSetting['source'], string> = {
+  core: 'evercamps',
+  plugin: 'Plugin',
+  organiser: 'Your field'
+};
+
+async function callApi(url: string, method: string, body?: unknown): Promise<any> {
+  const response = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const json = await response.json();
+  if (json.error) {
+    throw new Error(json.error.message);
   }
+  return json.data;
 }
 
-function participantFieldsDataFilter(data: Record<string, any>): Record<string, any> {
-  const fields = Array.isArray(data.participant_checkout_fields)
-    ? data.participant_checkout_fields
-    : [];
-  // useForUniqueness was removed (#216): a participant is matched by
-  // customer + name only. Dropped here so an older saved value goes away.
-  data.participant_checkout_fields = fields.map(
-    ({ useForUniqueness: _removed, ...f }: any) => ({
-      ...f,
-      required: f.required === 'true'
-    })
-  );
-  return data;
+interface Draft {
+  label: string;
+  type: FieldType;
+  options: string;
 }
 
-function ParticipantCheckoutFields({
-  initialFields,
-  availableFields
+const EMPTY_DRAFT: Draft = { label: '', type: 'text', options: '' };
+
+// Create or change an organiser field. Its inputs have no name, so they're
+// not posted with the settings form.
+function OrganiserFieldEditor({
+  draft,
+  setDraft,
+  typeLocked,
+  onSave,
+  onCancel,
+  saving
 }: {
-  initialFields: ParticipantCheckoutField[];
-  availableFields: AvailableParticipantField[];
+  draft: Draft;
+  setDraft: (draft: Draft) => void;
+  typeLocked: boolean;
+  onSave: () => void;
+  onCancel: () => void;
+  saving: boolean;
 }) {
-  const AVAILABLE_PARTICIPANT_FIELDS = availableFields;
-  const [fields, setFields] = useState<ParticipantCheckoutField[]>(initialFields);
+  return (
+    <div className="border border-divider rounded p-4 mt-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="block mb-1">Label</label>
+          <input
+            className="form-field w-full"
+            value={draft.label}
+            onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+          />
+        </div>
+        <div>
+          <label className="block mb-1">Type</label>
+          <select
+            className="form-field w-full"
+            value={draft.type}
+            disabled={typeLocked}
+            onChange={(e) => setDraft({ ...draft, type: e.target.value as FieldType })}
+          >
+            {(Object.keys(TYPE_LABELS) as FieldType[]).map((type) => (
+              <option key={type} value={type}>
+                {TYPE_LABELS[type]}
+              </option>
+            ))}
+          </select>
+          {typeLocked && (
+            <div className="text-sm text-textSubdued mt-1">
+              The type can&apos;t change while participants or registrations have an answer.
+            </div>
+          )}
+        </div>
+      </div>
+      {draft.type === 'choice' && (
+        <div className="mt-4">
+          <label className="block mb-1">Options (one per line)</label>
+          <textarea
+            className="form-field w-full"
+            rows={4}
+            value={draft.options}
+            onChange={(e) => setDraft({ ...draft, options: e.target.value })}
+          />
+        </div>
+      )}
+      <div className="flex gap-4 mt-4">
+        <button type="button" className="button primary" disabled={saving} onClick={onSave}>
+          Save field
+        </button>
+        <button type="button" className="button secondary" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
 
-  const usedCodes = fields.map((f) => f.code);
-  const nextAvailable = AVAILABLE_PARTICIPANT_FIELDS.find((f) => !usedCodes.includes(f.code));
+function ParticipantFields({
+  initialFields,
+  createFieldApi
+}: {
+  initialFields: ParticipantFieldSetting[];
+  createFieldApi: string;
+}) {
+  const [fields, setFields] = useState<ParticipantFieldSetting[]>(initialFields);
+  // The organiser field being edited ('' = a new one), or null
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [saving, setSaving] = useState(false);
 
-  const addField = () => {
-    if (!nextAvailable) return;
-    setFields((prev) => [
-      ...prev,
-      { code: nextAvailable.code, label: nextAvailable.label, type: nextAvailable.type, required: false }
-    ]);
-  };
+  const update = (index: number, change: Partial<ParticipantFieldSetting>) =>
+    setFields((previous) => previous.map((f, i) => (i === index ? { ...f, ...change } : f)));
 
-  const removeField = (index: number) =>
-    setFields((prev) => prev.filter((_, i) => i !== index));
+  const move = (index: number, by: number) =>
+    setFields((previous) => {
+      const target = index + by;
+      if (target < 0 || target >= previous.length) return previous;
+      const next = [...previous];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
 
-  const updateField = <K extends keyof ParticipantCheckoutField>(
-    index: number,
-    key: K,
-    value: ParticipantCheckoutField[K]
-  ) => setFields((prev) => prev.map((f, i) => (i === index ? { ...f, [key]: value } : f)));
-
-  const changeCode = (index: number, code: string) => {
-    const definition = AVAILABLE_PARTICIPANT_FIELDS.find((f) => f.code === code);
-    if (!definition) return;
-    setFields((prev) =>
-      prev.map((f, i) =>
-        i === index ? { ...f, code: definition.code, type: definition.type } : f
-      )
+  const startEdit = (field?: ParticipantFieldSetting) => {
+    setEditing(field ? field.code : '');
+    setDraft(
+      field
+        ? { label: field.defaultLabel, type: field.type, options: field.options.join('\n') }
+        : EMPTY_DRAFT
     );
   };
 
+  const saveDraft = async () => {
+    setSaving(true);
+    try {
+      const body = { label: draft.label, type: draft.type, options: draft.options };
+      if (editing === '') {
+        const created = await callApi(createFieldApi, 'POST', body);
+        // A new field is asked as Optional once the settings are saved.
+        setFields((previous) => [
+          ...previous,
+          {
+            code: created.code,
+            label: created.label,
+            defaultLabel: created.label,
+            type: created.type,
+            options: created.options ?? [],
+            source: 'organiser',
+            state: 'optional',
+            stateLocked: false,
+            drawnByPlugin: false,
+            hasCondition: false,
+            hasAnswers: false,
+            updateApi: `${createFieldApi}/${created.code}`,
+            deleteApi: `${createFieldApi}/${created.code}`,
+            eraseAnswersApi: `${createFieldApi}/${created.code}/erase`
+          }
+        ]);
+        toast.success('Field created. Save the settings to start asking it.');
+      } else {
+        const field = fields.find((f) => f.code === editing)!;
+        const changed = await callApi(field.updateApi!, 'PATCH', body);
+        setFields((previous) =>
+          previous.map((f) =>
+            f.code === editing
+              ? {
+                  ...f,
+                  label: f.label === f.defaultLabel ? changed.label : f.label,
+                  defaultLabel: changed.label,
+                  type: changed.type,
+                  options: changed.options ?? []
+                }
+              : f
+          )
+        );
+        toast.success('Field saved');
+      }
+      setEditing(null);
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (field: ParticipantFieldSetting) => {
+    // eslint-disable-next-line no-alert
+    if (!window.confirm(`Delete the field "${field.defaultLabel}"?`)) return;
+    try {
+      await callApi(field.deleteApi!, 'DELETE');
+      setFields((previous) => previous.filter((f) => f.code !== field.code));
+      toast.success('Field deleted');
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  const erase = async (field: ParticipantFieldSetting) => {
+    // eslint-disable-next-line no-alert
+    const typed = window.prompt(
+      `This removes every answer to "${field.defaultLabel}" from all participants and registrations. It can't be undone.\n\nType the label of the field to confirm:`
+    );
+    if (typed === null) return;
+    try {
+      await callApi(field.eraseAnswersApi!, 'POST', { confirm: typed });
+      setFields((previous) => previous.map((f) => (f.code === field.code ? { ...f, hasAnswers: false } : f)));
+      toast.success('Answers erased');
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
   return (
-    <Card.Session title="Participant Fields">
-      {fields.length > 0 && (
-        <table className="listing sticky">
-          <thead>
-            <tr>
-              <th>Field</th>
-              <th>Label</th>
-              <th>Required</th>
-              <th></th>
+    <Card.Session title="Participant fields">
+      <p className="text-textSubdued mb-4">
+        What you want to know about each participant when they are registered. Fields are asked in this
+        order on the product page, in the cart, on the admin participant page and on the account page.
+      </p>
+      <table className="listing sticky">
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Field</th>
+            <th>Label</th>
+            <th>Asked</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {fields.map((field, index) => (
+            <tr key={field.code}>
+              <td className="whitespace-nowrap">
+                <input type="hidden" name={`participant_fields[${index}][code]`} value={field.code} />
+                <input type="hidden" name={`participant_fields[${index}][position]`} value={index} />
+                <button type="button" className="px-1" disabled={index === 0} onClick={() => move(index, -1)} aria-label="Move up">
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  className="px-1"
+                  disabled={index === fields.length - 1}
+                  onClick={() => move(index, 1)}
+                  aria-label="Move down"
+                >
+                  ▼
+                </button>
+              </td>
+              <td>
+                <div>{field.defaultLabel}</div>
+                <div className="text-sm text-textSubdued">
+                  {SOURCE_LABELS[field.source]} · {TYPE_LABELS[field.type] ?? field.type}
+                  {field.hasCondition && ' · only for some camps'}
+                  {field.drawnByPlugin && ' · input drawn by its plugin'}
+                </div>
+              </td>
+              <td>
+                <input
+                  className="form-field"
+                  name={`participant_fields[${index}][label]`}
+                  value={field.label === field.defaultLabel ? '' : field.label}
+                  placeholder={field.defaultLabel}
+                  onChange={(e) => update(index, { label: e.target.value || field.defaultLabel })}
+                />
+              </td>
+              <td>
+                {field.stateLocked ? (
+                  <>
+                    <input type="hidden" name={`participant_fields[${index}][state]`} value={field.state} />
+                    <span title="Always optional, and only asked when the variant has a member price">
+                      {field.state === 'optional' ? 'Optional' : field.state}
+                    </span>
+                  </>
+                ) : (
+                  <select
+                    className="form-select"
+                    name={`participant_fields[${index}][state]`}
+                    value={field.state}
+                    onChange={(e) => update(index, { state: e.target.value as FieldState })}
+                  >
+                    <option value="not_asked">Not asked</option>
+                    <option value="optional">Optional</option>
+                    <option value="required">Required</option>
+                  </select>
+                )}
+              </td>
+              <td className="whitespace-nowrap">
+                {field.source === 'organiser' && (
+                  <div className="flex gap-2">
+                    <a href="#" className="text-interactive" onClick={(e) => { e.preventDefault(); startEdit(field); }}>
+                      Edit
+                    </a>
+                    <a href="#" className="text-critical" onClick={(e) => { e.preventDefault(); remove(field); }}>
+                      Delete
+                    </a>
+                    {field.hasAnswers && (
+                      <a href="#" className="text-critical" onClick={(e) => { e.preventDefault(); erase(field); }}>
+                        Erase answers
+                      </a>
+                    )}
+                  </div>
+                )}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {fields.map((field, index) => (
-              <tr key={field.code}>
-                <td>
-                  <select
-                    className="form-select"
-                    name={`participant_checkout_fields[${index}][code]`}
-                    value={field.code}
-                    onChange={(e) => changeCode(index, e.target.value)}
-                  >
-                    {AVAILABLE_PARTICIPANT_FIELDS.filter(
-                      (f) => f.code === field.code || !usedCodes.includes(f.code)
-                    ).map((f) => (
-                      <option key={f.code} value={f.code}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </select>
-                  <input type="hidden" name={`participant_checkout_fields[${index}][type]`} value={field.type} />
-                </td>
-                <td>
-                  <input
-                    className="form-input"
-                    name={`participant_checkout_fields[${index}][label]`}
-                    value={field.label}
-                    onChange={(e) => updateField(index, 'label', e.target.value)}
-                  />
-                </td>
-                <td>
-                  <select
-                    className="form-select"
-                    name={`participant_checkout_fields[${index}][required]`}
-                    value={field.required ? 'true' : 'false'}
-                    onChange={(e) => updateField(index, 'required', e.target.value === 'true')}
-                  >
-                    <option value="false">No</option>
-                    <option value="true">Yes</option>
-                  </select>
-                </td>
-                <td>
-                  <button type="button" className="button secondary" onClick={() => removeField(index)}>
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </tbody>
+      </table>
+      {editing !== null ? (
+        <OrganiserFieldEditor
+          draft={draft}
+          setDraft={setDraft}
+          typeLocked={editing !== '' && fields.find((f) => f.code === editing)?.hasAnswers === true}
+          onSave={saveDraft}
+          onCancel={() => setEditing(null)}
+          saving={saving}
+        />
+      ) : (
+        <div className="mt-4">
+          <button type="button" className="button secondary" onClick={() => startEdit()}>
+            + Add your own field
+          </button>
+        </div>
       )}
-      <div className="mt-4">
-        <button
-          type="button"
-          className="button secondary"
-          onClick={addField}
-          disabled={!nextAvailable}
-        >
-          + Add Field
-        </button>
-      </div>
     </Card.Session>
   );
 }
 
 interface Props {
   saveSettingApi: string;
+  createParticipantFieldApi: string;
   setting: {
-    participantCheckoutFields?: string;
     memberPricesEnabled?: boolean;
   };
-  availableParticipantCheckoutFields?: AvailableParticipantField[];
+  participantFieldSettings?: ParticipantFieldSetting[];
 }
 
 export default function CampSetting({
   saveSettingApi,
-  setting: { participantCheckoutFields, memberPricesEnabled = false },
-  availableParticipantCheckoutFields = []
+  createParticipantFieldApi,
+  setting: { memberPricesEnabled = false },
+  participantFieldSettings = []
 }: Props) {
   return (
     <div className="main-content-inner">
@@ -185,7 +394,6 @@ export default function CampSetting({
             method="POST"
             id="campSetting"
             action={saveSettingApi}
-            dataFilter={participantFieldsDataFilter}
             onSuccess={(response: any) => {
               if (!response.error) {
                 toast.success('Setting saved');
@@ -195,9 +403,9 @@ export default function CampSetting({
             }}
           >
             <Card>
-              <ParticipantCheckoutFields
-                initialFields={parseParticipantFields(participantCheckoutFields)}
-                availableFields={availableParticipantCheckoutFields}
+              <ParticipantFields
+                initialFields={participantFieldSettings}
+                createFieldApi={createParticipantFieldApi}
               />
             </Card>
             {/* Off by default (#210). Turning it off keeps the stored member
@@ -226,14 +434,25 @@ export const layout = {
 export const query = `
   query Query {
     saveSettingApi: url(routeId: "saveSetting")
+    createParticipantFieldApi: url(routeId: "createParticipantField")
     setting {
-      participantCheckoutFields
       memberPricesEnabled
     }
-    availableParticipantCheckoutFields {
+    participantFieldSettings {
       code
       label
+      defaultLabel
       type
+      options
+      source
+      state
+      stateLocked
+      drawnByPlugin
+      hasCondition
+      hasAnswers
+      updateApi
+      deleteApi
+      eraseAnswersApi
     }
   }
 `;
