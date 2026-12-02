@@ -69,6 +69,10 @@ _Avoid_: Extra field, extra data, custom field
 The Belgian identification number of a participant or a payer, needed only for fiscal attests. Always handled as sensitive: kept no longer than needed and never shown in full except on the attests themselves.
 _Avoid_: Rijksregisternummer, RRN, INSZ, NN
 
+**Sensitive field**:
+A participant field too private to leave the shop, such as a child's national number. The organiser sees and edits it on the participant, but it is never offered in an export. The field itself says whether it is sensitive; fields the organiser adds never are.
+_Avoid_: Private field, hidden field, protected field
+
 **Checkout field**:
 Something asked once per order about the customer, such as the payer's national number. Unlike a participant field it is not about the participant, and only a plugin can add one.
 _Avoid_: Participant field, payer field
