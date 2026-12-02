@@ -1,0 +1,210 @@
+import { getValueSync } from '../../../../lib/util/registry.js';
+import { memberPricesEnabled } from '../memberPricesSetting.js';
+import { MEMBERSHIP_NUMBER_FIELD } from '../membership.js';
+
+// Participant field (GLOSSARY.md, ADR-0009): something the organiser wants to
+// know about a participant, asked when the participant is registered. Every
+// field, from core, a plugin or the organiser, has exactly one definition;
+// core decides where it appears (product page, cart, admin participant page,
+// account page).
+//
+// Core registers birth_date and membership_number. A plugin adds its own from
+// its bootstrap through the `participantFields` value processor:
+//
+//   addProcessor('participantFields', (fields) => [
+//     ...fields,
+//     {
+//       code: 'national_number',
+//       label: 'National number',
+//       type: 'text',
+//       column: 'national_number',              // or leave out: JSON store
+//       drawnByPlugin: true,                    // core only places a slot
+//       condition: (target) => ...,             // asked only for some camps
+//       validate: (value) => digitsOnly(value)  // throw to reject
+//     }
+//   ]);
+//
+// Organiser fields are definitions in the database (organiserFields.ts).
+
+export const PARTICIPANT_FIELD_TYPES = ['text', 'long_text', 'date', 'choice', 'yes_no'] as const;
+export type ParticipantFieldType = (typeof PARTICIPANT_FIELD_TYPES)[number];
+
+export const PARTICIPANT_FIELD_STATES = ['not_asked', 'optional', 'required'] as const;
+export type ParticipantFieldState = (typeof PARTICIPANT_FIELD_STATES)[number];
+
+export type ParticipantFieldSource = 'core' | 'plugin' | 'organiser';
+
+/**
+ * What a field is asked for: the product and variant rows (as in the
+ * database, snake_case) of the camp being registered for. `null` on screens
+ * that are not about one camp (admin participant page, account page): a
+ * condition should then say whether the field can apply to some camp.
+ */
+export interface ParticipantFieldTarget {
+  product?: Record<string, any> | null;
+  variant?: Record<string, any> | null;
+}
+
+export interface ParticipantFieldValidationContext {
+  field: ParticipantFieldDefinition;
+  // The label shown to the parent (with the organiser's override)
+  label: string;
+  target: ParticipantFieldTarget | null;
+  // Everything that was posted with the answer (e.g. a companion checkbox)
+  values: Record<string, unknown>;
+}
+
+export interface ParticipantFieldDefinition {
+  code: string;
+  // Default label; the organiser can override it in Camp settings
+  label: string;
+  type: ParticipantFieldType;
+  // Choice list options
+  options?: string[];
+  placeholder?: string;
+  // The plugin draws the input itself: core places an empty Area named
+  // after the field (participantFieldSlotId) and draws nothing.
+  drawnByPlugin?: boolean;
+  // Whether the field is asked for this product/variant. No condition =
+  // asked everywhere.
+  condition?: (target: ParticipantFieldTarget | null) => boolean | Promise<boolean>;
+  // Checks and normalises this field's (non-empty) value only. Throw an Error
+  // to reject; its message is shown to the parent. Return the value to keep.
+  validate?: (
+    value: string,
+    context: ParticipantFieldValidationContext
+  ) => string | null | undefined | Promise<string | null | undefined>;
+  // A dedicated participant column; without it, answers go to the generic
+  // JSON store (participant.field_answers), keyed by code.
+  column?: string;
+  // A state the organiser can't change (the membership number: optional)
+  fixedState?: ParticipantFieldState;
+  // Filled in by core
+  source?: ParticipantFieldSource;
+}
+
+export { participantFieldSlotId } from './slot.js';
+
+// Membership number (ADR-0006, ADR-0009): always optional, because empty is
+// how a customer says "not a member". Asked only while member prices are on
+// and the variant has a member price.
+async function membershipNumberCondition(target: ParticipantFieldTarget | null): Promise<boolean> {
+  if (!(await memberPricesEnabled())) {
+    return false;
+  }
+  if (!target || !target.variant) {
+    return true;
+  }
+  const price = target.variant.member_price ?? target.variant.memberPrice;
+  return price !== null && price !== undefined && price !== '';
+}
+
+export const CORE_PARTICIPANT_FIELDS: ParticipantFieldDefinition[] = [
+  {
+    code: 'birth_date',
+    label: 'Date of Birth',
+    type: 'date',
+    column: 'birth_date',
+    source: 'core'
+  },
+  {
+    code: MEMBERSHIP_NUMBER_FIELD,
+    label: 'Membership number (members only)',
+    type: 'text',
+    column: 'membership_number',
+    fixedState: 'optional',
+    condition: membershipNumberCondition,
+    source: 'core'
+  }
+];
+
+const CODE_PATTERN = /^[a-z][a-z0-9_]*$/;
+
+function isValidDefinition(field: unknown): field is ParticipantFieldDefinition {
+  const f = field as ParticipantFieldDefinition;
+  return (
+    !!f &&
+    typeof f.code === 'string' &&
+    CODE_PATTERN.test(f.code) &&
+    typeof f.label === 'string' &&
+    (PARTICIPANT_FIELD_TYPES as readonly string[]).includes(f.type)
+  );
+}
+
+/**
+ * The fields from core and active plugins, without duplicate codes (the first
+ * registration wins). Organiser fields come from the database: see
+ * getParticipantFieldDefinitions in fieldService.ts.
+ */
+export function getRegisteredParticipantFields(): ParticipantFieldDefinition[] {
+  const fields = getValueSync<ParticipantFieldDefinition[]>('participantFields', CORE_PARTICIPANT_FIELDS, {});
+  const seen = new Set<string>();
+  const result: ParticipantFieldDefinition[] = [];
+  for (const field of Array.isArray(fields) ? fields : []) {
+    if (!isValidDefinition(field) || seen.has(field.code)) {
+      continue;
+    }
+    seen.add(field.code);
+    result.push({ ...field, source: field.source ?? 'plugin' });
+  }
+  return result;
+}
+
+const YES = new Set(['yes', 'true', '1', 'on', 'y']);
+const NO = new Set(['no', 'false', '0', 'off', 'n']);
+
+function isValidDate(text: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) {
+    return false;
+  }
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/**
+ * Checks a non-empty, trimmed value against the field's input type and
+ * returns it normalised (yes/no become 'yes' / 'no'). Throws a message for
+ * the parent.
+ */
+export function checkValueByType(
+  field: Pick<ParticipantFieldDefinition, 'type' | 'options'>,
+  label: string,
+  text: string
+): string {
+  switch (field.type) {
+    case 'date':
+      if (!isValidDate(text)) {
+        throw new Error(`${label}: enter a valid date (YYYY-MM-DD)`);
+      }
+      return text;
+    case 'choice':
+      if (!(field.options ?? []).includes(text)) {
+        throw new Error(`${label}: choose one of the options`);
+      }
+      return text;
+    case 'yes_no': {
+      const lower = text.toLowerCase();
+      if (YES.has(lower)) return 'yes';
+      if (NO.has(lower)) return 'no';
+      throw new Error(`${label}: answer yes or no`);
+    }
+    default:
+      return text;
+  }
+}
+
+/** A posted value as trimmed text ('' for nothing). Booleans become yes/no. */
+export function answerText(value: unknown): string {
+  if (value === undefined || value === null) {
+    return '';
+  }
+  if (typeof value === 'boolean') {
+    return value ? 'yes' : 'no';
+  }
+  if (typeof value === 'object') {
+    return '';
+  }
+  return String(value).trim();
+}
