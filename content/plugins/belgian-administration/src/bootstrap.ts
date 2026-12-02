@@ -1,5 +1,9 @@
 import { addProcessor, hookAfter } from './core.js';
 import { isValidNationalNumber, isTruthyFlag } from './lib/nationalNumber.js';
+import {
+  addAdminPayerNationalNumberField,
+  saveAdminPayerNationalNumber
+} from './services/adminOrderPayerNationalNumber.js';
 import { copyPayerNationalNumbers } from './services/payerNationalNumber.js';
 import { moveFiscalDataOnMerge } from './services/participantMerge.js';
 
@@ -79,6 +83,11 @@ export default async (): Promise<void> => {
   addProcessor('availableParticipantCheckoutFields', addNationalNumberFields, 20);
   addProcessor('participantCheckoutExtraData', validateCheckoutNationalNumbers, 20);
   hookAfter('saveOrderItems', copyPayerNationalNumbers, 20);
+
+  // Admin orders (core ADR-0010): the payer's national number is a checkout
+  // field of a new order, saved on the admin cart like at checkout.
+  addProcessor('adminOrderCheckoutFields', addAdminPayerNationalNumberField, 20);
+  hookAfter('saveAdminOrderCheckoutFields', saveAdminPayerNationalNumber, 20);
 
   // Merge tool (camp module): keep attests and the national number with the
   // participant that's kept. Runs inside the merge transaction.

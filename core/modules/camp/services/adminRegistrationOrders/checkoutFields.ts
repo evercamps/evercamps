@@ -6,7 +6,7 @@ import { getValue } from '../../../../lib/util/registry.js';
 // order they are asked, optional and filled in from the customer (ADR-0010).
 //
 // A plugin offers its fields through the `adminOrderCheckoutFields` value
-// processor (context: { customerId }) and saves the answers itself with an
+// processor (context: { customerId, productId }) and saves the answers itself with an
 // after-hook on `saveAdminOrderCheckoutFields`, in the order's transaction,
 // typically on the admin cart row the order is created from, just as it
 // saves them on the cart at checkout:
@@ -35,9 +35,13 @@ export interface AdminCheckoutFieldsContext {
   newOrder: boolean;
 }
 
-export async function getAdminCheckoutFields(customerId: number | null): Promise<AdminCheckoutField[]> {
+export async function getAdminCheckoutFields(
+  customerId: number | null,
+  productId: number | null = null
+): Promise<AdminCheckoutField[]> {
   const fields = await getValue<AdminCheckoutField[]>('adminOrderCheckoutFields', [], {
-    customerId
+    customerId,
+    productId
   });
   return Array.isArray(fields) ? fields : [];
 }

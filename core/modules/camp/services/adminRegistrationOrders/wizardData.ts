@@ -169,7 +169,7 @@ export async function getRegistrationOrderDraft(
       },
       variant,
       participantFields: await getAdminParticipantFields(participant, variantRow),
-      checkoutFields: await getAdminCheckoutFields(customerId),
+      checkoutFields: await getAdminCheckoutFields(customerId, variantRow?.product_id ?? null),
       emailCustomer: emailRow ? await wizardCustomer(connection, emailRow.customer_id) : null
     };
   });
