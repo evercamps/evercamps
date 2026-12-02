@@ -61,6 +61,14 @@ _Avoid_: Telephone, mobile, GSM
 The person who attends a camp, usually a child. A participant belongs to one customer, and within that customer is recognised by first and last name: registering the same name again gives the same participant. Two customers who register the same child, such as separated parents, each have their own participant.
 _Avoid_: Child, attendee, kid, surfer
 
+**Participant field**:
+Something the organiser wants to know about a participant, such as date of birth or national number, asked when the participant is registered. Each one is not asked, optional or required. Some come with evercamps or a plugin; the organiser can add their own. Some are only asked for certain camps.
+_Avoid_: Extra field, extra data, custom field
+
+**Checkout field**:
+Something asked once per order about the customer, such as the payer's national number. Unlike a participant field it is not about the participant, and only a plugin can add one.
+_Avoid_: Participant field, payer field
+
 **Registration**:
 A participant's place on one variant, such as a specific camp week.
 _Avoid_: Booking, enrolment, inscription
