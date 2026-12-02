@@ -11,10 +11,16 @@ interface Participant {
   lastName?: string;
 }
 
+interface Address {
+  telephone?: string | null;
+  isDefault?: boolean | null;
+}
+
 interface Customer {
   customerId?: number;
   fullName?: string;
   email?: string;
+  addresses?: Address[];
   status?: number;
   group?: GroupData;
   participants?: Participant[];
@@ -57,6 +63,22 @@ function Email({ email }: EmailProps): React.ReactElement {
     <Card.Session title="Email">
       <div>
         <span>{email}</span>
+      </div>
+    </Card.Session>
+  );
+}
+
+interface PhoneNumberProps {
+  addresses?: Address[];
+}
+
+// The customer's phone number is the one of their default address (#222).
+function PhoneNumber({ addresses }: PhoneNumberProps): React.ReactElement {
+  const telephone = addresses?.find((address) => address.isDefault)?.telephone;
+  return (
+    <Card.Session title="Phone number">
+      <div>
+        <span>{telephone || '-'}</span>
       </div>
     </Card.Session>
   );
@@ -135,6 +157,14 @@ export default function General({
           {
             component: {
               default: () => (
+                <PhoneNumber addresses={customer.addresses} />
+              )
+            },
+            sortOrder: 17
+          },
+          {
+            component: {
+              default: () => (
                 <Group group={customer.group} />
               )
             },
@@ -174,6 +204,10 @@ export const query = `
       fullName
       email
       status
+      addresses {
+        telephone
+        isDefault
+      }
       group {
         groupName
       }

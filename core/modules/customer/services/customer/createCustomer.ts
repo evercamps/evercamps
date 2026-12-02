@@ -7,11 +7,11 @@ import {
 } from '@evershop/postgres-query-builder';
 import { JSONSchemaType } from 'ajv';
 import { emit } from '../../../../lib/event/emitter.js';
+import { translate } from '../../../../lib/locale/translate/translate.js';
 import {
   getConnection,
   pool
 } from '../../../../lib/postgres/connection.js';
-import { translate } from '../../../../lib/locale/translate/translate.js';
 import { hookable } from '../../../../lib/util/hookable.js';
 import {
   hashPassword,
