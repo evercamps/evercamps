@@ -33,40 +33,35 @@ function enforceFiscalAttestNeedsRegistrations(data: Record<string, any>): Recor
   return data;
 }
 
-// Checkout participant fields this plugin offers in Camp settings. Their codes
-// match columns: national_number is copied to participant.national_number by
-// core (orderCreator fills empty participant columns), payer_national_number
-// to order_item_registration / customer by copyPayerNationalNumbers.
-const NATIONAL_NUMBER_FIELDS = [
-  { code: 'national_number', label: 'Rijksregisternummer kind', type: 'text', placeholder: 'YY.MM.DD-XXX.XX' },
-  { code: 'payer_national_number', label: 'Rijksregisternummer ouder', type: 'text', placeholder: 'YY.MM.DD-XXX.XX' }
-];
-
-function addNationalNumberFields(fields: any[]): any[] {
-  const codes = new Set(fields.map((f) => f.code));
-  return [...fields, ...NATIONAL_NUMBER_FIELDS.filter((f) => !codes.has(f.code))];
-}
-
-// Validates and normalizes (digits only) the national numbers entered at
-// checkout. Empty values are allowed here; "required" is a Camp setting that
-// core checks before this runs.
-function validateCheckoutNationalNumbers(
-  data: Record<string, string>,
-  context: { fields?: { code: string; label: string }[] } = {}
-): Record<string, string> {
-  const result = { ...data };
-  for (const { code } of NATIONAL_NUMBER_FIELDS) {
-    const value = result[code];
-    if (!value) {
-      continue;
+// The child's national number as a participant field (#225, ADR-0009): one
+// definition, stored in its own participant column. Until the plugin draws its
+// own input (#226), core shows a generic text input for it. The payer's
+// national number is a checkout field (PayerNationalNumber on the payment
+// step), no longer a participant field.
+const NATIONAL_NUMBER_FIELD = {
+  code: 'national_number',
+  label: 'Rijksregisternummer kind',
+  type: 'text',
+  placeholder: 'YY.MM.DD-XXX.XX',
+  column: 'national_number',
+  // Checks and normalises (digits only) this field's value. With "Not
+  // applicable" ticked (admin participant page) no number is kept.
+  validate: (
+    value: string,
+    context: { label?: string; values?: Record<string, unknown> } = {}
+  ): string => {
+    if (isTruthyFlag(context.values?.national_number_not_applicable)) {
+      return '';
     }
     if (!isValidNationalNumber(value)) {
-      const label = context.fields?.find((f) => f.code === code)?.label ?? code;
-      throw new Error(`${label}: this is not a valid Belgian national number`);
+      throw new Error(`${context.label ?? 'National number'}: this is not a valid Belgian national number`);
     }
-    result[code] = String(value).replace(/\D/g, '');
+    return String(value).replace(/\D/g, '');
   }
-  return result;
+};
+
+function addNationalNumberField(fields: any[]): any[] {
+  return fields.some((f) => f.code === NATIONAL_NUMBER_FIELD.code) ? fields : [...fields, NATIONAL_NUMBER_FIELD];
 }
 
 export default async (): Promise<void> => {
@@ -75,9 +70,9 @@ export default async (): Promise<void> => {
   addProcessor('productDataBeforeCreate', enforceFiscalAttestNeedsRegistrations, 20);
   addProcessor('productDataBeforeUpdate', enforceFiscalAttestNeedsRegistrations, 20);
 
-  // Checkout: national numbers of child and payer (enable them in Camp settings).
-  addProcessor('availableParticipantCheckoutFields', addNationalNumberFields, 20);
-  addProcessor('participantCheckoutExtraData', validateCheckoutNationalNumbers, 20);
+  // The child's national number is a participant field (Not asked, Optional
+  // or Required in Camp settings); the payer's is a checkout field.
+  addProcessor('participantFields', addNationalNumberField, 20);
   hookAfter('saveOrderItems', copyPayerNationalNumbers, 20);
 
   // Merge tool (camp module): keep attests and the national number with the
