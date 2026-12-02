@@ -3,6 +3,7 @@ import { calculateTaxAmount } from '../../../../../../modules/tax/services/calcu
 import { linePrice } from '../../../../../camp/services/membership.js';
 import { memberPricesEnabled } from '../../../../../camp/services/memberPricesSetting.js';
 import { toPrice } from '../../../toPrice.js';
+import { priceOverrideOf } from './admin.js';
 import type { ItemContext, ItemField } from '../types.js';
 
 // Catalog price of the item: the variant's price when the item has a variant
@@ -10,7 +11,13 @@ import type { ItemContext, ItemField } from '../types.js';
 // A line whose registration has a membership number pays the variant's
 // member price, when it has one (ADR-0006) and member prices are switched on
 // in Camp settings (#210).
+// On a cart the admin builds, the organiser may overwrite the price (0 for a
+// free place); tax is then worked out from it the same way (ADR-0010).
 async function catalogPrice(item: ItemContext): Promise<number> {
+  const override = priceOverrideOf(item);
+  if (override !== null) {
+    return override;
+  }
   const variant = await item.getVariant();
   if (variant) {
     const memberPrice = (await memberPricesEnabled()) ? variant.member_price : null;
@@ -38,7 +45,7 @@ export const pricingFields: ItemField[] = [
         return toPrice(price);
       }
     ],
-    dependencies: ['product_id', 'product_variant_id', 'tax_percent', 'registrations']
+    dependencies: ['product_id', 'product_variant_id', 'tax_percent', 'registrations', 'price_override']
   },
   {
     key: 'product_price_incl_tax',
@@ -56,7 +63,7 @@ export const pricingFields: ItemField[] = [
         return toPrice(this.getData('product_price') + taxAmount);
       }
     ],
-    dependencies: ['product_variant_id', 'product_price', 'tax_percent', 'registrations']
+    dependencies: ['product_variant_id', 'product_price', 'tax_percent', 'registrations', 'price_override']
   },
   {
     key: 'final_price',

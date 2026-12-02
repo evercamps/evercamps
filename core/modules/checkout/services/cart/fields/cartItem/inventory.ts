@@ -1,4 +1,5 @@
 import type { ItemContext, ItemField } from '../types.js';
+import { isAdminItem } from './admin.js';
 
 export const inventoryFields: ItemField[] = [
   {
@@ -30,7 +31,10 @@ export const inventoryFields: ItemField[] = [
                 )
                 .reduce((sum, other) => sum + (parseInt(other.getData('qty'), 10) || 0), 0)
             : 0;
-          if (available < 1) {
+          if (isAdminItem(this)) {
+            // An organiser may book a full variant on purpose (ADR-0010): the
+            // admin warns before, and the seat is still held.
+          } else if (available < 1) {
             this.setError('qty', 'This item is out of stock');
           } else if (available < parseInt(qty, 10) + otherLinesQty) {
             this.setError('qty', 'We do not have enough stock');

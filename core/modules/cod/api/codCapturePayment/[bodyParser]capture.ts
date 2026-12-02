@@ -1,18 +1,30 @@
-import { insert, select } from '@evershop/postgres-query-builder';
+import {
+  commit,
+  getConnection,
+  rollback,
+  select,
+  startTransaction
+} from '@evershop/postgres-query-builder';
 import { pool } from '../../../../lib/postgres/connection.js';
 import { INVALID_PAYLOAD, OK } from '../../../../lib/util/httpStatus.js';
-import { updatePaymentStatus } from '../../../oms/services/updatePaymentStatus.js';
+import {
+  MANUAL_PAYMENT_METHOD,
+  OFFLINE_CAPTURE_METHODS
+} from '../../../checkout/services/manualPayment.js';
+import { captureOfflinePayment } from '../../../oms/services/captureOfflinePayment.js';
 import type { EvercampsRequest } from '../../../../types/request.js';
 import type { EvercampsResponse } from '../../../../types/response.js';
 import type { ENext } from '../../../../types/middleware.js';
 
+// Offline capture: cash on delivery, and admin orders (payment method
+// `manual`, ADR-0010) that are paid later in cash or by bank transfer.
 export default async (request: EvercampsRequest, response: EvercampsResponse, next: ENext) => {
   const { order_id } = request.body as { order_id: string };
 
   const order = await select()
     .from('order')
     .where('uuid', '=', order_id)
-    .and('payment_method', '=', 'cod')
+    .and('payment_method', 'IN', OFFLINE_CAPTURE_METHODS)
     .and('payment_status', '=', 'pending')
     .load(pool);
 
@@ -25,25 +37,21 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
       }
     });
   } else {
-    await updatePaymentStatus(order.order_id as number, 'paid');
-
-    await insert('payment_transaction')
-      .given({
-        payment_transaction_order_id: order.order_id,
-        amount: order.grand_total,
-        currency: order.currency,
-        payment_action: 'capture',
-        transaction_type: 'offline'
-      })
-      .execute(pool);
-
-    await insert('order_activity')
-      .given({
-        order_activity_order_id: order.order_id,
-        comment: 'Customer paid using cash.',
-        customer_notified: 0
-      })
-      .execute(pool);
+    const connection = await getConnection(pool);
+    try {
+      await startTransaction(connection);
+      await captureOfflinePayment(
+        order.order_id as number,
+        connection,
+        order.payment_method === MANUAL_PAYMENT_METHOD
+          ? 'Paid offline.'
+          : 'Customer paid using cash.'
+      );
+      await commit(connection);
+    } catch (e) {
+      await rollback(connection);
+      throw e;
+    }
 
     response.status(OK);
     response.json({

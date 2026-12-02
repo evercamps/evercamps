@@ -13,6 +13,7 @@ import { pool } from '../../../lib/postgres/connection.js';
 import { getConfig } from '../../../lib/util/getConfig.js';
 import { hookable } from '../../../lib/util/hookable.js';
 import { PaymentStatus, ShipmentStatus } from '../../../types/order.js';
+import { ACTIVE_ORDER_LINE_SQL } from './recalculateOrderTotals.js';
 import { updatePaymentStatus } from './updatePaymentStatus.js';
 import { updateShipmentStatus } from './updateShipmentStatus.js';
 
@@ -70,10 +71,12 @@ export async function releaseOrderSeats(
     `UPDATE product_inventory pi
      SET qty = pi.qty + oi.qty
      FROM (
-       SELECT product_id, SUM(qty) AS qty
-       FROM order_item
-       WHERE order_item_order_id = ${Number(orderID)}
-       GROUP BY product_id
+       SELECT oi.product_id, SUM(oi.qty) AS qty
+       FROM order_item oi
+       WHERE oi.order_item_order_id = ${Number(orderID)}
+         -- a line taken off an open order already gave its seat back
+         AND ${ACTIVE_ORDER_LINE_SQL}
+       GROUP BY oi.product_id
      ) oi
      WHERE pi.product_inventory_product_id = oi.product_id
        AND pi.manage_stock = TRUE`
@@ -117,10 +120,18 @@ async function addCancellationActivity(
     .execute(connection, false);
 }
 
-async function cancelOrder(uuid: string, reason: string | undefined) {
-  const connection = await getConnection(pool);
+async function cancelOrder(
+  uuid: string,
+  reason: string | undefined,
+  conn?: PoolClient
+) {
+  // With a connection the caller owns the transaction (e.g. the admin taking
+  // a registration off an order, ADR-0010).
+  const connection = conn ?? (await getConnection(pool));
   try {
-    await startTransaction(connection);
+    if (!conn) {
+      await startTransaction(connection);
+    }
     const order = await select()
       .from('order')
       .where('uuid', '=', uuid)
@@ -156,10 +167,14 @@ async function cancelOrder(uuid: string, reason: string | undefined) {
       order.order_id,
       connection
     );
-    await commit(connection);
+    if (!conn) {
+      await commit(connection);
+    }
   } catch (err) {
     error(err);
-    await rollback(connection);
+    if (!conn) {
+      await rollback(connection);
+    }
     throw err;
   }
 }
@@ -170,6 +185,10 @@ async function cancelOrder(uuid: string, reason: string | undefined) {
  * @param reason - The reason for cancellation.
  * @returns A promise that resolves when the order is canceled.
  */
-export default async (uuid: string, reason: string | undefined) => {
-  await hookable(cancelOrder, { uuid })(uuid, reason);
+export default async (
+  uuid: string,
+  reason: string | undefined,
+  connection?: PoolClient
+) => {
+  await hookable(cancelOrder, { uuid })(uuid, reason, connection);
 };
