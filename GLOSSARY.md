@@ -21,7 +21,7 @@ Something that can be booked, usually a camp. It holds what all its variants hav
 _Avoid_: Configurable product, parent product
 
 **Variant**:
-One bookable option of a product, such as a camp week or an age group, with its own price and seats. Every product has at least one. A new variant starts with its product's values; after that it keeps its own.
+One bookable option of a product, such as a camp week, with its own price and seats. Every product has at least one. A new variant starts with its product's values; after that it keeps its own.
 _Avoid_: Variant group, child product, sibling product, configurable product
 
 **Attribute group**:
@@ -29,11 +29,15 @@ A kind of product, such as "Day camp", "Overnight camp" or "Merchandise". It dec
 _Avoid_: Attribute set, product type, variant group
 
 **Variant attribute**:
-An attribute whose value tells the variants of one product apart, such as week or age group. It is never filled in on the product itself.
+An attribute whose value tells the variants of one product apart, such as week. It is never filled in on the product itself.
 _Avoid_: Variant group attribute, variant option
 
 **Product attribute**:
 An attribute that describes the whole product and is the same for all of its variants. It is never used to tell variants apart.
+
+**Age range**:
+The ages a product is meant for, such as 6 to 12 years. A product says which ages it accepts; a participant of another age should not be registered.
+_Avoid_: Age group, age category, age limit
 
 **Member price**:
 The price of a variant for a registration with a membership. A new variant starts with its product's member price. A variant without one costs the same for everyone.
