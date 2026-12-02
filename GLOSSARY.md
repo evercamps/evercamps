@@ -42,8 +42,16 @@ _Avoid_: Member discount, club price
 ### Registration
 
 **Customer**:
-The person who books and pays, usually a parent, with or without an account. A customer is recognised by their email address. A customer manages one or more participants.
-_Avoid_: Parent, user, member
+The person who books and pays, usually a parent, with or without an account. A customer is recognised by their email address and exists from their first order on, even if they never created an account. A customer manages one or more participants. A customer gives a phone number so the organiser can reach them about their registrations.
+_Avoid_: Parent, user, member, guest
+
+**Account**:
+A customer who has set their own password and can log in to the storefront. A customer without an account gets one by setting a password through "forgot password".
+_Avoid_: Login, user, registered customer
+
+**Phone number**:
+The number on which the organiser can reach a customer, for example when something urgent comes up during a camp. Every order asks for one.
+_Avoid_: Telephone, mobile, GSM
 
 **Participant**:
 The person who attends a camp, usually a child. A participant belongs to one customer, and within that customer is recognised by first and last name: registering the same name again gives the same participant. Two customers who register the same child, such as separated parents, each have their own participant.
