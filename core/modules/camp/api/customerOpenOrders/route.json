@@ -1,0 +1,5 @@
+{
+  "methods": ["GET"],
+  "path": "/customers/:id/open-orders",
+  "access": "private"
+}

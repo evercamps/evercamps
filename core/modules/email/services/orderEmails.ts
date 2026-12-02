@@ -5,9 +5,14 @@ import { logSkippedEmail, sendEmail } from './sendEmail.js';
 
 /**
  * Order confirmation to the customer. Sent once per order (idempotency key);
- * `resend` skips that check, for the "Resend" button on the order page.
+ * `resend` skips that check, for the "Resend" button on the order page. An
+ * own idempotency key sends it once per that key instead, e.g. again for
+ * every line an organiser adds to an open order.
  */
-export async function sendOrderConfirmation(orderId: number, resend = false): Promise<SendEmailResult> {
+export async function sendOrderConfirmation(
+  orderId: number,
+  resend: boolean | { idempotencyKey: string } = false
+): Promise<SendEmailResult> {
   const loaded = await loadOrderEmailData(orderId);
   if (!loaded) {
     return { status: 'failed', error: `Order ${orderId} not found` };
@@ -22,7 +27,12 @@ export async function sendOrderConfirmation(orderId: number, resend = false): Pr
     to: loaded.order.customer_email,
     data: loaded.data,
     entity,
-    idempotencyKey: resend ? undefined : `order_confirmation:order:${orderId}`
+    idempotencyKey:
+      typeof resend === 'object'
+        ? resend.idempotencyKey
+        : resend
+          ? undefined
+          : `order_confirmation:order:${orderId}`
   });
 }
 

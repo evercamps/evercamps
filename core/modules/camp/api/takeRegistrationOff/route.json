@@ -1,0 +1,5 @@
+{
+  "methods": ["DELETE"],
+  "path": "/registration-orders/registrations/:id",
+  "access": "private"
+}

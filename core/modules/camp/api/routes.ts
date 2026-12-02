@@ -65,15 +65,56 @@ export const routes: RouteDefinition[] = [
     ],
   },
 
+  // Admin registrations are orders (ADR-0010). The admin no longer creates a
+  // bare registration; createRegistration (service) is kept for the importer.
   {
-    routeId: 'createRegistration',
+    routeId: 'addRegistrationAsOrder',
     region: 'api',
-    path: '/registrations',
+    path: '/registration-orders',
     methods: ['POST'],
     middleware: [
       { id: 'bodyParser', after: ['context'], before: ['auth'] },
-      { id: 'createRegistration', after: ['escapeHtml'], before: ['finish'] },
-      { id: 'finish', after: ['escapeHtml'], before: ['apiResponse'] },
+      { id: 'addRegistrationAsOrder', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'takeRegistrationOff',
+    region: 'api',
+    path: '/registration-orders/registrations/:id',
+    methods: ['DELETE'],
+    middleware: [
+      { id: 'takeRegistrationOff', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'takeRegistrationOffPreview',
+    region: 'api',
+    path: '/registration-orders/registrations/:id/take-off',
+    methods: ['GET'],
+    middleware: [
+      { id: 'takeRegistrationOffPreview', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'registrationOrderDraft',
+    region: 'api',
+    path: '/registration-orders/draft',
+    methods: ['GET'],
+    middleware: [
+      { id: 'registrationOrderDraft', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'customerOpenOrders',
+    region: 'api',
+    path: '/customers/:id/open-orders',
+    methods: ['GET'],
+    middleware: [
+      { id: 'customerOpenOrders', after: ['escapeHtml'], before: ['apiResponse'] },
     ],
   },
 

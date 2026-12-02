@@ -4,6 +4,23 @@ import { getRegistrationsBaseQuery } from '../../../services/getRegistrationsBas
 import { RegistrationCollection } from '../../../services/RegistrationCollection.js';
 import { select } from '@evershop/postgres-query-builder';
 
+// The order a registration comes from (order_item_registration), if any
+async function orderOf(
+  pool: any,
+  registrationId: number
+): Promise<{ order_number: string; uuid: string } | null> {
+  const { rows } = await pool.query(
+    `SELECT o.order_number, o.uuid
+     FROM order_item_registration oir
+     JOIN order_item oi ON oi.order_item_id = oir.order_item_id
+     JOIN "order" o ON o.order_id = oi.order_item_order_id
+     WHERE oir.registration_id = $1
+     LIMIT 1`,
+    [registrationId]
+  );
+  return rows[0] ? { order_number: String(rows[0].order_number), uuid: rows[0].uuid } : null;
+}
+
 export default {
   Query: {
     registration: async (root: unknown, { id }: { id: number }, { pool }: { pool: any }) => {
@@ -75,5 +92,15 @@ export default {
       return variant?.title ?? null;
     },
     deleteApi: (registration: { uuid: string }) => buildUrl('deleteRegistration', { id: registration.uuid }),
+    orderNumber: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) =>
+      (await orderOf(pool, registration.registrationId))?.order_number ?? null,
+    orderEditUrl: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) => {
+      const order = await orderOf(pool, registration.registrationId);
+      return order ? buildUrl('orderEdit', { id: order.uuid }) : null;
+    },
+    takeOffApi: (registration: { uuid: string }) =>
+      buildUrl('takeRegistrationOff', { id: registration.uuid }),
+    takeOffPreviewApi: (registration: { uuid: string }) =>
+      buildUrl('takeRegistrationOffPreview', { id: registration.uuid }),
   }
 };
