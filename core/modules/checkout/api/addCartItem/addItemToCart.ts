@@ -8,7 +8,8 @@ import {
 import { setContextValue } from '../../../graphql/services/contextHelper.js';
 import { getCartByUUID } from '../../services/getCartByUUID.js';
 import { saveCart } from '../../services/saveCart.js';
-import { collectParticipantExtraData } from '../../../camp/services/participantCheckoutFields.js';
+import { collectAnswers } from '../../../camp/services/participantFields/fieldService.js';
+import { loadFieldTarget } from '../../../camp/services/participantFields/target.js';
 import type { Response, NextFunction } from 'express';
 import { EvercampsRequest } from '../../../../types/request.js';
 
@@ -47,10 +48,16 @@ export default async (request: EvercampsRequest, response: Response, next: NextF
       return;
     }
 
-    // Extra participant fields (birth date, national number, ...): configured
-    // in Camp settings, checked for required values and validated by plugins.
-    const extraData =
-      first_name && last_name ? await collectParticipantExtraData(request.body) : undefined;
+    // Participant fields (#225): the fields asked for this variant, checked
+    // for required answers, by type and by each field's own validation.
+    const answers =
+      first_name && last_name
+        ? await collectAnswers(
+            request.body,
+            await loadFieldTarget(pool, { productId: product.product_id, variantId: product_variant_id })
+          )
+        : {};
+    const extraData = Object.keys(answers).length > 0 ? answers : undefined;
 
     const item = await cart.addItem(product.product_id, parseInt(qty, 10), {
       first_name,

@@ -9,31 +9,33 @@ import Quantity from './Quantity';
 import EditParticipantForm from './EditParticipantForm';
 import { useModal } from '@components/modal/useModal';
 import { Form } from '@components/form/Form';
-import type { CartItem, CartItemRegistration, CheckoutSetting, ParticipantCheckoutField } from '../../../../../types/checkout';
+import { participantFieldAnswerLines } from '@components/common/ParticipantFieldInputs';
+import type { AskedParticipantField, CartItem, CartItemRegistration, CheckoutSetting } from '../../../../../types/checkout';
 
 interface Props {
   items: CartItem[];
   setting: CheckoutSetting;
 }
 
-export default function Items({ items, setting: { priceIncludingTax, participantCheckoutFields } }: Props) {
+function parseExtraData(extraData?: string): Record<string, unknown> {
+  if (!extraData) return {};
+  try {
+    const parsed = JSON.parse(extraData);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export default function Items({ items, setting: { priceIncludingTax } }: Props) {
   const AppContextDispatch = useAppDispatch();
   const modal = useModal();
   const [editingRegistration, setEditingRegistration] = useState<CartItemRegistration | null>(null);
-  // The membership number field is shown for items whose variant has a member price
-  const [editingHasMemberPrice, setEditingHasMemberPrice] = useState(false);
+  // The participant fields asked for the item being edited (#225)
+  const [editingFields, setEditingFields] = useState<AskedParticipantField[]>([]);
   const [loading, setLoading] = React.useState(false);
 
-  const extraFields = React.useMemo<ParticipantCheckoutField[]>(() => {
-    if (!participantCheckoutFields) return [];
-    try {
-      return JSON.parse(participantCheckoutFields);
-    } catch {
-      return [];
-    }
-  }, [participantCheckoutFields]);
-
-  const updateRegistration = async (updatedRegistration: CartItemRegistration) => {
+  const updateRegistration = async (updatedRegistration: CartItemRegistration): Promise<boolean> => {
     try {
       setLoading(true);
       const response = await fetch(updatedRegistration.editApi, {
@@ -47,11 +49,13 @@ export default function Items({ items, setting: { priceIncludingTax, participant
         const url = new URL(window.location.href);
         url.searchParams.set('ajax', 'true');
         await AppContextDispatch?.fetchPageData(url);
-      } else {
-        toast.error(json.error.message);
+        return true;
       }
+      toast.error(json.error.message);
+      return false;
     } catch (err: any) {
       toast.error(err.message);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -137,12 +141,14 @@ export default function Items({ items, setting: { priceIncludingTax, participant
                             <div key={idx} className="mb-2">
                               <div className="font-semibold">Participant {idx + 1}:</div>
                               <div>Name: {reg.firstName} {reg.lastName}</div>
-                              {extraFields.map((field) => {
-                                const val = reg.extraData ? JSON.parse(reg.extraData)[field.code] : null;
-                                return val ? (
-                                  <div key={field.code}>{field.label}: {val}</div>
-                                ) : null;
-                              })}
+                              {participantFieldAnswerLines(
+                                item.participantFields ?? [],
+                                parseExtraData(reg.extraData)
+                              ).map((line) => (
+                                <div key={line.code}>
+                                  {line.label}: {line.text}
+                                </div>
+                              ))}
                               <div className="flex space-x-4 mt-1">
                                 <a
                                   onClick={async (e) => { e.preventDefault(); await removeRegistration(reg); }}
@@ -156,7 +162,7 @@ export default function Items({ items, setting: { priceIncludingTax, participant
                                   onClick={(e) => {
                                     e.preventDefault();
                                     setEditingRegistration(reg);
-                                    setEditingHasMemberPrice(item.hasMemberPrice === true);
+                                    setEditingFields(item.participantFields ?? []);
                                     modal.openModal();
                                   }}
                                   className="text-textSubdued underline"
@@ -235,23 +241,14 @@ export default function Items({ items, setting: { priceIncludingTax, participant
                     setEditingRegistration(null);
                   }}
                   onSubmit={async () => {
-                    await updateRegistration(editingRegistration);
-                    modal.closeModal();
-                    setEditingRegistration(null);
+                    // Checked again by the server (#225); on an error the
+                    // modal stays open so the parent can correct it.
+                    if (await updateRegistration(editingRegistration)) {
+                      modal.closeModal();
+                      setEditingRegistration(null);
+                    }
                   }}
-                  extraFields={
-                    editingHasMemberPrice
-                      ? [
-                          ...extraFields,
-                          {
-                            code: 'membership_number',
-                            label: _('Membership number (members only)'),
-                            type: 'text',
-                            required: false
-                          }
-                        ]
-                      : extraFields
-                  }
+                  fields={editingFields}
                 />
               </Form>
             </div>

@@ -11,7 +11,7 @@ import { _ } from '../../../../../lib/locale/translate/_.js';
 import './Form.scss';
 import { useModal } from '@components/modal/useModal';
 import ParticipantForm from './ParticipantForm';
-import type { ParticipantCheckoutField, CheckoutSetting } from '../../../../../types/checkout';
+import type { AskedParticipantField } from '../../../../../types/checkout';
 
 interface ToastMessageProps {
   thumbnail?: string | null;
@@ -128,6 +128,8 @@ interface BookableVariant {
   label: string;
   price: { value: number; text: string };
   memberPrice?: { value: number; text: string } | null;
+  // The participant fields to ask for this variant (#225)
+  participantFields?: AskedParticipantField[];
   startDate?: string | null;
   endDate?: string | null;
   availableSeats?: number | null;
@@ -232,19 +234,9 @@ interface Props {
   currentCustomer?: CurrentCustomer | null;
   loginUrl: string;
   registerUrl: string;
-  setting?: Pick<CheckoutSetting, 'participantCheckoutFields'>;
 }
 
-export default function ProductForm({ product, action, currentCustomer, loginUrl, registerUrl, setting }: Props) {
-  const extraFields = React.useMemo<ParticipantCheckoutField[]>(() => {
-    if (!setting?.participantCheckoutFields) return [];
-    try {
-      return JSON.parse(setting.participantCheckoutFields);
-    } catch {
-      return [];
-    }
-  }, [setting?.participantCheckoutFields]);
-
+export default function ProductForm({ product, action, currentCustomer, loginUrl, registerUrl }: Props) {
   const [loading, setLoading] = useState(false);
   const [toastId, setToastId] = useState<string | number | undefined>();
   const [error, setError] = useState<string | undefined>();
@@ -263,23 +255,10 @@ export default function ProductForm({ product, action, currentCustomer, loginUrl
   );
   const selectedVariant =
     bookableVariants.find((variant) => variant.productVariantId === selectedVariantId) ?? null;
-  // The membership number isn't a Camp settings field (ADR-0006): it's asked,
-  // always optional, when the chosen variant has a member price.
-  const participantFields = React.useMemo<ParticipantCheckoutField[]>(
-    () =>
-      selectedVariant?.memberPrice
-        ? [
-            ...extraFields,
-            {
-              code: 'membership_number',
-              label: _('Membership number (members only)'),
-              type: 'text',
-              required: false
-            }
-          ]
-        : extraFields,
-    [extraFields, selectedVariant?.memberPrice]
-  );
+  // The participant fields asked for the chosen variant (#225): Camp
+  // settings and each field's condition (e.g. the membership number only for
+  // a variant with a member price) are applied by the server.
+  const participantFields = selectedVariant?.participantFields ?? [];
   const isInStock =
     bookableVariants.length > 0
       ? bookableVariants.some((variant) => !variant.soldOut)
@@ -406,7 +385,7 @@ export default function ProductForm({ product, action, currentCustomer, loginUrl
                 customer={currentCustomer}
                 loginUrl={loginUrl}
                 registerUrl={registerUrl}
-                extraFields={participantFields}
+                fields={participantFields}
               />
             </div>
           </div>
@@ -445,6 +424,15 @@ export const query = `
           value
           text
         }
+        participantFields {
+          code
+          label
+          type
+          options
+          placeholder
+          required
+          drawnByPlugin
+        }
         startDate
         endDate
         availableSeats
@@ -462,8 +450,5 @@ export const query = `
     action:url (routeId: "addMineCartItem")
     loginUrl: url(routeId: "login")
     registerUrl: url(routeId: "register")
-    setting {
-      participantCheckoutFields
-    }
   }
 `;

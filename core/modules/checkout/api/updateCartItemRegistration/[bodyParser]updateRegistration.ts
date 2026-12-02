@@ -7,7 +7,9 @@ import {
 } from '../../../../lib/util/httpStatus.js';
 import { getCartByUUID } from '../../services/getCartByUUID.js';
 import { saveCart } from '../../services/saveCart.js';
-import { collectParticipantExtraData } from '../../../camp/services/participantCheckoutFields.js';
+import { pool } from '../../../../lib/postgres/connection.js';
+import { collectAnswers } from '../../../camp/services/participantFields/fieldService.js';
+import { loadFieldTarget } from '../../../camp/services/participantFields/target.js';
 import type { Request, Response, NextFunction } from 'express';
 
 export default async (request: Request, response: Response, next: NextFunction) => {
@@ -30,18 +32,18 @@ export default async (request: Request, response: Response, next: NextFunction) 
       return;
     }
     const { firstName, lastName, extraData: rawExtraData } = request.body;
-    // Same checks as when the participant was added (required fields, plugin
-    // validation such as the national number); keep the format we received.
-    let extraData = rawExtraData;
-    if (rawExtraData !== undefined) {
-      const validated = await collectParticipantExtraData(rawExtraData);
-      extraData =
-        typeof rawExtraData === 'string'
-          ? validated
-            ? JSON.stringify(validated)
-            : null
-          : validated ?? null;
-    }
+    // Same checks as when the participant was added (#225): the fields asked
+    // for this item's variant, required answers, type and each field's own
+    // validation. Keep the format we received (a JSON string or an object).
+    const cartItem = cart.getItem(item_id);
+    const target = await loadFieldTarget(pool, {
+      productId: cartItem?.getData('product_id'),
+      variantId: cartItem?.getData('product_variant_id')
+    });
+    const answers = await collectAnswers(rawExtraData ?? {}, target);
+    const validated = Object.keys(answers).length > 0 ? answers : null;
+    const extraData =
+      typeof rawExtraData === 'string' ? (validated ? JSON.stringify(validated) : null) : validated;
     const item = await cart.updateCartItemRegistration(item_id, reg_id, {
       firstName,
       lastName,
