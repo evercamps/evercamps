@@ -65,6 +65,10 @@ _Avoid_: Child, attendee, kid, surfer
 Something the organiser wants to know about a participant, such as date of birth or national number, asked when the participant is registered. Each one is not asked, optional or required. Some come with evercamps or a plugin; the organiser can add their own. Some are only asked for certain camps.
 _Avoid_: Extra field, extra data, custom field
 
+**National number**:
+The Belgian identification number of a participant or a payer, needed only for fiscal attests. Always handled as sensitive: kept no longer than needed and never shown in full except on the attests themselves.
+_Avoid_: Rijksregisternummer, RRN, INSZ, NN
+
 **Checkout field**:
 Something asked once per order about the customer, such as the payer's national number. Unlike a participant field it is not about the participant, and only a plugin can add one.
 _Avoid_: Participant field, payer field
