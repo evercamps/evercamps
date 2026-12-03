@@ -1,4 +1,5 @@
 import type { PoolClient } from '@evershop/postgres-query-builder';
+import { getConfig } from '../../../../lib/util/getConfig.js';
 import { hookable } from '../../../../lib/util/hookable.js';
 import { isOpenOrder } from '../../../checkout/services/manualPayment.js';
 import cancelOrder from '../../../oms/services/cancelOrder.js';
@@ -15,11 +16,21 @@ import type { AdminServiceOptions } from './addRegistrationAsOrder.js';
 /**
  * What taking a registration off does:
  * - `take_off`: only this registration is cancelled, the open order stays;
- * - `cancel_order`: the whole order is cancelled (a paid or storefront order,
- *   or the last registration of an open order);
+ * - `cancel_order`: the whole order is cancelled (a storefront order, or the
+ *   last registration of an open order);
+ * - `order_not_cancellable`: nothing happens; the order can't be cancelled
+ *   from here (e.g. it is paid). Refunds stay a deliberate step on the order
+ *   page;
  * - `delete`: a registration from before ADR-0010 without an order is deleted.
  */
-export type TakeOffMode = 'take_off' | 'cancel_order' | 'delete';
+export type TakeOffMode = 'take_off' | 'cancel_order' | 'order_not_cancellable' | 'delete';
+
+/** Whether the order cancellation accepts the order's statuses (as cancelOrder checks) */
+function orderCancellable(order: Record<string, any>): boolean {
+  const payment = (getConfig('oms.order.paymentStatus', {}) as Record<string, any>)[order.payment_status];
+  const shipment = (getConfig('oms.order.shipmentStatus', {}) as Record<string, any>)[order.shipment_status];
+  return payment?.isCancelable !== false && shipment?.isCancelable !== false;
+}
 
 export interface TakeOffPlan {
   mode: TakeOffMode;
@@ -105,9 +116,13 @@ async function planFor(connection: PoolClient, registration: RegistrationLink): 
   const others = active.filter((a) => a.registrationId !== registration.registration_id);
   const self = active.filter((a) => a.registrationId === registration.registration_id);
   const takeOff = isOpenOrder(order) && others.length > 0;
+  let mode: TakeOffMode = 'take_off';
+  if (!takeOff) {
+    mode = orderCancellable(order) ? 'cancel_order' : 'order_not_cancellable';
+  }
   return {
     plan: {
-      mode: takeOff ? 'take_off' : 'cancel_order',
+      mode,
       registrationId: registration.registration_id,
       order: { orderId: order.order_id, uuid: order.uuid, orderNumber: String(order.order_number) },
       cancelledRegistrations: (takeOff ? self : active).map((a) => a.description)
@@ -146,6 +161,14 @@ async function takeRegistrationOffFunc(
       registration.registration_id
     ]);
     return plan;
+  }
+
+  if (plan.mode === 'order_not_cancellable') {
+    throw new AdminRegistrationOrderError(
+      'ORDER_NOT_CANCELLABLE',
+      `Order #${plan.order?.orderNumber} is paid and can't be cancelled from here. Open the order to handle a refund and cancel it there.`,
+      { order: plan.order }
+    );
   }
 
   if (plan.mode === 'cancel_order') {

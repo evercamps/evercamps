@@ -3,6 +3,7 @@ export type AdminRegistrationOrderErrorCode =
   | 'INVALID_INPUT'
   | 'EMAIL_TAKEN'
   | 'ORDER_NOT_OPEN'
+  | 'ORDER_NOT_CANCELLABLE'
   | 'ORDER_OTHER_CUSTOMER'
   | 'DUPLICATE_REGISTRATION'
   | 'CUSTOMER_CONFLICT'

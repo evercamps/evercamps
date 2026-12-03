@@ -1,5 +1,6 @@
 import type { Response } from 'express';
 import { error } from '../../../../lib/log/logger.js';
+import { buildUrl } from '../../../../lib/router/buildUrl.js';
 import {
   CONFLICT,
   INTERNAL_SERVER_ERROR,
@@ -36,6 +37,14 @@ export async function respond(response: Response, work: () => Promise<unknown>):
       }
     });
   }
+}
+
+/** Adds the order page link (orderEditUrl) to a take-off plan's order */
+export function withOrderEditUrl<T extends { order?: { uuid?: string } | null }>(plan: T): T {
+  if (!plan?.order?.uuid) {
+    return plan;
+  }
+  return { ...plan, order: { ...plan.order, editUrl: buildUrl('orderEdit', { id: plan.order.uuid }) } };
 }
 
 export function toId(value: unknown): number | null {

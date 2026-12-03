@@ -1,6 +1,14 @@
 import { Card } from '@components/admin/cms/Card';
 import { useModal } from '@components/modal/useModal';
 import React from 'react';
+import {
+  cancelRegistration,
+  confirmationText,
+  fetchTakeOffPlan,
+  NotCancellableNotice,
+  type NotCancellableOrder,
+  type TakeOffPlan
+} from '@components/admin/camp/registration/cancelRegistration';
 import { toast } from 'react-toastify';
 import { useQuery } from 'urql';
 
@@ -45,24 +53,6 @@ interface Props {
   openOrdersApiTemplate: string;
 }
 
-interface TakeOffPlan {
-  mode: 'take_off' | 'cancel_order' | 'delete';
-  order: { orderNumber: string } | null;
-  cancelledRegistrations: string[];
-}
-
-// The confirmation before the bin (ADR-0010): it names every registration
-// that is cancelled with it.
-function takeOffConfirmation(plan: TakeOffPlan): string {
-  if (plan.mode === 'delete') {
-    return 'This registration has no order. Delete it?';
-  }
-  if (plan.mode === 'take_off') {
-    return `Take this registration off open order #${plan.order?.orderNumber}?\n\n${plan.cancelledRegistrations.join('\n')}\n\nIts seat is released and the order total is lowered.`;
-  }
-  return `This cancels the whole order #${plan.order?.orderNumber}, with every registration on it:\n\n${plan.cancelledRegistrations.join('\n')}\n\nContinue?`;
-}
-
 export default function Registrations({
   participant,
   addRegistrationApi,
@@ -72,6 +62,7 @@ export default function Registrations({
   const [keyword, setKeyword] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [removing, setRemoving] = React.useState<string[]>([]);
+  const [notCancellable, setNotCancellable] = React.useState<NotCancellableOrder[]>([]);
   const modal = useModal();
 
   const [result, reexecuteQuery] = useQuery({
@@ -116,27 +107,33 @@ export default function Registrations({
     reexecuteQuery({ requestPolicy: 'network-only' });
   }, [page]);
 
+  // The bin (ADR-0010): preview, confirmation naming every registration that
+  // is cancelled with it, then cancel. A paid order is not cancelled here:
+  // the organiser is sent to the order page.
   const removeRegistration = async (previewApi: string, api: string, uuid: string) => {
-    const preview = await (await fetch(previewApi, { credentials: 'same-origin' })).json();
-    if (preview.error) {
-      toast.error(preview.error.message);
+    let plan: TakeOffPlan;
+    try {
+      plan = await fetchTakeOffPlan(previewApi);
+    } catch (e: any) {
+      toast.error(e.message);
       return;
     }
-    if (!window.confirm(takeOffConfirmation(preview.data as TakeOffPlan))) {
+    if (plan.mode === 'order_not_cancellable') {
+      setNotCancellable([{ orderNumber: plan.order?.orderNumber ?? '', editUrl: plan.order?.editUrl }]);
+      return;
+    }
+    if (!window.confirm(confirmationText([plan]))) {
       return;
     }
     setRemoving([...removing, uuid]);
-    const response = await fetch(api, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      credentials: 'same-origin'
-    });
-    const json = await response.json();
+    const outcome = await cancelRegistration(api);
     setRemoving(removing.filter((r) => r !== uuid));
-    if (json.error) {
-      toast.error(json.error.message);
+    if (outcome.notCancellable) {
+      setNotCancellable([outcome.notCancellable]);
+      return;
+    }
+    if (!outcome.ok) {
+      toast.error(outcome.error);
       return;
     }
     setPage(1);
@@ -191,6 +188,7 @@ export default function Registrations({
         )}
         <Card.Session>
           <div>
+            <NotCancellableNotice orders={notCancellable} onClose={() => setNotCancellable([])} />
             <div className="border rounded border-divider mb-8">
               <input
                 type="text"
@@ -292,7 +290,7 @@ export default function Registrations({
                         <div className="col-span-2 text-right">
                           <a
                             href="#"
-                            title="Take this registration off"
+                            title="Cancel this registration"
                             onClick={async (e) => {
                               e.preventDefault();
                               if (removing.includes(r.uuid)) return;
@@ -300,7 +298,7 @@ export default function Registrations({
                             }}
                             className="text-critical hover:first-letter:"
                           >
-                            Remove
+                            Cancel
                           </a>
                         </div>
                       </div>

@@ -632,10 +632,46 @@ describeDb('admin registration orders (#227)', () => {
     expect(order.status).toBe('canceled');
   });
 
-  // The spec asks that taking a registration off a paid order cancels the
-  // whole order through the existing cancellation. That cancellation refuses
-  // paid orders today (paid: isCancelable false), so this is an open question.
-  it.todo('cancels the whole order when taking a registration off a paid order');
+  it("doesn't cancel a paid order: it is refused and points to the order", async () => {
+    const camp = await createCamp();
+    const parent = await createCustomer();
+    const emma = await createParticipant('Emma', parent.customerId);
+    const result = await addRegistrationAsOrder(
+      { participantId: emma, productId: camp.productId, variantId: camp.week1, paymentState: 'paid_offline' },
+      opts
+    );
+    const registration = await one(`SELECT uuid FROM registration WHERE registration_participant_id = $1`, [emma]);
+
+    const { previewTakeRegistrationOff } = await import('../../services/adminRegistrationOrders/index.js');
+    const plan = await previewTakeRegistrationOff(registration.uuid, opts);
+    expect(plan.mode).toBe('order_not_cancellable');
+    expect(plan.order?.orderNumber).toBe(result.order.orderNumber);
+
+    await client.query('SAVEPOINT paid');
+    await expectRefused(takeRegistrationOff(registration.uuid, opts), 'ORDER_NOT_CANCELLABLE');
+    await client.query('ROLLBACK TO SAVEPOINT paid');
+    const order = await orderRow(result.order.orderId);
+    expect(order.payment_status).toBe('paid');
+    expect(order.status).not.toBe('canceled');
+    const status = await one(`SELECT status FROM registration WHERE uuid = $1`, [registration.uuid]);
+    expect(status.status).toBe('active');
+  });
+
+  it('cancels the whole open order when its last registration is taken off', async () => {
+    const camp = await createCamp();
+    const parent = await createCustomer();
+    const emma = await createParticipant('Emma', parent.customerId);
+    const result = await addRegistrationAsOrder(
+      { participantId: emma, productId: camp.productId, variantId: camp.week1, paymentState: 'unpaid' },
+      opts
+    );
+    const registration = await one(`SELECT uuid FROM registration WHERE registration_participant_id = $1`, [emma]);
+
+    const plan = await takeRegistrationOff(registration.uuid, opts);
+
+    expect(plan.mode).toBe('cancel_order');
+    expect((await orderRow(result.order.orderId)).status).toBe('canceled');
+  });
 
   it('deletes a registration without an order, as before', async () => {
     const camp = await createCamp();
