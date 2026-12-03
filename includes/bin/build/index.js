@@ -1,3 +1,6 @@
+/* Must come first: it sets NODE_ENV before 'config' loads, so the
+   build reads config/production.json (system.theme and the extensions). */
+import './initEnvBuild.js';
 import { existsSync, mkdirSync, rmSync } from 'fs';
 import path from 'path';
 import config from 'config';
@@ -15,7 +18,6 @@ import { buildEntry } from '../lib/buildEntry.js';
 import { getCoreModules } from '../lib/loadModules.js';
 import { compileTheme } from './compileTheme.js';
 import { compile } from './complie.js';
-import './initEnvBuild.js';
 
 /* Compile the active theme first: the steps below read its dist folder */
 await compileTheme();
