@@ -42,6 +42,12 @@ switch (sslMode) {
     if (key) {
       ssl.key = fs.readFileSync(key).toString();
     }
+    // Like libpq: verify-ca checks the certificate's CA but not its host
+    // name. Managed databases reached over a private IP often have a
+    // certificate that doesn't list that IP.
+    if (sslMode === 'verify-ca') {
+      ssl.checkServerIdentity = () => undefined;
+    }
     connectionSetting.ssl = ssl;
     break;
   }
