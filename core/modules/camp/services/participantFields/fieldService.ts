@@ -20,8 +20,9 @@ import { getFieldSettings, mergeFieldSettings, type ParticipantFieldWithSetting 
 //   the fields to ask, the required check, each field's type check and own
 //   validation/normalisation.
 //
-// Used by add-to-cart, cart edit, the admin participant page (required not
-// enforced) and the account page.
+// Used by add-to-cart, cart edit, the admin participant page and the account
+// page. "Required" applies only when registering (add-to-cart, cart edit),
+// not on the admin participant and account pages.
 
 export interface AskedParticipantField {
   code: string;
@@ -194,7 +195,8 @@ export interface EditOptions {
  * Edited answers of an existing participant (admin participant page, account
  * page): only the fields that are asked (not about one camp) or already have
  * an answer, and only when they were posted. An empty value clears the
- * answer (null). Required is checked only when asked for (account page).
+ * answer (null). Required isn't checked unless asked for: neither the admin
+ * participant page nor the account page enforces it.
  */
 export async function collectEditedAnswers(
   source: unknown,

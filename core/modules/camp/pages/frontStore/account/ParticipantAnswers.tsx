@@ -7,7 +7,8 @@ import type { AskedParticipantField } from '../../../../../types/checkout';
 
 // The customer's participants and their answers to the asked participant
 // fields, editable on the account page (#225). Saved through
-// updateMyParticipantFields; required fields can't be emptied.
+// updateMyParticipantFields. "Required" isn't enforced here (a parent may
+// leave a field empty), only when registering.
 
 interface ParticipantFieldAnswer extends AskedParticipantField {
   asked: boolean;
@@ -57,6 +58,7 @@ function ParticipantAnswersForm({ participant }: { participant: Participant }) {
           fields={fields}
           values={values}
           screen="account"
+          enforceRequired={false}
           onChange={(code, value) => setValues((previous) => ({ ...previous, [code]: value }))}
         />
       </Form>

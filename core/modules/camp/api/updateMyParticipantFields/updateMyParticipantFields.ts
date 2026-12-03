@@ -10,7 +10,9 @@ import { readParticipantAnswers, writeParticipantAnswers } from '../../services/
 // POST /api/customer/participants/:id/fields (storefront, logged-in customer):
 // the customer edits the participant field answers of one of their own
 // participants on the account page. Body: answers keyed by field code.
-// Required fields can't be emptied; the answers overwrite the stored ones.
+// "Required" only applies when registering (product page, cart edit): here a
+// field may be left empty. Types and each field's own validation still apply.
+// The answers overwrite the stored ones.
 
 function fail(response: Response, status: number, message: string) {
   response.status(status);
@@ -39,7 +41,7 @@ export default async (request: Request, response: Response, _next: NextFunction)
     try {
       answers = await collectEditedAnswers(request.body ?? {}, {
         answeredCodes: answered,
-        enforceRequired: true
+        enforceRequired: false
       });
     } catch (e: any) {
       fail(response, INVALID_PAYLOAD, e.message);

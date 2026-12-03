@@ -236,7 +236,7 @@ describe('collectAnswers', () => {
 });
 
 describe('collectEditedAnswers (admin participant, account page)', () => {
-  it('takes posted asked fields, clears empty ones and ignores what was not posted', async () => {
+  it('takes posted asked fields, clears empty ones (also required ones) and ignores what was not posted', async () => {
     setFields([
       { code: 'birth_date', state: 'required' },
       { code: 'shirt_size', state: 'optional' }
