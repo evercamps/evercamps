@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:26-alpine
 WORKDIR /app
 
 # Install dependencies first (root + plugin workspaces under content/plugins/*)
