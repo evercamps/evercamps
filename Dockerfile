@@ -11,7 +11,8 @@ RUN npm ci
 # before building the image (see "Themes" in README.md).
 COPY . .
 
-RUN npm run compile && npm run build
+# The webpack build needs more than Node's default heap (about 2 GB).
+RUN NODE_OPTIONS=--max-old-space-size=4096 npm run compile && NODE_OPTIONS=--max-old-space-size=4096 npm run build
 
 EXPOSE 3000
 CMD ["npm", "run", "start"]
