@@ -13,7 +13,11 @@ const connectionSetting: PoolConfig = {
   user: process.env.DB_USER || getConfig('system.database.user'),
   password: process.env.DB_PASSWORD || getConfig('system.database.password'),
   database: process.env.DB_NAME || getConfig('system.database.database'),
-  max: 20
+  max: 20,
+  // Fail instead of waiting forever when no connection comes free: a leak
+  // (a client that is never released) then shows up as an error in the logs
+  // rather than requests that hang until the container restarts.
+  // connectionTimeoutMillis: 10000
 };
 
 // Support SSL

@@ -300,7 +300,9 @@ export async function attributesUsedByVariants(
     .on('product_variant.product_variant_id', '=', 'variant_attribute_value.variant_id');
   query.innerJoin('attribute').on('attribute.attribute_id', '=', 'variant_attribute_value.attribute_id');
   query.where('product_variant.product_id', '=', productId).and('variant_attribute_value.option_id', 'IS NOT NULL', null);
-  const rows = await query.execute(connection, false);
+  // With the pool, the query builder borrows a client itself and must give it
+  // back; a caller's own client stays theirs to release.
+  const rows = await query.execute(connection, connection === pool);
   const byId = new Map<number, UsedAttribute>();
   for (const row of rows) {
     byId.set(row.attribute_id, { attributeId: row.attribute_id, attributeName: String(row.attribute_name) });
