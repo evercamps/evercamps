@@ -97,9 +97,13 @@ async function saveOrder(
     .limit(0, 1)
     .execute(connection);
 
+  // An order with only camp registrations has nothing to ship
+  const shipmentStatus = skipShippingValidation
+    ? 'not_required'
+    : defaultShipmentStatus;
   const orderStatus = resolveOrderStatus(
     defaultPaymentStatus ?? '',
-    defaultShipmentStatus ?? ''
+    shipmentStatus ?? ''
   );
 
   // Save order to DB
@@ -116,7 +120,7 @@ async function saveOrder(
       billing_address_id: billAddrId,
       status: orderStatus,
       payment_status: defaultPaymentStatus,
-      shipment_status: defaultShipmentStatus
+      shipment_status: shipmentStatus
     })
     .execute(connection);
   return order;

@@ -191,6 +191,13 @@ export default (): void => {
           badge: 'critical',
           progress: 'complete',
           isCancelable: false
+        },
+        // An order with only camp registrations: nothing to ship. Complete,
+        // but still cancelable.
+        not_required: {
+          name: 'No shipment',
+          badge: 'success',
+          progress: 'complete'
         }
       },
       paymentStatus: {
@@ -252,6 +259,8 @@ export default (): void => {
         'pending:*': 'processing',
         'paid:*': 'processing',
         'paid:delivered': 'completed',
+        'pending:not_required': 'new',
+        'paid:not_required': 'completed',
         'canceled:*': 'processing',
         'canceled:canceled': 'canceled'
       },
