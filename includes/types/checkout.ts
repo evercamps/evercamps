@@ -23,6 +23,10 @@ export interface CartItem {
   variantTitle?: string | null;
   // The variant has a member price: ask for a membership number (ADR-0006)
   hasMemberPrice?: boolean;
+  // The line pays the member price; regularPrice is the variant's normal price
+  memberPriceApplied?: boolean;
+  regularPrice?: Price;
+  regularPriceInclTax?: Price;
   productCustomOptions?: string;
   productUrl: string;
   productPrice: Price;

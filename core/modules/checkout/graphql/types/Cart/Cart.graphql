@@ -128,6 +128,16 @@ type CartItem implements ShoppingCartItem {
   asks for a membership number (ADR-0006)
   """
   hasMemberPrice: Boolean!
+  """
+  Whether the line pays its variant's member price (ADR-0006). The cart then
+  shows regularPrice struck through next to the price paid.
+  """
+  memberPriceApplied: Boolean!
+  """
+  What the line would cost without a membership: the variant's normal price
+  """
+  regularPrice: Price!
+  regularPriceInclTax: Price!
   productCustomOptions: String
   productUrl: String!
   registrations: [CartItemRegistration!]
