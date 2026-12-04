@@ -1,0 +1,230 @@
+import { pool } from '../../../../lib/postgres/connection.js';
+import {
+  answerText,
+  checkValueByType,
+  getRegisteredParticipantFields,
+  type ParticipantFieldDefinition,
+  type ParticipantFieldTarget,
+  type ParticipantFieldType
+} from './definitions.js';
+import { loadOrganiserFields } from './organiserFields.js';
+import { getFieldSettings, mergeFieldSettings, type ParticipantFieldWithSetting } from './settings.js';
+
+// The participant field service (#225, ADR-0009). Two operations:
+//
+// - fieldsToAsk(target): the fields to ask for a product/variant, from the
+//   definitions and Camp settings: Not asked fields left out, conditions
+//   applied, in position order, marked required or not and drawn by plugin
+//   or not.
+// - collectAnswers(values, target): the answers to keep from a request: only
+//   the fields to ask, the required check, each field's type check and own
+//   validation/normalisation.
+//
+// Used by add-to-cart, cart edit, the admin participant page and the account
+// page. "Required" applies only when registering (add-to-cart, cart edit),
+// not on the admin participant and account pages.
+
+export interface AskedParticipantField {
+  code: string;
+  label: string;
+  type: ParticipantFieldType;
+  options: string[];
+  placeholder: string | null;
+  required: boolean;
+  drawnByPlugin: boolean;
+}
+
+export type ParticipantAnswers = Record<string, string>;
+
+/** Every definition: core, active plugins and the organiser's fields. */
+export async function getParticipantFieldDefinitions(): Promise<ParticipantFieldDefinition[]> {
+  const registered = getRegisteredParticipantFields();
+  const codes = new Set(registered.map((field) => field.code));
+  const organiser = (await loadOrganiserFields(pool)).filter((field) => !codes.has(field.code));
+  return [...registered, ...organiser];
+}
+
+/** Every field with its Camp settings (state, label, position), in order. */
+export async function listParticipantFields(): Promise<ParticipantFieldWithSetting[]> {
+  return mergeFieldSettings(await getParticipantFieldDefinitions(), await getFieldSettings());
+}
+
+function toAsked(field: ParticipantFieldWithSetting): AskedParticipantField {
+  return {
+    code: field.code,
+    label: field.label,
+    type: field.type,
+    options: field.options ?? [],
+    placeholder: field.placeholder ?? null,
+    required: field.state === 'required',
+    drawnByPlugin: field.drawnByPlugin === true
+  };
+}
+
+async function applies(field: ParticipantFieldDefinition, target: ParticipantFieldTarget | null): Promise<boolean> {
+  if (typeof field.condition !== 'function') {
+    return true;
+  }
+  try {
+    return (await field.condition(target)) === true;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveFieldsToAsk(
+  target: ParticipantFieldTarget | null,
+  fields?: ParticipantFieldWithSetting[]
+): Promise<{ asked: AskedParticipantField; definition: ParticipantFieldWithSetting }[]> {
+  const all = fields ?? (await listParticipantFields());
+  const result = [];
+  for (const field of all) {
+    if (field.state === 'not_asked' || !(await applies(field, target))) {
+      continue;
+    }
+    result.push({ asked: toAsked(field), definition: field });
+  }
+  return result;
+}
+
+/**
+ * The fields to ask for a product/variant (target), in order. Pass `null` on
+ * screens that are not about one camp (admin participant, account page).
+ */
+export async function fieldsToAsk(target: ParticipantFieldTarget | null): Promise<AskedParticipantField[]> {
+  return (await resolveFieldsToAsk(target)).map(({ asked }) => asked);
+}
+
+function toValues(source: unknown): Record<string, unknown> {
+  if (typeof source === 'string') {
+    try {
+      const parsed = JSON.parse(source);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return source && typeof source === 'object' ? (source as Record<string, unknown>) : {};
+}
+
+async function checkAnswer(
+  definition: ParticipantFieldDefinition,
+  label: string,
+  text: string,
+  target: ParticipantFieldTarget | null,
+  values: Record<string, unknown>
+): Promise<string> {
+  const typed = checkValueByType(definition, label, text);
+  if (typeof definition.validate !== 'function') {
+    return typed;
+  }
+  const validated = await definition.validate(typed, { field: definition, label, target, values });
+  return answerText(validated);
+}
+
+export interface CollectOptions {
+  // false on the admin participant page: an organiser may leave a required
+  // field empty and complete it later.
+  enforceRequired?: boolean;
+}
+
+/**
+ * The answers to keep from a request body (or a registration's extra data)
+ * for the fields asked for this target. Throws a message for the parent when
+ * a required answer is missing or an answer is invalid. Answers for fields
+ * that are not asked are ignored; empty optional answers are skipped.
+ */
+export async function collectAnswers(
+  source: unknown,
+  target: ParticipantFieldTarget | null,
+  { enforceRequired = true }: CollectOptions = {}
+): Promise<ParticipantAnswers> {
+  const values = toValues(source);
+  const collected: ParticipantAnswers = {};
+  for (const { asked, definition } of await resolveFieldsToAsk(target)) {
+    const text = answerText(values[asked.code]);
+    if (text === '') {
+      if (asked.required && enforceRequired) {
+        throw new Error(`${asked.label} is required`);
+      }
+      continue;
+    }
+    const answer = await checkAnswer(definition, asked.label, text, target, values);
+    if (answer !== '') {
+      collected[asked.code] = answer;
+    }
+  }
+  return collected;
+}
+
+export interface ParticipantFieldWithAnswer extends AskedParticipantField {
+  asked: boolean;
+  value: string | null;
+}
+
+/**
+ * The fields of the admin participant page: every asked field, plus every
+ * field that still has an answer whatever its state, so no data is hidden.
+ * A field whose condition rules it out everywhere (the membership number
+ * while member prices are off, ADR-0006) stays hidden. Required is shown but
+ * never enforced there.
+ */
+export async function fieldsWithAnswers(answers: Record<string, string>): Promise<ParticipantFieldWithAnswer[]> {
+  const all = await listParticipantFields();
+  const asked = new Map((await resolveFieldsToAsk(null, all)).map((entry) => [entry.asked.code, entry.asked]));
+  const result: ParticipantFieldWithAnswer[] = [];
+  for (const field of all) {
+    const askedField = asked.get(field.code);
+    const value = answers[field.code];
+    if (!askedField && (value === undefined || !(await applies(field, null)))) {
+      continue;
+    }
+    result.push({ ...(askedField ?? { ...toAsked(field), required: false }), asked: !!askedField, value: value ?? null });
+  }
+  return result;
+}
+
+export interface EditOptions {
+  // Codes that already have an answer on the participant: they can be
+  // changed even when the field is no longer asked.
+  answeredCodes?: Iterable<string>;
+  enforceRequired?: boolean;
+}
+
+/**
+ * Edited answers of an existing participant (admin participant page, account
+ * page): only the fields that are asked (not about one camp) or already have
+ * an answer, and only when they were posted. An empty value clears the
+ * answer (null). Required isn't checked unless asked for: neither the admin
+ * participant page nor the account page enforces it.
+ */
+export async function collectEditedAnswers(
+  source: unknown,
+  { answeredCodes = [], enforceRequired = false }: EditOptions = {}
+): Promise<Record<string, string | null>> {
+  const values = toValues(source);
+  const answered = new Set(answeredCodes);
+  const all = await listParticipantFields();
+  const asked = new Map((await resolveFieldsToAsk(null, all)).map((entry) => [entry.asked.code, entry]));
+  const edited: Record<string, string | null> = {};
+  for (const field of all) {
+    if (!Object.prototype.hasOwnProperty.call(values, field.code)) {
+      continue;
+    }
+    const askedEntry = asked.get(field.code);
+    if (!askedEntry && !answered.has(field.code)) {
+      continue;
+    }
+    const text = answerText(values[field.code]);
+    if (text === '') {
+      if (enforceRequired && askedEntry?.asked.required) {
+        throw new Error(`${field.label} is required`);
+      }
+      edited[field.code] = null;
+      continue;
+    }
+    const answer = await checkAnswer(field, field.label, text, null, values);
+    edited[field.code] = answer === '' ? null : answer;
+  }
+  return edited;
+}

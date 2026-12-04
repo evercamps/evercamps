@@ -14,7 +14,8 @@ import {
 import { createNewCart } from '../../services/createNewCart.js';
 import { getCartByUUID } from '../../services/getCartByUUID.js';
 import { saveCart } from '../../services/saveCart.js';
-import { collectParticipantExtraData } from '../../../camp/services/participantCheckoutFields.js';
+import { collectAnswers } from '../../../camp/services/participantFields/fieldService.js';
+import { loadFieldTarget } from '../../../camp/services/participantFields/target.js';
 
 export default async (request, response, next) => {
   try {
@@ -62,11 +63,16 @@ export default async (request, response, next) => {
     }
   }
 
-    // Extra participant fields (birth date, national number, ...): configured
-    // in Camp settings, checked for required values and validated by plugins.
-    // (The product page posts them, but this handler used to drop them.)
-    const extraData =
-      first_name && last_name ? await collectParticipantExtraData(request.body) : undefined;
+    // Participant fields (#225): the fields asked for this variant, checked
+    // for required answers, by type and by each field's own validation.
+    const answers =
+      first_name && last_name
+        ? await collectAnswers(
+            request.body,
+            await loadFieldTarget(pool, { productId: product.product_id, variantId: product_variant_id })
+          )
+        : {};
+    const extraData = Object.keys(answers).length > 0 ? answers : undefined;
 
     // If everything is fine, add the product to the cart
     const item = await cart.addItem(product.product_id, parseInt(qty, 10), {

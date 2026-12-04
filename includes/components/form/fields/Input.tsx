@@ -30,6 +30,7 @@ interface InputProps {
   id?: string;
   defaultValue?: string | number;
   enterkeyhint?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
 }
 
 const inputProps = (props: InputProps): Record<string, unknown> => {
@@ -38,7 +39,7 @@ const inputProps = (props: InputProps): Record<string, unknown> => {
     'autocomplete', 'autofocus', 'dirname', 'disabled', 'form',
     'maxlength', 'minlength', 'name', 'pattern', 'placeholder',
     'readonly', 'onChange', 'onFocus', 'onBlur', 'onKeyPress',
-    'onKeyDown', 'onKeyUp', 'value', 'id', 'defaultValue', 'enterkeyhint'
+    'onKeyDown', 'onKeyUp', 'value', 'id', 'defaultValue', 'enterkeyhint', 'inputMode'
   ].forEach((a) => {
     if ((props as Record<string, unknown>)[a] !== undefined) {
       obj[a] = (props as Record<string, unknown>)[a];

@@ -102,6 +102,15 @@ export const query = `
         variantTitle
         hasMemberPrice
         memberPriceApplied
+        participantFields {
+          code
+          label
+          type
+          options
+          placeholder
+          required
+          drawnByPlugin
+        }
         regularPrice {
           value
           text
@@ -150,7 +159,6 @@ export const query = `
     }
     setting {
       priceIncludingTax
-      participantCheckoutFields
     }
   }
 `;

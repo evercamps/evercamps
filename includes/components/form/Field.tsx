@@ -1,5 +1,6 @@
 import { Checkbox } from '@components/form/fields/Checkbox';
 import { Date } from '@components/form/fields/Date';
+import { DateText } from '@components/form/fields/DateText';
 import { DateTime } from '@components/form/fields/DateTime';
 import { Hidden } from '@components/form/fields/Hidden';
 import { Input } from '@components/form/fields/Input';
@@ -25,6 +26,8 @@ type FieldType =
   | 'radio'
   | 'toggle'
   | 'date'
+  // a date typed as DD-MM-YYYY (no calendar)
+  | 'dateText'
   | 'datetime'
   | 'textarea'
   | 'password'
@@ -60,6 +63,7 @@ export interface FieldProps {
   form?: string;
   defaultValue?: string | number;
   enterkeyhint?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   onFocus?: React.FocusEventHandler<HTMLInputElement>;
   onBlur?: React.FocusEventHandler<HTMLInputElement>;
   onKeyPress?: React.KeyboardEventHandler<HTMLInputElement>;
@@ -161,6 +165,8 @@ export function Field(props: FieldProps) {
         return Toggle;
       case 'date':
         return Date;
+      case 'dateText':
+        return DateText;
       case 'datetime':
         return DateTime;
       case 'textarea':
