@@ -1,5 +1,8 @@
 import CustomerSelector from '@components/admin/camp/participantEdit/CustomerSelector';
 import RegistrationSkuSelector from '@components/admin/promotion/couponEdit/RegistrationSkuSelector';
+import { Checkbox } from '@components/form/fields/Checkbox';
+import { RadioOption } from '@components/form/fields/RadioOption';
+import { Tabs } from '@components/form/fields/Tabs';
 import React from 'react';
 import { toast } from 'react-toastify';
 import { useClient } from 'urql';
@@ -177,14 +180,18 @@ function TextInput({
   onChange,
   placeholder,
   hint,
-  type = 'text'
+  type = 'text',
+  inputMode
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   hint?: string;
-  type?: string;
+  // Only text, email, password and tel get the form styles (Field.scss):
+  // other types sit under the field border and can't be clicked.
+  type?: 'text' | 'email' | 'password' | 'tel';
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
 }) {
   return (
     <div className="form-field-container mb-4">
@@ -192,6 +199,7 @@ function TextInput({
       <div className="field-wrapper flex flex-grow">
         <input
           type={type}
+          inputMode={inputMode}
           value={value}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
@@ -284,32 +292,6 @@ function ParticipantFieldInput({
         />
       );
   }
-}
-
-// A radio with the same look as the shared Radio field: the form styles hide
-// the bare input, the span after it draws the circle.
-function RadioOption({
-  checked,
-  onSelect,
-  children
-}: {
-  checked: boolean;
-  onSelect: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="flex items-start cursor-pointer mb-2">
-      <input type="radio" checked={checked} onChange={onSelect} />
-      {checked ? (
-        <span className="radio-checked shrink-0">
-          <span />
-        </span>
-      ) : (
-        <span className="radio-unchecked shrink-0" />
-      )}
-      <span className="pl-4 self-center">{children}</span>
-    </label>
-  );
 }
 
 function Actions({ children }: { children: React.ReactNode }) {
@@ -658,33 +640,14 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
         ) : (
           <div>
             <p className="mb-4">This participant has no customer yet. Select one or create one.</p>
-            {/* Tabs, not radios: the form styles hide a bare radio input */}
-            <div className="flex border-b border-divider mb-6" role="tablist">
-              {(
-                [
-                  ['existing', 'Existing customer'],
-                  ['new', 'New customer']
-                ] as const
-              ).map(([mode, text]) => {
-                const active = customerMode === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setCustomerMode(mode)}
-                    className={`px-6 py-3 -mb-px border-b-2 ${
-                      active
-                        ? 'border-interactive text-interactive font-semibold'
-                        : 'border-transparent text-textSubdued hover:text-secondary hover:border-divider'
-                    }`}
-                  >
-                    {text}
-                  </button>
-                );
-              })}
-            </div>
+            <Tabs<'existing' | 'new'>
+              value={customerMode === 'new' ? 'new' : 'existing'}
+              onChange={setCustomerMode}
+              tabs={[
+                { value: 'existing', label: 'Existing customer' },
+                { value: 'new', label: 'New customer' }
+              ]}
+            />
             {customerMode === 'existing' && (
               <div className="mb-4">
                 {existingCustomer ? (
@@ -796,7 +759,7 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
 
         <TextInput
           label="Price"
-          type="number"
+          inputMode="decimal"
           value={price}
           onChange={(value) => {
             setPrice(value);
@@ -835,10 +798,11 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
           </div>
         )}
 
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-          <span>Notify customer (order confirmation)</span>
-        </label>
+        <Checkbox
+          label="Notify customer (order confirmation)"
+          isChecked={notify}
+          onChange={(e) => setNotify(e.target.checked)}
+        />
 
         <Actions>
           <button type="button" className="button primary" disabled={busy} onClick={submit}>
