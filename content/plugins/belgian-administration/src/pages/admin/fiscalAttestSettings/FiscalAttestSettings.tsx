@@ -1,6 +1,7 @@
 import { Card } from '@components/admin/cms/Card';
 import SettingMenu from '@components/admin/setting/SettingMenu';
 import { Field } from '@components/form/Field';
+import { Toggle } from '@components/form/fields/Toggle';
 import { Form } from '@components/form/Form';
 import { validator } from '@components/form/validator';
 import React from 'react';
@@ -35,6 +36,7 @@ interface FiscalAttestSettingsData {
   senderContactEmail?: string | null;
   senderContactPhone?: string | null;
   maxDailyRates: MaxDailyRate[];
+  askPayerNationalNumber: boolean;
   authorityTypes: { value: string; label: string }[];
 }
 
@@ -213,6 +215,15 @@ export default function FiscalAttestSettings({ saveSettingApi, fiscalAttestSetti
                 </div>
               </Card.Session>
 
+              <Card.Session title="Checkout">
+                <Toggle
+                  name="fiscalAttestAskPayerNationalNumber"
+                  label="Ask the payer's national number at checkout"
+                  value={s.askPayerNationalNumber ? 1 : 0}
+                  instruction="When off, the payer's national number is only taken from the 'Rijksregisternummer ouder' participant field (Camp settings) or from the customer's account. Attests without one show a warning."
+                />
+              </Card.Session>
+
               <Card.Session title="Signatory (printed on the attest)">
                 <div className="grid grid-cols-2 gap-4">
                   <Field type="text" name="fiscalAttestSignatoryName" label="Name" value={s.signatoryName ?? ''} />
@@ -295,6 +306,7 @@ export const query = `
         year
         amount
       }
+      askPayerNationalNumber
       authorityTypes {
         value
         label
