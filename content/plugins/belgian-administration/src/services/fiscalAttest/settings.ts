@@ -1,4 +1,5 @@
 import { getSetting } from '../../core.js';
+import { isOnUnlessSwitchedOff } from '../../lib/settingFlag.js';
 
 // Fiscal attest settings (core/.docs/fiscal-attests.md, 1a), saved from
 // /admin/fiscal-attests/settings through core's saveSetting API.
@@ -38,6 +39,8 @@ export interface FiscalAttestSettings {
   senderContactEmail: string;
   senderContactPhone: string;
   maxDailyRates: MaxDailyRate[];
+  // ask the payer's national number on the payment step (PayerNationalNumber.tsx)
+  askPayerNationalNumber: boolean;
 }
 
 /** Setting names, in one place so the form, GraphQL and services agree. */
@@ -59,8 +62,17 @@ export const SETTING_NAMES = {
   senderContactName: 'fiscalAttestSenderContactName',
   senderContactEmail: 'fiscalAttestSenderContactEmail',
   senderContactPhone: 'fiscalAttestSenderContactPhone',
-  maxDailyRates: 'fiscalAttestMaxDailyRates'
+  maxDailyRates: 'fiscalAttestMaxDailyRates',
+  askPayerNationalNumber: 'fiscalAttestAskPayerNationalNumber'
 } as const;
+
+/**
+ * On unless switched off on the fiscal attest settings page, so shops that
+ * never saved the setting keep asking the payer's national number at checkout.
+ */
+export async function askPayerNationalNumber(): Promise<boolean> {
+  return isOnUnlessSwitchedOff(await getSetting(SETTING_NAMES.askPayerNationalNumber, 1));
+}
 
 export function parseMaxDailyRates(raw: unknown): MaxDailyRate[] {
   let value = raw;
@@ -109,6 +121,7 @@ export async function getFiscalAttestSettings(): Promise<FiscalAttestSettings> {
     senderContactName: await text(SETTING_NAMES.senderContactName),
     senderContactEmail: await text(SETTING_NAMES.senderContactEmail, await text('storeEmail')),
     senderContactPhone: await text(SETTING_NAMES.senderContactPhone, await text('storePhoneNumber')),
-    maxDailyRates: parseMaxDailyRates(await getSetting(SETTING_NAMES.maxDailyRates, '[]'))
+    maxDailyRates: parseMaxDailyRates(await getSetting(SETTING_NAMES.maxDailyRates, '[]')),
+    askPayerNationalNumber: await askPayerNationalNumber()
   };
 }
