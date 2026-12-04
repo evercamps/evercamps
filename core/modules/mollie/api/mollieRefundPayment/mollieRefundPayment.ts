@@ -39,6 +39,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
           message: 'Invalid order'
         }
       });
+      await rollback(connection);
       return;
     }
 
@@ -55,6 +56,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
           message: 'Can not find payment transaction'
         }
       });
+      await rollback(connection);
       return;
     }
 
@@ -67,6 +69,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
           message: 'Invalid apikey'
         }
       });
+      await rollback(connection);
       return;
     }
 

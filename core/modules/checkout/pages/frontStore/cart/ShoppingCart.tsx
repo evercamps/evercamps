@@ -101,6 +101,24 @@ export const query = `
         productSku
         variantTitle
         hasMemberPrice
+        memberPriceApplied
+        participantFields {
+          code
+          label
+          type
+          options
+          placeholder
+          required
+          drawnByPlugin
+        }
+        regularPrice {
+          value
+          text
+        }
+        regularPriceInclTax {
+          value
+          text
+        }
         productUrl
         productPrice {
           value
@@ -141,7 +159,6 @@ export const query = `
     }
     setting {
       priceIncludingTax
-      participantCheckoutFields
     }
   }
 `;

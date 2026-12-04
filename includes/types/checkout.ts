@@ -21,8 +21,14 @@ export interface CartItem {
   productSku: string;
   // Title of the chosen product variant (e.g. a camp week)
   variantTitle?: string | null;
+  // The participant fields asked for this item's variant (#225)
+  participantFields?: AskedParticipantField[];
   // The variant has a member price: ask for a membership number (ADR-0006)
   hasMemberPrice?: boolean;
+  // The line pays the member price; regularPrice is the variant's normal price
+  memberPriceApplied?: boolean;
+  regularPrice?: Price;
+  regularPriceInclTax?: Price;
   productCustomOptions?: string;
   productUrl: string;
   productPrice: Price;
@@ -38,16 +44,21 @@ export interface CartItem {
   errors: string[];
 }
 
-export interface ParticipantCheckoutField {
+// A participant field asked when a participant is registered (#225,
+// ADR-0009), as GraphQL's AskedParticipantField gives it.
+export interface AskedParticipantField {
   code: string;
   label: string;
-  type: 'text' | 'date' | 'select';
+  type: 'text' | 'long_text' | 'date' | 'choice' | 'yes_no';
+  options: string[];
+  placeholder?: string | null;
   required: boolean;
+  // The plugin draws the input: core only places an Area
+  drawnByPlugin: boolean;
 }
 
 export interface CheckoutSetting {
   priceIncludingTax: boolean;
-  participantCheckoutFields?: string;
 }
 
 export interface PaymentMethodOption {

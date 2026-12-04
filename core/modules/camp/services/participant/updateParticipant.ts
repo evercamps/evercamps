@@ -17,6 +17,15 @@ import {
 import { getAjv } from '../../../base/services/getAjv.js';
 import participantDataSchema from './participantDataSchema.json' with { type: 'json' };
 import { ParticipantData } from './createParticipant.js';
+import {
+  collectEditedAnswers,
+  getParticipantFieldDefinitions
+} from '../participantFields/fieldService.js';
+import {
+  readParticipantAnswers,
+  withoutAnswers,
+  writeParticipantAnswers
+} from '../participantFields/storage.js';
 
 
 
@@ -68,12 +77,24 @@ async function updateParticipant(uuid: string, data: ParticipantData, context: R
   await startTransaction(connection);
   try {
     const participantData = await getValue('participantDataBeforeUpdate', data);
+    // Participant field answers (#225): the asked fields and those that
+    // already have an answer, as posted; the organiser's edit overwrites the
+    // stored answer, and "required" isn't enforced for an organiser.
+    const current = await select().from('participant').where('uuid', '=', uuid).load(connection);
+    const definitions = await getParticipantFieldDefinitions();
+    const answers = await collectEditedAnswers(participantData, {
+      answeredCodes: Object.keys(readParticipantAnswers(current, definitions)),
+      enforceRequired: false
+    });
+    const columnData = await withoutAnswers(participantData, answers, definitions);
     // Validate participant data
-    validateParticipantDataBeforeInsert(participantData);
-    const { first_name, last_name } = participantData;   
-       
+    validateParticipantDataBeforeInsert(columnData);
+
     // Insert participant data
-    const participant = await hookable(updateParticipantData, context)(uuid, participantData, connection); 
+    const participant = await hookable(updateParticipantData, context)(uuid, columnData, connection);
+    if (current) {
+      await writeParticipantAnswers(connection, current.participant_id, answers, definitions);
+    }
 
     await commit(connection);
     return participant;

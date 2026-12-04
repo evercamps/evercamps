@@ -2,7 +2,8 @@ import { Card } from '@components/admin/cms/Card';
 import Button from '@components/form/Button';
 import { Field } from '@components/form/Field';
 import React from 'react';
-import type { ParticipantCheckoutField } from '../../../../../types/checkout';
+import ParticipantFieldInputs from '@components/common/ParticipantFieldInputs';
+import type { AskedParticipantField } from '../../../../../types/checkout';
 
 interface BaseRegistration {
   firstName: string;
@@ -16,7 +17,8 @@ interface Props<T extends BaseRegistration> {
   loading?: boolean;
   onCancel: () => void;
   onSubmit: () => void;
-  extraFields?: ParticipantCheckoutField[];
+  // The participant fields asked for the item's variant (#225)
+  fields?: AskedParticipantField[];
 }
 
 export default function EditParticipantForm<T extends BaseRegistration>({
@@ -25,7 +27,7 @@ export default function EditParticipantForm<T extends BaseRegistration>({
   loading,
   onCancel,
   onSubmit,
-  extraFields = []
+  fields = []
 }: Props<T>) {
   const parsedExtraData = (): Record<string, string> => {
     try {
@@ -68,23 +70,17 @@ export default function EditParticipantForm<T extends BaseRegistration>({
           />
         </div>
 
-        {extraFields.map((field) => (
-          <div key={field.code} className="mb-2">
-            <label className="block mb-2 font-medium">{field.label}</label>
-            <Field
-              id={field.code}
-              name={field.code}
-              type="text"
-              placeholder={field.type === 'date' ? 'YYYY-MM-DD' : undefined}
-              value={parsedExtraData()[field.code] || ''}
-              validationRules={field.required ? ['notEmpty'] : []}
-              onChange={(e: any) => {
-                const updated = { ...parsedExtraData(), [field.code]: e?.target?.value ?? e };
-                setRegistration?.({ ...registration, extraData: JSON.stringify(updated) });
-              }}
-            />
-          </div>
-        ))}
+        <div className="mt-6">
+          <ParticipantFieldInputs
+            fields={fields}
+            values={parsedExtraData()}
+            screen="cartEdit"
+            onChange={(code, value) => {
+              const updated = { ...parsedExtraData(), [code]: value };
+              setRegistration?.({ ...registration, extraData: JSON.stringify(updated) });
+            }}
+          />
+        </div>
       </Card.Session>
 
       <Card.Session>

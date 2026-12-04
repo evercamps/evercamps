@@ -1,6 +1,6 @@
 import { getConfig } from '../../../../../../lib/util/getConfig.js';
 import { calculateTaxAmount } from '../../../../../../modules/tax/services/calculateTaxAmount.js';
-import { linePrice } from '../../../../../camp/services/membership.js';
+import { isMemberLine, linePrice } from '../../../../../camp/services/membership.js';
 import { memberPricesEnabled } from '../../../../../camp/services/memberPricesSetting.js';
 import { toPrice } from '../../../toPrice.js';
 import { priceOverrideOf } from './admin.js';
@@ -26,7 +26,74 @@ async function catalogPrice(item: ItemContext): Promise<number> {
   return parseFloat((await item.getProduct()).price);
 }
 
+// The price the line would cost without a membership: the variant's normal
+// price (or the product's). Shown struck through next to the member price.
+async function regularCatalogPrice(item: ItemContext): Promise<number> {
+  const variant = await item.getVariant();
+  if (variant) {
+    return linePrice(variant.price, null, null);
+  }
+  return parseFloat((await item.getProduct()).price);
+}
+
+// Whether the line pays its variant's member price (ADR-0006, #210).
+// When admin price overrides land (ADR-0010, branch 227), a line with an
+// override must not count as paying the member price.
+async function paysMemberPrice(item: ItemContext): Promise<boolean> {
+  const variant = await item.getVariant();
+  if (!variant || variant.member_price === null || variant.member_price === undefined) {
+    return false;
+  }
+  if (!(await memberPricesEnabled())) {
+    return false;
+  }
+  return isMemberLine(item.getData('registrations'));
+}
+
+// A catalog price split into excl. / incl. tax, the same way as product_price
+function exclTax(item: ItemContext, price: number): ReturnType<typeof toPrice> {
+  if (getConfig('pricing.tax.price_including_tax', false)) {
+    return toPrice(price - calculateTaxAmount(item.getData('tax_percent'), price, 1, true));
+  }
+  return toPrice(price);
+}
+
+function inclTax(item: ItemContext, price: number): ReturnType<typeof toPrice> {
+  if (getConfig('pricing.tax.price_including_tax', false)) {
+    return toPrice(price);
+  }
+  const excl = Number(exclTax(item, price));
+  return toPrice(excl + calculateTaxAmount(item.getData('tax_percent'), excl, 1));
+}
+
 export const pricingFields: ItemField[] = [
+  {
+    key: 'member_price_applied',
+    resolvers: [
+      async function(this: ItemContext) {
+        return paysMemberPrice(this);
+      }
+    ],
+    dependencies: ['product_id', 'product_variant_id', 'registrations']
+  },
+  {
+    key: 'regular_price',
+    resolvers: [
+      async function(this: ItemContext) {
+        return exclTax(this, await regularCatalogPrice(this));
+      }
+    ],
+    dependencies: ['product_id', 'product_variant_id', 'tax_percent']
+  },
+  {
+    key: 'regular_price_incl_tax',
+    resolvers: [
+      async function(this: ItemContext) {
+        return inclTax(this, await regularCatalogPrice(this));
+      }
+    ],
+    dependencies: ['product_id', 'product_variant_id', 'tax_percent']
+  },
   {
     key: 'product_price',
     resolvers: [

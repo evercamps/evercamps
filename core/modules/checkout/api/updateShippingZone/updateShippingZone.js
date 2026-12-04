@@ -34,6 +34,7 @@ export default async (request, response, next) => {
           message: 'Invalid zone id'
         }
       });
+      await rollback(connection);
       return;
     }
     const zone = await update('shipping_zone')

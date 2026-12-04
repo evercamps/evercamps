@@ -3,7 +3,8 @@ import { Card } from '@components/admin/cms/Card';
 import Button from '@components/form/Button';
 import { Field } from '@components/form/Field';
 import { _ } from '../../../../../lib/locale/translate/_.js';
-import type { ParticipantCheckoutField } from '../../../../../types/checkout';
+import ParticipantFieldInputs from '@components/common/ParticipantFieldInputs';
+import type { AskedParticipantField } from '../../../../../types/checkout';
 
 interface SavedParticipant {
   participantId: number;
@@ -26,7 +27,8 @@ interface Props {
   customer?: Customer | null;
   loginUrl: string;
   registerUrl: string;
-  extraFields?: ParticipantCheckoutField[];
+  // The participant fields asked for the chosen variant (#225)
+  fields?: AskedParticipantField[];
 }
 
 export default function ParticipantForm({
@@ -40,7 +42,7 @@ export default function ParticipantForm({
   customer,
   loginUrl,
   registerUrl,
-  extraFields = []
+  fields = []
 }: Props) {
   const [selectedParticipant, setSelectedParticipant] = useState<SavedParticipant | null>(null);
   const [extraValues, setExtraValues] = useState<Record<string, string>>({});
@@ -124,22 +126,14 @@ export default function ParticipantForm({
             onChange={(e: any) => setLastName(e?.target?.value ?? e)}
           />
         </div>
-        {extraFields.map((field) => (
-          <div key={field.code} className="mb-2">
-            <label className="block mb-2 font-medium">{field.label}</label>
-            <Field
-              id={field.code}
-              name={field.code}
-              type="text"
-              placeholder={field.type === 'date' ? 'YYYY-MM-DD' : undefined}
-              value={extraValues[field.code] || ''}
-              validationRules={field.required ? ['notEmpty'] : []}
-              onChange={(e: any) =>
-                setExtraValues((prev) => ({ ...prev, [field.code]: e?.target?.value ?? e }))
-              }
-            />
-          </div>
-        ))}
+        <div className="mt-6">
+          <ParticipantFieldInputs
+            fields={fields}
+            values={extraValues}
+            screen="productPage"
+            onChange={(code, value) => setExtraValues((prev) => ({ ...prev, [code]: value }))}
+          />
+        </div>
       </Card.Session>
       <Card.Session>
         <div className="flex justify-between gap-8">

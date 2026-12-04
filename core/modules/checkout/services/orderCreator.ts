@@ -18,11 +18,15 @@ import { Cart } from './cart/Cart.js';
 import { validateBeforeCreateOrder } from './orderValidator.js';
 import { MEMBERSHIP_NUMBER_FIELD } from '../../camp/services/membership.js';
 import { memberPricesEnabled } from '../../camp/services/memberPricesSetting.js';
+import { fillEmptyParticipantAnswers } from '../../camp/services/participantFields/storage.js';
 import {
   findCustomerParticipant,
-  linkParticipantToCustomer,
-  resolveParticipantCustomer
+  linkParticipantToCustomer
 } from '../../camp/services/participant/customerParticipant.js';
+import {
+  OrderCustomer,
+  resolveOrderCustomer
+} from '../../customer/services/customer/resolveOrderCustomer.js';
 
 async function disableCart(cartId: number, connection: PoolClient) {
   const cart = await update('cart')
@@ -32,8 +36,12 @@ async function disableCart(cartId: number, connection: PoolClient) {
   return cart;
 }
 
-async function saveOrder(cart: Cart, connection: PoolClient, context: { skipShippingValidation?: boolean } = {}) {
-  const { skipShippingValidation } = context;
+async function saveOrder(
+  cart: Cart,
+  connection: PoolClient,
+  context: { skipShippingValidation?: boolean; customer?: OrderCustomer } = {}
+) {
+  const { skipShippingValidation, customer } = context;
   const shipmentStatusList = getConfig(
     'oms.order.shipmentStatus',
     {}
@@ -98,6 +106,8 @@ async function saveOrder(cart: Cart, connection: PoolClient, context: { skipShip
   const order = await insert('order')
     .given({
       ...cart.exportData(),
+      // Every order has a customer (#222), also when booked without an account.
+      customer_id: customer ? customer.customerId : cart.getData('customer_id'),
       uuid: uuidv4().replace(/-/g, ''),
       order_number:
         10000 + parseInt(previous[0] ? previous[0].order_id : 0, 10) + 1,
@@ -121,54 +131,16 @@ function parseExtraData(raw: unknown): Record<string, string> {
   return {};
 }
 
-// Extra participant fields whose code is also a participant column (e.g.
-// birth_date, or national_number from the belgian-administration plugin) fill
-// that column when it's still empty. Existing values are never overwritten -
-// the admin's data wins. Identity/link columns are never touched.
-const PROTECTED_PARTICIPANT_COLUMNS = new Set([
-  'participant_id',
-  'uuid',
-  'first_name',
-  'last_name',
-  'customer_id',
-  'customer_email',
-  'created_at'
-]);
-
+// Participant field answers (#225, ADR-0009): each answer the registration
+// keeps fills the participant's answer (its column or the JSON store) only
+// when that is still empty - the organiser's edits win. Identity and link
+// columns are never touched.
 async function fillEmptyParticipantFields(
   participantId: number,
   extraData: Record<string, string>,
   connection: PoolClient
 ) {
-  if (Object.keys(extraData).length === 0) {
-    return;
-  }
-  const row = await select()
-    .from('participant')
-    .where('participant_id', '=', participantId)
-    .load(connection, false);
-  if (!row) {
-    return;
-  }
-  const given: Record<string, string> = {};
-  for (const [code, value] of Object.entries(extraData)) {
-    if (
-      !PROTECTED_PARTICIPANT_COLUMNS.has(code) &&
-      Object.prototype.hasOwnProperty.call(row, code) &&
-      (row[code] === null || row[code] === '') &&
-      value !== undefined &&
-      value !== null &&
-      String(value).trim() !== ''
-    ) {
-      given[code] = value;
-    }
-  }
-  if (Object.keys(given).length > 0) {
-    await update('participant')
-      .given(given)
-      .where('participant_id', '=', participantId)
-      .execute(connection, false);
-  }
+  await fillEmptyParticipantAnswers(connection, participantId, extraData);
 }
 
 // Exported (with saveInventoryReservations) so the admin can append a line,
@@ -176,14 +148,10 @@ async function fillEmptyParticipantFields(
 export async function saveOrderItems(
   cart: Cart,
   orderId: number,
-  connection: PoolClient
+  connection: PoolClient,
+  // The order's customer (#222): its participants belong to it (#216).
+  customer: OrderCustomer
 ) {
-  // The customer the participants belong to: the cart's account, or the
-  // account with the cart's email, or just that email for a guest (#216).
-  const customer = await resolveParticipantCustomer(connection, {
-    customerId: cart.getData('customer_id'),
-    email: cart.getData('customer_email')
-  });
   // While member prices are switched off, a membership number left in the
   // cart is not copied to the participant (#210).
   const copyMembershipNumber = await memberPricesEnabled();
@@ -246,8 +214,6 @@ export async function saveOrderItems(
 
       const registrationId = registration.insertId;
 
-      const customerId = cart.getData('customer_id');
-
       await insert('order_item_registration')
         .given({
           order_item_id: orderItem.insertId,
@@ -255,7 +221,7 @@ export async function saveOrderItems(
           last_name: reg.lastName,
           registration_id: registrationId,
           // The payer of this registration (fiscal attests); was never set.
-          customer_id: customerId || null,
+          customer_id: customer.customerId,
           extra_data: Object.keys(extraData).length > 0 ? JSON.stringify(extraData) : null
         })
         .execute(connection);
@@ -308,6 +274,23 @@ async function saveOrderActivity(orderID: number, connection: PoolClient) {
     .execute(connection);
 }
 
+// Every order has a customer (#222, ADR 0007): the logged-in customer, the
+// customer with the cart's email, or a new one created silently.
+async function resolveCartCustomer(cart: Cart, connection: PoolClient) {
+  const billingAddressId = cart.getData('billing_address_id');
+  const address = billingAddressId
+    ? await select()
+        .from('cart_address')
+        .where('cart_address_id', '=', billingAddressId)
+        .load(connection, false)
+    : null;
+  return resolveOrderCustomer(connection, {
+    customerId: cart.getData('customer_id'),
+    email: cart.getData('customer_email'),
+    address
+  });
+}
+
 function allItemsManagedByRegistration(cart: Cart): boolean {
   return cart.getItems().every(item => !!item.getData('manageRegistrations'));
 }
@@ -338,11 +321,17 @@ async function createOrderFunc(cart: Cart, options: CreateOrderOptions = {}) {
         `Order validation failed: ${validateResult.errors.join('\r\n-- ')}`
       );
     }
+    // The customer the order belongs to, with the billing address saved to it
+    const customer = await resolveCartCustomer(cart, connection);
+
     // Save order to DB
-    const order = await hookable(saveOrder, { cart })(cart, connection, { skipShippingValidation });
+    const order = await hookable(saveOrder, { cart })(cart, connection, {
+      skipShippingValidation,
+      customer
+    });
 
     // Save order items
-    await hookable(saveOrderItems, { cart })(cart, order.insertId, connection);
+    await hookable(saveOrderItems, { cart })(cart, order.insertId, connection, customer);
 
     // Reserve the seats of each variant for this order
     await hookable(saveInventoryReservations, { cart })(cart, order.insertId, connection);

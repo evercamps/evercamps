@@ -7,7 +7,7 @@ Orders must be kept for accounting for 10 years, but data about families and chi
 
 A nightly cron job applies both. An admin can also anonymise a customer immediately ("Anonymise now", confirmed by typing the email), for example on a GDPR request; it warns when orders are still within the accounting period, whose order data then stays until that period ends.
 
-Plugins take part through a hook: they clear their own data for the customer or participant, such as the national numbers of the belgian-administration plugin (ADR 0010).
+Plugins take part through a hook: they clear their own data for the customer or participant, such as the national numbers of the belgian-administration plugin (ADR 0012).
 
 ## Considered Options
 

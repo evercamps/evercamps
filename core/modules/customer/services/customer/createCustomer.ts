@@ -3,11 +3,11 @@ import {
   insert,
   PoolClient,
   rollback,
-  select,
   startTransaction
 } from '@evershop/postgres-query-builder';
 import { JSONSchemaType } from 'ajv';
 import { emit } from '../../../../lib/event/emitter.js';
+import { translate } from '../../../../lib/locale/translate/translate.js';
 import {
   getConnection,
   pool
@@ -79,14 +79,21 @@ async function createCustomer(data: CustomerData, context: Record<string, unknow
     const { email, password } = customerData;
     // Hash the password
     const hashedPassword = hashPassword(password || '');
-    // Check if email is already used
-    const existingCustomer = await select()
-      .from('customer')
-      .where('email', '=', email)
-      .load(pool);
+    // Check if email is already used, compared trimmed and case-insensitive
+    // like the order's customer (#222)
+    const { rows: existingCustomers } = await pool.query(
+      `SELECT customer_id FROM customer WHERE lower(btrim(email)) = lower(btrim($1)) LIMIT 1`,
+      [email]
+    );
 
-    if (existingCustomer) {
-      throw new Error('Email is already used');
+    if (existingCustomers.length > 0) {
+      // Most likely a customer made by an earlier booking without an account
+      // (#222): they claim it by setting a password through "forgot password".
+      throw new Error(
+        translate(
+          'An account with this email already exists. Use "Forgot your password?" to set a password for it, for example if you booked before without an account.'
+        )
+      );
     }
 
     customerData.status =

@@ -110,6 +110,15 @@ export const query = `
         productName
         productSku
         qty
+        memberPriceApplied
+        regularPrice {
+          value
+          text
+        }
+        regularPriceInclTax {
+          value
+          text
+        }
         lineTotalInclTax {
           value
           text

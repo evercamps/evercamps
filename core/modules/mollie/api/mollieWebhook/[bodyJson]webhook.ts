@@ -44,6 +44,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
     if (!transaction) {
       error('transaction id not found');
       response.status(200).send();
+      await rollback(connection);
       return;
     }
 
@@ -62,6 +63,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
           message: 'Invalid apikey'
         }
       });
+      await rollback(connection);
       return;
     }
 
@@ -73,6 +75,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
     if (!payment) {
       error('no payment found');
       response.json({ received: true });
+      await rollback(connection);
       return;
     }
 

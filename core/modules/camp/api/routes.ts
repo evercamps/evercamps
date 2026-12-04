@@ -158,5 +158,72 @@ export const routes: RouteDefinition[] = [
       { id: 'updateParticipant', after: ['escapeHtml'], before: ['finish'] },
       { id: 'finish', after: ['escapeHtml'], before: ['apiResponse'] },
     ],
+  },
+
+  // Participant fields (#225): organiser fields on Camp settings
+  {
+    routeId: 'createParticipantField',
+    region: 'api',
+    path: '/participantFields',
+    methods: ['POST'],
+    middleware: [
+      { id: 'bodyParser', after: ['context'], before: ['auth'] },
+      { id: 'createParticipantField', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'updateParticipantField',
+    region: 'api',
+    path: '/participantFields/:code',
+    methods: ['PATCH'],
+    middleware: [
+      { id: 'bodyParser', after: ['context'], before: ['auth'] },
+      { id: 'updateParticipantField', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'deleteParticipantField',
+    region: 'api',
+    path: '/participantFields/:code',
+    methods: ['DELETE'],
+    middleware: [
+      { id: 'deleteParticipantField', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'eraseParticipantFieldAnswers',
+    region: 'api',
+    path: '/participantFields/:code/erase',
+    methods: ['POST'],
+    middleware: [
+      { id: 'bodyParser', after: ['context'], before: ['auth'] },
+      { id: 'eraseParticipantFieldAnswers', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  // The account page: a customer edits their own participant's answers
+  {
+    routeId: 'updateMyParticipantFields',
+    region: 'api',
+    path: '/customer/participants/:id/fields',
+    methods: ['POST'],
+    access: 'public',
+    middleware: [
+      { id: 'bodyParser', after: ['context'], before: ['auth'] },
+      { id: 'updateMyParticipantFields', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  // Extra middleware on the setting module's saveSetting route (no path:
+  // only orders the middleware)
+  {
+    routeId: 'saveSetting',
+    region: 'api',
+    middleware: [
+      { id: 'normalizeParticipantFields', after: ['escapeHtml'], before: ['saveSetting'] },
+    ],
   }
 ];

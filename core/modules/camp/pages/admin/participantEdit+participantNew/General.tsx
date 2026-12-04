@@ -1,45 +1,37 @@
 import { Card } from '@components/admin/cms/Card';
 import { Field } from '@components/form/Field';
+import { ParticipantFieldInput } from '@components/common/ParticipantFieldInputs';
 import { get } from '../../../../../lib/util/get.js';
 import Area from '@components/Area';
 import React from 'react';
+import type { AskedParticipantField } from '../../../../../types/checkout';
 
-interface ParticipantCheckoutField {
-  code: string;
-  label: string;
-  type: 'text' | 'date' | 'select';
-  required: boolean;
+interface ParticipantFieldAnswer extends AskedParticipantField {
+  asked: boolean;
+  value: string | null;
 }
 
 interface Participant {
   firstName: string;
   lastName: string;
+  // Every asked participant field plus every field with a stored answer (#225)
+  fieldAnswers?: ParticipantFieldAnswer[];
   [key: string]: any;
 }
 
 interface Props {
-  participant?: Participant;
-  setting?: {
-    participantCheckoutFields?: string;
-    // Member prices switched on in Camp settings (#210)
-    memberPricesEnabled?: boolean;
-  };
+  participant?: Participant | null;
+  // The asked participant fields, for a new participant
+  participantFieldsToAsk?: AskedParticipantField[];
 }
 
-function codeToPropId(code: string): string {
-  return code.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
-}
-
-export default function General({ participant, setting }: Props) {
-  const extraCheckoutFields: ParticipantCheckoutField[] = (() => {
-    try {
-      return setting?.participantCheckoutFields
-        ? JSON.parse(setting.participantCheckoutFields)
-        : [];
-    } catch {
-      return [];
-    }
-  })();
+export default function General({ participant, participantFieldsToAsk = [] }: Props) {
+  // Participant fields (#225, ADR-0009): every asked field, plus any field
+  // that still has an answer, rendered once by core in Camp settings order.
+  // "Required" isn't enforced for the organiser.
+  const participantFields: ParticipantFieldAnswer[] = participant
+    ? participant.fieldAnswers ?? []
+    : participantFieldsToAsk.map((field) => ({ ...field, asked: true, value: null }));
 
   const fields = [
     {
@@ -65,38 +57,7 @@ export default function General({ participant, setting }: Props) {
       },
       sortOrder: 20,
       id: 'lastName'
-    },
-    // Not a Camp settings field: never required (ADR-0006). Hidden while
-    // member prices are switched off (#210); not posted then, so it's kept.
-    ...(setting?.memberPricesEnabled === true
-      ? [
-          {
-            component: { default: Field },
-            props: {
-              id: 'membershipNumber',
-              name: 'membership_number',
-              label: 'Membership number',
-              validationRules: [],
-              type: 'text'
-            },
-            sortOrder: 25,
-            id: 'membershipNumber'
-          }
-        ]
-      : []),
-    ...extraCheckoutFields.map((field, index) => ({
-      component: { default: Field },
-      props: {
-        id: codeToPropId(field.code),
-        name: field.code,
-        label: field.label,
-        validationRules: field.required ? ['notEmpty'] : [],
-        type: field.type === 'date' ? 'text' : field.type,
-        ...(field.type === 'date' ? { placeholder: 'YYYY-MM-DD' } : {})
-      },
-      sortOrder: 30 + index * 10,
-      id: field.code
-    }))
+    }
   ].map((f) => {
     if (get(participant, `${f.props.id}`) !== undefined) {
       (f.props as any).value = get(participant, `${f.props.id}`);
@@ -104,10 +65,22 @@ export default function General({ participant, setting }: Props) {
     return f;
   });
 
+  const answerFields = participantFields.map((field, index) => ({
+    component: { default: ParticipantFieldInput },
+    props: {
+      field: field.asked ? field : { ...field, label: `${field.label} (not asked)` },
+      value: field.value ?? '',
+      screen: 'adminParticipant',
+      enforceRequired: false
+    },
+    sortOrder: 30 + index * 10,
+    id: `participantFieldInput_${field.code}`
+  }));
+
   return (
     <Card title="General">
       <Card.Session>
-        <Area id="participantEditGeneral" coreComponents={fields} />
+        <Area id="participantEditGeneral" coreComponents={[...fields, ...answerFields]} />
       </Card.Session>
     </Card>
   );
@@ -124,12 +97,26 @@ export const query = `
       participantId
       firstName
       lastName
-      birthDate
-      membershipNumber
+      fieldAnswers {
+        code
+        label
+        type
+        options
+        placeholder
+        required
+        drawnByPlugin
+        asked
+        value
+      }
     }
-    setting {
-      participantCheckoutFields
-      memberPricesEnabled
+    participantFieldsToAsk {
+      code
+      label
+      type
+      options
+      placeholder
+      required
+      drawnByPlugin
     }
   }
 `;

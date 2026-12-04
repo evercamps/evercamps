@@ -19,6 +19,8 @@ import {
   resolveParticipantCustomer
 } from './customerParticipant.js';
 import participantDataSchema from './participantDataSchema.json' with { type: 'json' };
+import { collectEditedAnswers } from '../participantFields/fieldService.js';
+import { withoutAnswers, writeParticipantAnswers } from '../participantFields/storage.js';
 
 export type ParticipantData = {  
   firstName?: string,
@@ -62,9 +64,14 @@ async function createParticipant(data: ParticipantData, context: Record<string, 
       data,
       context
     );
+    // Participant field answers (#225): every asked field, checked by its
+    // type and its own validation; "required" isn't enforced for an
+    // organiser. Stored after the insert, in their column or JSON store.
+    const answers = await collectEditedAnswers(participantData, { enforceRequired: false });
+    const columnData = await withoutAnswers(participantData, answers);
     // Validate participant data
-    validateParticipantDataBeforeInsert(participantData);
-    const { first_name, last_name } = participantData;
+    validateParticipantDataBeforeInsert(columnData);
+    const { first_name, last_name } = columnData;
 
     // A participant belongs to one customer; within that customer the name
     // decides identity (#216). Without a customer, only participants without
@@ -73,8 +80,8 @@ async function createParticipant(data: ParticipantData, context: Record<string, 
       customerId: participantData.customer_id,
       email: participantData.customer_email
     });
-    participantData.customer_id = customer.customerId;
-    participantData.customer_email = customer.email;
+    columnData.customer_id = customer.customerId;
+    columnData.customer_email = customer.email;
 
     const existingParticipantId = await findCustomerParticipant(
       connection,
@@ -86,7 +93,12 @@ async function createParticipant(data: ParticipantData, context: Record<string, 
       throw new Error('Participant already exists');
     }
     // Insert participant data
-    const participant = await hookable(insertParticipantData, context)(participantData, connection); 
+    const participant = await hookable(insertParticipantData, context)(columnData, connection);
+    await writeParticipantAnswers(
+      connection,
+      Number(participant.participant_id ?? participant.insertId),
+      answers
+    );
 
     await commit(connection);
     return participant;

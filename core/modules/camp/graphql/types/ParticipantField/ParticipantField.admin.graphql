@@ -1,0 +1,44 @@
+"""
+A participant field with its Camp settings, for the Camp settings page
+"""
+type ParticipantFieldSetting {
+  code: String!
+  label: String!
+  defaultLabel: String!
+  type: String!
+  options: [String!]!
+  """
+  core, plugin or organiser
+  """
+  source: String!
+  """
+  not_asked, optional or required
+  """
+  state: String!
+  """
+  The state can't be changed (the membership number is always optional)
+  """
+  stateLocked: Boolean!
+  position: Int!
+  drawnByPlugin: Boolean!
+  """
+  Only asked for some camps (a condition of the field's definition)
+  """
+  hasCondition: Boolean!
+  """
+  Organiser fields: whether a participant or registration has an answer
+  (the type is then locked and the field can't be deleted)
+  """
+  hasAnswers: Boolean!
+  updateApi: String
+  deleteApi: String
+  eraseAnswersApi: String
+}
+
+extend type Query {
+  """
+  Every participant field (core, active plugins, organiser) with its Camp
+  settings, in position order
+  """
+  participantFieldSettings: [ParticipantFieldSetting!]!
+}

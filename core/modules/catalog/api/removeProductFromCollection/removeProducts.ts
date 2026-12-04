@@ -47,6 +47,7 @@ export default async function removeProductFromCollection(
         success: false,
         message: 'Collection does not exist'
       });
+      await rollback(connection);
       return;
     }
 
@@ -62,6 +63,7 @@ export default async function removeProductFromCollection(
         success: false,
         message: 'Product does not exist'
       });
+      await rollback(connection);
       return;
     }
 
