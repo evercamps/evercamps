@@ -2,6 +2,7 @@ import Area from '@components/Area';
 import { Field } from '@components/form/Field';
 import React from 'react';
 import { _ } from '../../lib/locale/translate/_.js';
+import { formatDateText } from '../../lib/util/dateText.js';
 import { participantFieldSlotId } from '../../modules/camp/services/participantFields/slot.js';
 import type { AskedParticipantField } from '../../types/checkout';
 
@@ -74,15 +75,17 @@ export function ParticipantFieldInput({
         <Field id={name} name={name} type="textarea" label={label} value={value} validationRules={rules} onChange={change} />
       );
     case 'date':
+      // Typed as DD-MM-YYYY instead of a calendar: a birth date is years
+      // back, and scrolling a calendar there is slow.
       return (
         <Field
           id={name}
           name={name}
-          type="date"
+          type="dateText"
           label={label}
-          placeholder={field.placeholder || 'YYYY-MM-DD'}
+          placeholder={field.placeholder || 'DD-MM-YYYY'}
           value={value}
-          validationRules={rules}
+          validationRules={[...rules, 'date', ...(field.code === 'birth_date' ? ['notInFuture'] : [])]}
           onChange={change}
         />
       );
@@ -171,7 +174,16 @@ export function participantFieldAnswerLines(
       const raw = values[field.code];
       const value = raw === undefined || raw === null ? '' : String(raw);
       if (value === '') return null;
-      const text = field.type === 'yes_no' ? (value === 'yes' ? _('Yes') : value === 'no' ? _('No') : value) : value;
+      const text =
+        field.type === 'yes_no'
+          ? value === 'yes'
+            ? _('Yes')
+            : value === 'no'
+              ? _('No')
+              : value
+          : field.type === 'date'
+            ? formatDateText(value)
+            : value;
       return { code: field.code, label: field.label, text };
     })
     .filter((line): line is { code: string; label: string; text: string } => line !== null);

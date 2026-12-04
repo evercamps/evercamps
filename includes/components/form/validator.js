@@ -1,3 +1,5 @@
+import { parseDateText, todayIso } from '../../lib/util/dateText.js';
+
 const validator = {};
 const rules = {
   email: {
@@ -38,6 +40,22 @@ const rules = {
       return !/[`!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~]/.test(value);
     },
     errorMessage: 'No special character allowed'
+  },
+  // A real date, typed as DD-MM-YYYY (or YYYY-MM-DD)
+  date: {
+    handler(value) {
+      if (value === null || value === undefined || value === '') return true;
+      return parseDateText(value) !== null;
+    },
+    errorMessage: 'Enter a valid date (DD-MM-YYYY)'
+  },
+  notInFuture: {
+    handler(value) {
+      if (value === null || value === undefined || value === '') return true;
+      const iso = parseDateText(value);
+      return iso === null || iso <= todayIso();
+    },
+    errorMessage: 'This date can not be in the future'
   }
 };
 

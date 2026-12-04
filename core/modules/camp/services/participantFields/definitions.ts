@@ -1,3 +1,4 @@
+import { parseDateText, todayIso } from '../../../../lib/util/dateText.js';
 import { getValueSync } from '../../../../lib/util/registry.js';
 import { memberPricesEnabled } from '../memberPricesSetting.js';
 import { MEMBERSHIP_NUMBER_FIELD } from '../membership.js';
@@ -105,7 +106,13 @@ export const CORE_PARTICIPANT_FIELDS: ParticipantFieldDefinition[] = [
     label: 'Date of Birth',
     type: 'date',
     column: 'birth_date',
-    source: 'core'
+    source: 'core',
+    validate: (value, { label }) => {
+      if (value > todayIso()) {
+        throw new Error(`${label} can't be in the future`);
+      }
+      return value;
+    }
   },
   {
     code: MEMBERSHIP_NUMBER_FIELD,
@@ -153,16 +160,6 @@ export function getRegisteredParticipantFields(): ParticipantFieldDefinition[] {
 const YES = new Set(['yes', 'true', '1', 'on', 'y']);
 const NO = new Set(['no', 'false', '0', 'off', 'n']);
 
-function isValidDate(text: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  if (!match) {
-    return false;
-  }
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
-
 /**
  * Checks a non-empty, trimmed value against the field's input type and
  * returns it normalised (yes/no become 'yes' / 'no'). Throws a message for
@@ -174,11 +171,14 @@ export function checkValueByType(
   text: string
 ): string {
   switch (field.type) {
-    case 'date':
-      if (!isValidDate(text)) {
-        throw new Error(`${label}: enter a valid date (YYYY-MM-DD)`);
+    case 'date': {
+      // Typed as DD-MM-YYYY (YYYY-MM-DD is accepted too), stored as YYYY-MM-DD
+      const iso = parseDateText(text);
+      if (!iso) {
+        throw new Error(`${label}: enter a valid date (DD-MM-YYYY)`);
       }
-      return text;
+      return iso;
+    }
     case 'choice':
       if (!(field.options ?? []).includes(text)) {
         throw new Error(`${label}: choose one of the options`);

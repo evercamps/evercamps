@@ -193,7 +193,11 @@ describe('collectAnswers', () => {
       { code: 'allergies', state: 'optional' }
     ]);
     await expect(collectAnswers({ arrival: '2026-02-30' }, camp)).rejects.toThrow('Arrival: enter a valid date');
-    await expect(collectAnswers({ arrival: '01/02/2026' }, camp)).rejects.toThrow('Arrival: enter a valid date');
+    await expect(collectAnswers({ arrival: '30-02-2026' }, camp)).rejects.toThrow('Arrival: enter a valid date (DD-MM-YYYY)');
+    await expect(collectAnswers({ arrival: '2026' }, camp)).rejects.toThrow('Arrival: enter a valid date');
+    // Typed day first (the input shows DD-MM-YYYY), stored as YYYY-MM-DD
+    expect(await collectAnswers({ arrival: '01-02-2026' }, camp)).toEqual({ arrival: '2026-02-01' });
+    expect(await collectAnswers({ arrival: '1/2/2026' }, camp)).toEqual({ arrival: '2026-02-01' });
     await expect(collectAnswers({ menu: 'Fish' }, camp)).rejects.toThrow('Menu: choose one of the options');
     await expect(collectAnswers({ can_swim: 'maybe' }, camp)).rejects.toThrow('Can swim: answer yes or no');
     expect(
@@ -203,6 +207,15 @@ describe('collectAnswers', () => {
       )
     ).toEqual({ arrival: '2026-02-28', menu: 'Veggie', can_swim: 'yes', allergies: 'Nuts\nGluten' });
     expect(await collectAnswers({ can_swim: false }, camp)).toEqual({ can_swim: 'no' });
+  });
+
+  it('rejects a birth date in the future', async () => {
+    setFields([{ code: 'birth_date', state: 'optional', label: 'Geboortedatum' }]);
+    const nextYear = new Date().getFullYear() + 1;
+    await expect(collectAnswers({ birth_date: `01-01-${nextYear}` }, camp)).rejects.toThrow(
+      "Geboortedatum can't be in the future"
+    );
+    expect(await collectAnswers({ birth_date: '14-03-2014' }, camp)).toEqual({ birth_date: '2014-03-14' });
   });
 
   it('ignores answers for fields that are not asked', async () => {

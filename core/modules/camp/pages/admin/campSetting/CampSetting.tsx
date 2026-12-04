@@ -1,5 +1,8 @@
 import { Card } from '@components/admin/cms/Card';
 import SettingMenu from '@components/admin/setting/SettingMenu';
+import { Input } from '@components/form/fields/Input';
+import { Select } from '@components/form/fields/Select';
+import { TextArea } from '@components/form/fields/Textarea';
 import { Toggle } from '@components/form/fields/Toggle';
 import { Form } from '@components/form/Form';
 import React, { useState } from 'react';
@@ -69,7 +72,8 @@ interface Draft {
 const EMPTY_DRAFT: Draft = { label: '', type: 'text', options: '' };
 
 // Create or change an organiser field. Its inputs have no name, so they're
-// not posted with the settings form.
+// not posted with the settings form (TextArea's prop types ask for a name;
+// in development that only logs a warning).
 function OrganiserFieldEditor({
   draft,
   setDraft,
@@ -89,42 +93,43 @@ function OrganiserFieldEditor({
     <div className="border border-divider rounded p-4 mt-4">
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block mb-1">Label</label>
-          <input
-            className="form-field w-full"
+          <Input
+            label="Label"
             value={draft.label}
             onChange={(e) => setDraft({ ...draft, label: e.target.value })}
           />
         </div>
         <div>
-          <label className="block mb-1">Type</label>
-          <select
-            className="form-field w-full"
-            value={draft.type}
-            disabled={typeLocked}
-            onChange={(e) => setDraft({ ...draft, type: e.target.value as FieldType })}
-          >
-            {(Object.keys(TYPE_LABELS) as FieldType[]).map((type) => (
-              <option key={type} value={type}>
-                {TYPE_LABELS[type]}
-              </option>
-            ))}
-          </select>
-          {typeLocked && (
-            <div className="text-sm text-textSubdued mt-1">
-              The type can&apos;t change while participants or registrations have an answer.
-            </div>
+          {typeLocked ? (
+            <Input
+              label="Type"
+              value={TYPE_LABELS[draft.type]}
+              disabled
+              instruction="The type can't change while participants or registrations have an answer."
+            />
+          ) : (
+            <Select
+              label="Type"
+              value={draft.type}
+              onChange={(e) => setDraft({ ...draft, type: e.target.value as FieldType })}
+              options={(Object.keys(TYPE_LABELS) as FieldType[]).map((type) => ({
+                value: type,
+                text: TYPE_LABELS[type]
+              }))}
+            />
           )}
         </div>
       </div>
       {draft.type === 'choice' && (
         <div className="mt-4">
-          <label className="block mb-1">Options (one per line)</label>
-          <textarea
-            className="form-field w-full"
-            rows={4}
+          <TextArea
+            name={undefined}
+            label="Options"
+            instruction="One option per line."
+            placeholder={undefined}
+            error={undefined}
             value={draft.options}
-            onChange={(e) => setDraft({ ...draft, options: e.target.value })}
+            onChange={(options: string) => setDraft({ ...draft, options })}
           />
         </div>
       )}
@@ -298,8 +303,7 @@ function ParticipantFields({
                 </div>
               </td>
               <td>
-                <input
-                  className="form-field"
+                <Input
                   name={`participant_fields[${index}][label]`}
                   value={field.label === field.defaultLabel ? '' : field.label}
                   placeholder={field.defaultLabel}
@@ -315,16 +319,16 @@ function ParticipantFields({
                     </span>
                   </>
                 ) : (
-                  <select
-                    className="form-select"
+                  <Select
                     name={`participant_fields[${index}][state]`}
                     value={field.state}
                     onChange={(e) => update(index, { state: e.target.value as FieldState })}
-                  >
-                    <option value="not_asked">Not asked</option>
-                    <option value="optional">Optional</option>
-                    <option value="required">Required</option>
-                  </select>
+                    options={[
+                      { value: 'not_asked', text: 'Not asked' },
+                      { value: 'optional', text: 'Optional' },
+                      { value: 'required', text: 'Required' }
+                    ]}
+                  />
                 )}
               </td>
               <td className="whitespace-nowrap">
