@@ -27,6 +27,7 @@ export default async (request: Request, response: Response, next: NextFunction) 
     if (!taxClass) {
       response.status(INVALID_PAYLOAD);
       response.json({ error: { status: INVALID_PAYLOAD, message: 'Tax class not found' } });
+      await rollback(connection);
       return;
     }
 

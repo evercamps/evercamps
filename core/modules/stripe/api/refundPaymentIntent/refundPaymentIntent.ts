@@ -46,6 +46,7 @@ export default async (
           message: 'Invalid order'
         }
       });
+      await rollback(connection);
       return;
     }
 
@@ -61,6 +62,7 @@ export default async (
           message: 'Can not find payment transaction'
         }
       });
+      await rollback(connection);
       return;
     }
 
