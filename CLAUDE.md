@@ -1,5 +1,9 @@
 # evercamps
 
+## Building and running
+
+The app runs from `dist`: after changing `core/` or `includes/`, run `npm run compile` and restart `npm run dev`. Tailwind only generates classes it finds in compiled `dist/**/[A-Z]*.js` files, so a class used for the first time has no CSS until you compile.
+
 ## Agent skills
 
 ### Issue tracker
@@ -9,6 +13,10 @@ Issues are tracked in GitHub Issues for `evercamps/evercamps`, via the `gh` CLI.
 ### Triage labels
 
 Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Admin UI
+
+Admin screens and shared components use the shared form components; plain radios, checkboxes and `number` inputs render invisible. See `docs/agents/ui.md`.
 
 ### Domain docs
 

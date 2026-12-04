@@ -11,6 +11,11 @@ export function registerCartPromotionFields(fields) {
         key: 'coupon',
         resolvers: [
           async function resolver(coupon) {
+            // Admin orders never apply coupons: the price the organiser
+            // types is the price charged (ADR-0010).
+            if (this.getData('created_by_admin') === true) {
+              return null;
+            }
             if (coupon) {
               const check = await validateCoupon(this, coupon);
               if (check === true) {
@@ -23,7 +28,7 @@ export function registerCartPromotionFields(fields) {
             }
           }
         ],
-        dependencies: ['items'] // TODO: Add customer id and customer group id as a dependency
+        dependencies: ['items', 'created_by_admin'] // TODO: Add customer id and customer group id as a dependency
       },
       {
         key: 'discount_amount',

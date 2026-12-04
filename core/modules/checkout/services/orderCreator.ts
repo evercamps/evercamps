@@ -76,15 +76,20 @@ async function saveOrder(
       .execute(connection);
     shipAddrId = shipAddr.insertId;
   }  
-  // Save the billing address
-  const cartBillingAddress = await select()
-    .from('cart_address')
-    .where('cart_address_id', '=', cart.getData('billing_address_id'))
-    .load(connection);
-  delete cartBillingAddress.uuid;
-  const billAddr = await insert('order_address')
-    .given(cartBillingAddress)
-    .execute(connection);
+  // Save the billing address. An order the organiser creates in the admin
+  // may have none (ADR-0010).
+  let billAddrId = null;
+  if (cart.getData('billing_address_id')) {
+    const cartBillingAddress = await select()
+      .from('cart_address')
+      .where('cart_address_id', '=', cart.getData('billing_address_id'))
+      .load(connection);
+    delete cartBillingAddress.uuid;
+    const billAddr = await insert('order_address')
+      .given(cartBillingAddress)
+      .execute(connection);
+    billAddrId = billAddr.insertId;
+  }
 
   const previous = await select('order_id')
     .from('order')
@@ -108,7 +113,7 @@ async function saveOrder(
         10000 + parseInt(previous[0] ? previous[0].order_id : 0, 10) + 1,
       // FIXME: Must be structured
       shipping_address_id: shipAddrId,
-      billing_address_id: billAddr.insertId,
+      billing_address_id: billAddrId,
       status: orderStatus,
       payment_status: defaultPaymentStatus,
       shipment_status: defaultShipmentStatus
@@ -138,7 +143,9 @@ async function fillEmptyParticipantFields(
   await fillEmptyParticipantAnswers(connection, participantId, extraData);
 }
 
-async function saveOrderItems(
+// Exported (with saveInventoryReservations) so the admin can append a line,
+// priced through a cart, to an open order (ADR-0010).
+export async function saveOrderItems(
   cart: Cart,
   orderId: number,
   connection: PoolClient,
@@ -168,12 +175,15 @@ async function saveOrderItems(
 
       // Same customer + same name = same participant; other fields don't
       // decide identity, they only fill empty participant fields below.
-      let participantId = await findCustomerParticipant(
-        connection,
-        customer,
-        reg.firstName,
-        reg.lastName
-      );
+      // The admin registers a participant it already knows (participantId).
+      let participantId = reg.participantId
+        ? Number(reg.participantId)
+        : await findCustomerParticipant(
+            connection,
+            customer,
+            reg.firstName,
+            reg.lastName
+          );
       if (participantId) {
         await linkParticipantToCustomer(connection, participantId, customer);
       } else {
@@ -225,7 +235,7 @@ async function saveOrderItems(
 // A committed, non-expiring seat hold per order line with a variant, so the
 // cart's availability check (total_seats - reserved) accounts for this order.
 // Cart-time holds with an expiry are a later follow-up.
-async function saveInventoryReservations(
+export async function saveInventoryReservations(
   cart: Cart,
   orderId: number,
   connection: PoolClient
@@ -285,11 +295,24 @@ function allItemsManagedByRegistration(cart: Cart): boolean {
   return cart.getItems().every(item => !!item.getData('manageRegistrations'));
 }
 
-async function createOrderFunc(cart: Cart) {
+export interface CreateOrderOptions {
+  /**
+   * A connection inside a transaction the caller owns (e.g. the admin, which
+   * creates the customer, the cart and the order in one transaction, or a
+   * test that rolls back). The order is then neither committed nor rolled
+   * back here.
+   */
+  connection?: PoolClient;
+}
+
+async function createOrderFunc(cart: Cart, options: CreateOrderOptions = {}) {
   // Start creating order
-  const connection = await getConnection(pool);
+  const ownsConnection = !options.connection;
+  const connection = options.connection ?? (await getConnection(pool));
   try {
-    await startTransaction(connection);
+    if (ownsConnection) {
+      await startTransaction(connection);
+    }
     const skipShippingValidation = allItemsManagedByRegistration(cart);    
     // Validate the cart
     const validateResult = await validateBeforeCreateOrder(cart);
@@ -319,10 +342,14 @@ async function createOrderFunc(cart: Cart) {
     // Disable the cart
     await hookable(disableCart, { cart })(cart.getData('cart_id'), connection);
 
-    await commit(connection);
+    if (ownsConnection) {
+      await commit(connection);
+    }
     return order;
   } catch (e) {
-    await rollback(connection);
+    if (ownsConnection) {
+      await rollback(connection);
+    }
     throw e;
   }
 }
@@ -333,9 +360,9 @@ async function createOrderFunc(cart: Cart) {
  * @returns {Promise<Object>} - The created order object
  * @throws {Error} - If the order creation fails due to validation errors or database issues
  */
-export const createOrder = async (cart: Cart) => {
+export const createOrder = async (cart: Cart, options: CreateOrderOptions = {}) => {
   const order = await hookable(createOrderFunc, {
     cart
-  })(cart);
+  })(cart, options);
   return order;
 };

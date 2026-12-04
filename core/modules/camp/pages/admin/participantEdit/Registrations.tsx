@@ -1,6 +1,15 @@
 import { Card } from '@components/admin/cms/Card';
 import { useModal } from '@components/modal/useModal';
 import React from 'react';
+import {
+  cancelRegistration,
+  confirmationText,
+  fetchTakeOffPlan,
+  NotCancellableNotice,
+  type NotCancellableOrder,
+  type TakeOffPlan
+} from '@components/admin/camp/registration/cancelRegistration';
+import { toast } from 'react-toastify';
 import { useQuery } from 'urql';
 
 import './Registrations.scss';
@@ -22,7 +31,10 @@ const RegistrationsQuery = `
         variantTitle
         editUrl
         image
-        deleteApi
+        orderNumber
+        orderEditUrl
+        takeOffApi
+        takeOffPreviewApi
       }
     }
   }
@@ -36,13 +48,21 @@ interface Participant {
 
 interface Props {
   participant: Participant;
-  addRegistrationUrl: string;
+  addRegistrationApi: string;
+  registrationDraftApi: string;
+  openOrdersApiTemplate: string;
 }
 
-export default function Registrations({ participant, addRegistrationUrl }: Props) {
+export default function Registrations({
+  participant,
+  addRegistrationApi,
+  registrationDraftApi,
+  openOrdersApiTemplate
+}: Props) {
   const [keyword, setKeyword] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [removing, setRemoving] = React.useState<string[]>([]);
+  const [notCancellable, setNotCancellable] = React.useState<NotCancellableOrder[]>([]);
   const modal = useModal();
 
   const [result, reexecuteQuery] = useQuery({
@@ -87,15 +107,35 @@ export default function Registrations({ participant, addRegistrationUrl }: Props
     reexecuteQuery({ requestPolicy: 'network-only' });
   }, [page]);
 
-  const removeRegistration = async (api: string, uuid: string) => {
+  // The bin (ADR-0010): preview, confirmation naming every registration that
+  // is cancelled with it, then cancel. A paid order is not cancelled here:
+  // the organiser is sent to the order page.
+  const removeRegistration = async (previewApi: string, api: string, uuid: string) => {
+    let plan: TakeOffPlan;
+    try {
+      plan = await fetchTakeOffPlan(previewApi);
+    } catch (e: any) {
+      toast.error(e.message);
+      return;
+    }
+    if (plan.mode === 'order_not_cancellable') {
+      setNotCancellable([{ orderNumber: plan.order?.orderNumber ?? '', editUrl: plan.order?.editUrl }]);
+      return;
+    }
+    if (!window.confirm(confirmationText([plan]))) {
+      return;
+    }
     setRemoving([...removing, uuid]);
-    await fetch(api, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      credentials: 'same-origin'
-    });
+    const outcome = await cancelRegistration(api);
+    setRemoving(removing.filter((r) => r !== uuid));
+    if (outcome.notCancellable) {
+      setNotCancellable([outcome.notCancellable]);
+      return;
+    }
+    if (!outcome.ok) {
+      toast.error(outcome.error);
+      return;
+    }
     setPage(1);
     reexecuteQuery({ requestPolicy: 'network-only' });
   };
@@ -136,10 +176,11 @@ export default function Registrations({ participant, addRegistrationUrl }: Props
             >
               <div className="modal">
                 <AddRegistrations
-                  addRegistrationApi={addRegistrationUrl}
+                  addApi={addRegistrationApi}
+                  draftApi={registrationDraftApi}
+                  openOrdersApiTemplate={openOrdersApiTemplate}
                   participantId={participant.participantId}
                   closeModal={closeModal}
-                  addedProductIDs={data?.participant.registrations?.items?.map((r: any) => r.productId) || []}
                 />
               </div>
             </div>
@@ -147,6 +188,7 @@ export default function Registrations({ participant, addRegistrationUrl }: Props
         )}
         <Card.Session>
           <div>
+            <NotCancellableNotice orders={notCancellable} onClose={() => setNotCancellable([])} />
             <div className="border rounded border-divider mb-8">
               <input
                 type="text"
@@ -235,17 +277,28 @@ export default function Registrations({ participant, addRegistrationUrl }: Props
                             )}
                           </div>
                           <div>{p?.price?.regular?.text}</div>
+                          <div className="text-textSubdued">
+                            {p?.orderNumber ? (
+                              <a href={p.orderEditUrl || '#'} className="hover:underline">
+                                Order #{p.orderNumber}
+                              </a>
+                            ) : (
+                              'No order'
+                            )}
+                          </div>
                         </div>
                         <div className="col-span-2 text-right">
                           <a
                             href="#"
+                            title="Cancel this registration"
                             onClick={async (e) => {
                               e.preventDefault();
-                              await removeRegistration(r.deleteApi, r.uuid);
+                              if (removing.includes(r.uuid)) return;
+                              await removeRegistration(r.takeOffPreviewApi, r.takeOffApi, r.uuid);
                             }}
                             className="text-critical hover:first-letter:"
                           >
-                            Remove
+                            Cancel
                           </a>
                         </div>
                       </div>
@@ -279,6 +332,8 @@ export const query = `
       participantId
       uuid
     }
-    addRegistrationUrl: url(routeId: "createRegistration")
+    addRegistrationApi: url(routeId: "addRegistrationAsOrder")
+    registrationDraftApi: url(routeId: "registrationOrderDraft")
+    openOrdersApiTemplate: url(routeId: "customerOpenOrders", params: [{key: "id", value: "__ID__"}])
   }
 `;

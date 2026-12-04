@@ -41,9 +41,13 @@ export default function CaptureButton({
     setIsLoading(false);
   };
 
+  // Cash on delivery and admin orders (`manual`, ADR-0010) are paid offline.
   return (
     <RenderIfTrue
-      condition={paymentStatus.code === 'pending' && paymentMethod === 'cod'}
+      condition={
+        paymentStatus.code === 'pending' &&
+        (paymentMethod === 'cod' || paymentMethod === 'manual')
+      }
     >
       <Card.Session>
         <div className="flex justify-end">

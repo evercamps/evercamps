@@ -1,5 +1,5 @@
 {
   "methods": ["POST"],
-  "path": "/registrations",
+  "path": "/registration-orders",
   "access": "private"
 }

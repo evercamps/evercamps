@@ -1,0 +1,5 @@
+{
+  "methods": ["GET"],
+  "path": "/registration-orders/registrations/:id/take-off",
+  "access": "private"
+}

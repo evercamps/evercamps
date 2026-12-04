@@ -1,3 +1,4 @@
+import { adminItemFields } from './fields/cartItem/admin.js';
 import { campsFields } from './fields/cartItem/camps.js';
 import { identityFields } from './fields/cartItem/identity.js';
 import { inventoryFields } from './fields/cartItem/inventory.js';
@@ -10,6 +11,7 @@ import { variantFields } from './fields/cartItem/variant.js';
 export function registerCartItemBaseFields(fields) {
   return fields.concat([
     ...identityFields,
+    ...adminItemFields,
     ...productFields,
     ...variantFields,
     ...pricingFields,
