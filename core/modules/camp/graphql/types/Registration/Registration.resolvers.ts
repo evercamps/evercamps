@@ -35,7 +35,6 @@ export default {
       query.andWhere('registration.status', '=', 'active');
       const root = new RegistrationCollection(query);
       await root.init(filters, !!user);
-      console.log(root);
       return root;
     }
   },

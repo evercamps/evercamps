@@ -168,7 +168,7 @@ export async function getRegistrationOrderDraft(
         customer: ownCustomer
       },
       variant,
-      participantFields: await getAdminParticipantFields(participant, variantRow),
+      participantFields: await getAdminParticipantFields(connection, participant, variantRow),
       checkoutFields: await getAdminCheckoutFields(customerId, variantRow?.product_id ?? null),
       emailCustomer: emailRow ? await wizardCustomer(connection, emailRow.customer_id) : null
     };

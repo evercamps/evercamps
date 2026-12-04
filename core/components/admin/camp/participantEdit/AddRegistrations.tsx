@@ -3,6 +3,7 @@ import RegistrationSkuSelector from '@components/admin/promotion/couponEdit/Regi
 import React from 'react';
 import { toast } from 'react-toastify';
 import { useClient } from 'urql';
+import { formatDateText, maskDateText } from '../../../../lib/util/dateText.js';
 
 // "Add registration" on the participant page (ADR-0010): a short wizard that
 // follows the storefront - product, participant, customer, then order and
@@ -35,6 +36,17 @@ interface FieldDefinition {
   hint?: string;
 }
 
+// A participant field as the storefront asks it (#225); prefilled from the
+// participant, dates as YYYY-MM-DD.
+interface WizardParticipantField {
+  code: string;
+  label: string;
+  type: 'text' | 'long_text' | 'date' | 'choice' | 'yes_no';
+  options: string[];
+  placeholder?: string | null;
+  value?: string;
+}
+
 interface WizardCustomer {
   customerId: number;
   fullName: string | null;
@@ -59,7 +71,7 @@ interface Draft {
     freeSeats: number | null;
     full: boolean;
   } | null;
-  participantFields: FieldDefinition[];
+  participantFields: WizardParticipantField[];
   checkoutFields: FieldDefinition[];
   emailCustomer: WizardCustomer | null;
 }
@@ -188,6 +200,115 @@ function TextInput({
       </div>
       {hint && <p className="text-textSubdued text-sm mt-1">{hint}</p>}
     </div>
+  );
+}
+
+function SelectInput({
+  label,
+  value,
+  onChange,
+  options
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; text: string }[];
+}) {
+  return (
+    <div className="form-field-container dropdown mb-4">
+      <label>{label}</label>
+      <div className="field-wrapper flex flex-grow items-baseline">
+        <select className="form-field" value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">-</option>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.text}
+            </option>
+          ))}
+        </select>
+        <div className="field-border" />
+      </div>
+    </div>
+  );
+}
+
+// One participant field, drawn by its type. A date is typed as DD-MM-YYYY;
+// the server turns it into YYYY-MM-DD.
+function ParticipantFieldInput({
+  field,
+  value,
+  onChange
+}: {
+  field: WizardParticipantField;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  switch (field.type) {
+    case 'date':
+      return (
+        <TextInput
+          label={field.label}
+          value={formatDateText(value)}
+          placeholder={field.placeholder || 'DD-MM-YYYY'}
+          onChange={(typed) => onChange(maskDateText(typed))}
+        />
+      );
+    case 'choice':
+      return (
+        <SelectInput
+          label={field.label}
+          value={value}
+          onChange={onChange}
+          options={field.options.map((option) => ({ value: option, text: option }))}
+        />
+      );
+    case 'yes_no':
+      return (
+        <SelectInput
+          label={field.label}
+          value={value}
+          onChange={onChange}
+          options={[
+            { value: 'yes', text: 'Yes' },
+            { value: 'no', text: 'No' }
+          ]}
+        />
+      );
+    default:
+      return (
+        <TextInput
+          label={field.label}
+          value={value}
+          placeholder={field.placeholder ?? undefined}
+          onChange={onChange}
+        />
+      );
+  }
+}
+
+// A radio with the same look as the shared Radio field: the form styles hide
+// the bare input, the span after it draws the circle.
+function RadioOption({
+  checked,
+  onSelect,
+  children
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="flex items-start cursor-pointer mb-2">
+      <input type="radio" checked={checked} onChange={onSelect} />
+      {checked ? (
+        <span className="radio-checked shrink-0">
+          <span />
+        </span>
+      ) : (
+        <span className="radio-unchecked shrink-0" />
+      )}
+      <span className="pl-4 self-center">{children}</span>
+    </label>
   );
 }
 
@@ -479,11 +600,10 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
           <p className="text-textSubdued mb-4">Filled in from the participant. Nothing is required here.</p>
         )}
         {draft.participantFields.map((field) => (
-          <TextInput
+          <ParticipantFieldInput
             key={field.code}
-            label={field.label}
+            field={field}
             value={participantValues[field.code] ?? ''}
-            placeholder={field.placeholder ?? (field.type === 'date' ? 'YYYY-MM-DD' : undefined)}
             onChange={(value) => setParticipantValues({ ...participantValues, [field.code]: value })}
           />
         ))}
@@ -538,15 +658,32 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
         ) : (
           <div>
             <p className="mb-4">This participant has no customer yet. Select one or create one.</p>
-            <div className="flex gap-8 mb-4">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="radio" checked={customerMode === 'existing'} onChange={() => setCustomerMode('existing')} />
-                <span>Existing customer</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="radio" checked={customerMode === 'new'} onChange={() => setCustomerMode('new')} />
-                <span>New customer</span>
-              </label>
+            {/* Tabs, not radios: the form styles hide a bare radio input */}
+            <div className="flex border-b border-divider mb-6" role="tablist">
+              {(
+                [
+                  ['existing', 'Existing customer'],
+                  ['new', 'New customer']
+                ] as const
+              ).map(([mode, text]) => {
+                const active = customerMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setCustomerMode(mode)}
+                    className={`px-6 py-3 -mb-px border-b-2 ${
+                      active
+                        ? 'border-interactive text-interactive font-semibold'
+                        : 'border-transparent text-textSubdued hover:text-secondary hover:border-divider'
+                    }`}
+                  >
+                    {text}
+                  </button>
+                );
+              })}
             </div>
             {customerMode === 'existing' && (
               <div className="mb-4">
@@ -645,19 +782,15 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
       <WizardCard title="Order and payment" step={4} onBack={() => setStep('customer')} onClose={closeModal}>
         <h4 className="mb-2">Order</h4>
         <div className="mb-4">
-          <label className="flex items-center gap-2 cursor-pointer mb-2">
-            <input type="radio" checked={target === 'new'} onChange={() => setTarget('new')} />
-            <span>New order</span>
-          </label>
+          <RadioOption checked={target === 'new'} onSelect={() => setTarget('new')}>
+            New order
+          </RadioOption>
           {openOrders.map((order) => (
-            <label key={order.orderId} className="flex items-start gap-2 cursor-pointer mb-2">
-              <input type="radio" checked={target === order.orderId} onChange={() => setTarget(order.orderId)} />
-              <span>
-                Add to open order #{order.orderNumber} ({order.grandTotal.toFixed(2)} {order.currency})
-                <br />
-                <span className="text-textSubdued text-sm">{order.registrations.join(', ')}</span>
-              </span>
-            </label>
+            <RadioOption key={order.orderId} checked={target === order.orderId} onSelect={() => setTarget(order.orderId)}>
+              Add to open order #{order.orderNumber} ({order.grandTotal.toFixed(2)} {order.currency})
+              <br />
+              <span className="text-textSubdued text-sm">{order.registrations.join(', ')}</span>
+            </RadioOption>
           ))}
         </div>
 
@@ -678,14 +811,12 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
 
         <h4 className="mb-2">Payment</h4>
         <div className="flex gap-8 mb-4">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input type="radio" checked={paymentState === 'unpaid'} onChange={() => setPaymentState('unpaid')} />
-            <span>Unpaid</span>
-          </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input type="radio" checked={paymentState === 'paid_offline'} onChange={() => setPaymentState('paid_offline')} />
-            <span>Paid offline{target !== 'new' ? ' (pays the whole order)' : ''}</span>
-          </label>
+          <RadioOption checked={paymentState === 'unpaid'} onSelect={() => setPaymentState('unpaid')}>
+            Unpaid
+          </RadioOption>
+          <RadioOption checked={paymentState === 'paid_offline'} onSelect={() => setPaymentState('paid_offline')}>
+            Paid offline{target !== 'new' ? ' (pays the whole order)' : ''}
+          </RadioOption>
         </div>
 
         {target === 'new' && checkoutFields.length > 0 && (

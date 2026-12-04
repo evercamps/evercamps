@@ -273,7 +273,7 @@ async function addRegistrationAsOrderFunc(
     input.customer,
     input.customerPhone
   );
-  const answers = await collectAdminParticipantAnswers(input.participantFields);
+  const answers = await collectAdminParticipantAnswers(connection, input.participantFields, variant);
 
   // An open order to add to: checked before anything is written for it
   const openOrder =
@@ -300,7 +300,8 @@ async function addRegistrationAsOrderFunc(
     orderId = openOrder.order_id;
     // The line priced by the cart is appended to the open order, with its
     // registration link and seat hold, as checkout would save it.
-    const saved = await hookable(saveOrderItems, { cart })(cart, orderId, connection);
+    // The order's customer (#222): a new participant belongs to it
+    const saved = await hookable(saveOrderItems, { cart })(cart, orderId, connection, customer);
     orderItemId = saved[0].insertId;
     await hookable(saveInventoryReservations, { cart })(cart, orderId, connection);
     await recalculateOrderTotals(orderId, connection);
