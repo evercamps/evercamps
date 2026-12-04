@@ -114,6 +114,15 @@ export const query = `
         productSku
         qty
         variantTitle
+        memberPriceApplied
+        regularPrice {
+          value
+          text
+        }
+        regularPriceInclTax {
+          value
+          text
+        }
         lineTotalInclTax {
           value
           text

@@ -101,6 +101,15 @@ export const query = `
         productSku
         variantTitle
         hasMemberPrice
+        memberPriceApplied
+        regularPrice {
+          value
+          text
+        }
+        regularPriceInclTax {
+          value
+          text
+        }
         productUrl
         productPrice {
           value

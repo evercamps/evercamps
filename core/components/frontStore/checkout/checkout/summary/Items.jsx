@@ -3,6 +3,7 @@ import React from 'react';
 
 import './Items.scss';
 import ProductNoThumbnail from '@components/ProductNoThumbnail';
+import { MemberPrice, showsMemberPrice } from '../../MemberPrice';
 
 function Items({ items = [], priceIncludingTax = false }) {
   return (
@@ -35,11 +36,21 @@ function Items({ items = [], priceIncludingTax = false }) {
                 </div>
               </td>
               <td>
-                <span>
-                  {priceIncludingTax
-                    ? item.lineTotalInclTax.text
-                    : item.lineTotal.text}
-                </span>
+                {/* Lines with registrations are always qty 1, so the line
+                    total is the member price (ADR-0006) */}
+                {item.qty === 1 && showsMemberPrice(item, item.lineTotal) ? (
+                  <MemberPrice
+                    item={item}
+                    paid={priceIncludingTax ? item.lineTotalInclTax : item.lineTotal}
+                    priceIncludingTax={priceIncludingTax}
+                  />
+                ) : (
+                  <span>
+                    {priceIncludingTax
+                      ? item.lineTotalInclTax.text
+                      : item.lineTotal.text}
+                  </span>
+                )}
               </td>
             </tr>
           ))}
