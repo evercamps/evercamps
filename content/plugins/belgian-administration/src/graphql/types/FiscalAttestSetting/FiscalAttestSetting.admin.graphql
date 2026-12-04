@@ -37,6 +37,8 @@ type FiscalAttestSettings {
   senderContactEmail: String
   senderContactPhone: String
   maxDailyRates: [FiscalAttestMaxDailyRate!]!
+  "Whether the payment step asks the payer's national number."
+  askPayerNationalNumber: Boolean!
   authorityTypes: [FiscalAttestAuthorityType!]!
 }
 

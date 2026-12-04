@@ -2,7 +2,7 @@ import { execute } from '@evershop/postgres-query-builder';
 import type { PoolClient } from '@evershop/postgres-query-builder';
 
 /**
- * After-hook on core checkout `saveOrderItems(cart, orderId, connection)`,
+ * After-hook on core checkout `saveOrderItems(cart, orderId, connection, customer)`,
  * runs in the order's transaction. The payer's national number of every
  * registration in the order (order_item_registration.payer_national_number,
  * the snapshot used by the fiscal attest):
@@ -19,11 +19,13 @@ export async function copyPayerNationalNumbers(
   _result: unknown,
   cart: { getData(key: string): any },
   orderId: number,
-  connection: PoolClient
+  connection: PoolClient,
+  customer?: { customerId: number | null }
 ): Promise<void> {
   const order = Number(orderId);
   const cartId = Number(cart.getData('cart_id'));
-  const customerId = Number(cart.getData('customer_id')) || null;
+  // The order's customer: since #222 also a guest's (created at checkout).
+  const customerId = Number(customer?.customerId ?? cart.getData('customer_id')) || null;
 
   const { rows } = await connection.query(
     `SELECT payer_national_number FROM cart WHERE cart_id = $1`,

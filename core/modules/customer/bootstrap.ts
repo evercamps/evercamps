@@ -157,7 +157,7 @@ export default () => {
       errorMessage: {
         properties: {
           full_name: translate('Full name is required'),
-          telephone: translate('Telephone is missing or invalid'),
+          telephone: translate('Phone number is missing or invalid'),
           country: translate('Country is missing or invalid')
         }
       },

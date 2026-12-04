@@ -13,7 +13,11 @@ const connectionSetting: PoolConfig = {
   user: process.env.DB_USER || getConfig('system.database.user'),
   password: process.env.DB_PASSWORD || getConfig('system.database.password'),
   database: process.env.DB_NAME || getConfig('system.database.database'),
-  max: 20
+  max: 20,
+  // Fail instead of waiting forever when no connection comes free: a leak
+  // (a client that is never released) then shows up as an error in the logs
+  // rather than requests that hang until the container restarts.
+  // connectionTimeoutMillis: 10000
 };
 
 // Support SSL
@@ -41,6 +45,12 @@ switch (sslMode) {
     const key = process.env.DB_SSLKEY;
     if (key) {
       ssl.key = fs.readFileSync(key).toString();
+    }
+    // Like libpq: verify-ca checks the certificate's CA but not its host
+    // name. Managed databases reached over a private IP often have a
+    // certificate that doesn't list that IP.
+    if (sslMode === 'verify-ca') {
+      ssl.checkServerIdentity = () => undefined;
     }
     connectionSetting.ssl = ssl;
     break;

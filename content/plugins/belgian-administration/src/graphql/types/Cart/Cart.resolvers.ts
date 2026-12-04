@@ -1,4 +1,5 @@
 import { pool } from '../../../core.js';
+import { askPayerNationalNumber } from '../../../services/fiscalAttest/settings.js';
 
 interface CartRow {
   cartId?: number;
@@ -21,7 +22,7 @@ export default {
     payerNationalNumberNotApplicable: async (cart: CartRow) =>
       !!(await cartRow(cart.cartId))?.payer_national_number_not_applicable,
     needsPayerNationalNumber: async (cart: CartRow) => {
-      if (!cart.cartId) {
+      if (!cart.cartId || !(await askPayerNationalNumber())) {
         return false;
       }
       const result = await (pool as any).query(

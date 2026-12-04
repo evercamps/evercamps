@@ -100,6 +100,8 @@ export const query = `
         productName
         productSku
         variantTitle
+        hasMemberPrice
+        memberPriceApplied
         participantFields {
           code
           label
@@ -108,6 +110,14 @@ export const query = `
           placeholder
           required
           drawnByPlugin
+        }
+        regularPrice {
+          value
+          text
+        }
+        regularPriceInclTax {
+          value
+          text
         }
         productUrl
         productPrice {

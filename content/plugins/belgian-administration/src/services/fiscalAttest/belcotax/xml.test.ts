@@ -24,7 +24,8 @@ const SETTINGS: FiscalAttestSettings = {
   senderContactName: 'Jan Janssens',
   senderContactEmail: 'info@example.org',
   senderContactPhone: '09 123 45 67',
-  maxDailyRates: []
+  maxDailyRates: [],
+  askPayerNationalNumber: true
 };
 
 function period(n: number, amount = 100) {

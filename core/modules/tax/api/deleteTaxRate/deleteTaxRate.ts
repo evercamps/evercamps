@@ -26,6 +26,7 @@ export default async (request: Request, response: Response, next: NextFunction) 
     if (!taxRate) {
       response.status(INVALID_PAYLOAD);
       response.json({ error: { status: INVALID_PAYLOAD, message: 'Tax rate not found' } });
+      await rollback(connection);
       return;
     }
 

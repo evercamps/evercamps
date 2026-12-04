@@ -32,6 +32,7 @@ export default async (request, response, next) => {
           message: 'Invalid zone id'
         }
       });
+      await rollback(connection);
       return;
     }
     await del('shipping_zone').where('uuid', '=', id).execute(connection);

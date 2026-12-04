@@ -32,6 +32,7 @@ export default async (request, response, next) => {
           message: 'Requested method not found'
         }
       });
+      await rollback(connection);
       return;
     }
 

@@ -3,28 +3,28 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { _ } from '../../../../../lib/locale/translate/_.js';
 
-export function NameAndTelephone({
+export function PostcodeAndCity({
   address = {},
   getErrorMessage,
   isFieldRequired
 }) {
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div className="grid grid-cols-2 gap-4 mt-4">
       <div>
         <Field
           type="text"
-          name="address[full_name]"
-          value={address?.fullName}
-          label={_('Full name')}
-          placeholder={_('Full name')}
+          name="address[postcode]"
+          value={address?.postcode}
+          label={_('Postcode')}
+          placeholder={_('Postcode')}
           validationRules={
-            isFieldRequired('full_name')
+            isFieldRequired('postcode')
               ? [
                   {
                     rule: 'notEmpty',
                     message: getErrorMessage(
-                      'full_name',
-                      _('Full name is required')
+                      'postcode',
+                      _('Postcode is required')
                     )
                   }
                 ]
@@ -35,19 +35,16 @@ export function NameAndTelephone({
       <div>
         <Field
           type="text"
-          name="address[telephone]"
-          value={address?.telephone}
-          label={_('Telephone')}
-          placeholder={_('Telephone')}
+          name="address[city]"
+          value={address?.city}
+          label={_('City')}
+          placeholder={_('City')}
           validationRules={
-            isFieldRequired('telephone')
+            isFieldRequired('city')
               ? [
                   {
                     rule: 'notEmpty',
-                    message: getErrorMessage(
-                      'telephone',
-                      _('Telephone is required')
-                    )
+                    message: getErrorMessage('city', _('City is required'))
                   }
                 ]
               : []
@@ -58,10 +55,10 @@ export function NameAndTelephone({
   );
 }
 
-NameAndTelephone.propTypes = {
+PostcodeAndCity.propTypes = {
   address: PropTypes.shape({
-    fullName: PropTypes.string,
-    telephone: PropTypes.string
+    postcode: PropTypes.string,
+    city: PropTypes.string
   }),
   getErrorMessage: PropTypes.func.isRequired,
   isFieldRequired: PropTypes.func.isRequired

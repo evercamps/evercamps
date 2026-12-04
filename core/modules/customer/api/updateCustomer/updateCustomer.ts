@@ -57,7 +57,7 @@ export default async (
     const updatedCustomer = await select()
       .from('customer')
       .where('uuid', '=', request.params.id)
-      .load(connection);
+      .load(connection, false);
 
     response.status(OK);
 
@@ -95,5 +95,8 @@ export default async (
         message
       }
     });
+  } finally {
+    // Every path (early return, error, success) gives the connection back.
+    connection.release();
   }
 };

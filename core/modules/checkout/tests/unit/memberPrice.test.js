@@ -121,6 +121,37 @@ describe('member price', () => {
     expect(item.getData('final_price')).toEqual(210);
   });
 
+  it('marks a member line and keeps the normal price as its regular price', async () => {
+    const cart = new Cart({ status: 1 });
+    const item = await cart.addItem(CAMP, 1, register('Lou', 'WWSV-12'));
+    expect(item.getData('member_price_applied')).toEqual(true);
+    expect(item.getData('regular_price')).toEqual(230);
+    expect(item.getData('regular_price_incl_tax')).toEqual(230);
+  });
+
+  it('does not mark a line without a membership number', async () => {
+    const cart = new Cart({ status: 1 });
+    const item = await cart.addItem(CAMP, 1, register('Lou', null));
+    expect(item.getData('member_price_applied')).toEqual(false);
+    expect(item.getData('regular_price')).toEqual(230);
+  });
+
+  it('does not mark a line whose variant has no member price', async () => {
+    const cart = new Cart({ status: 1 });
+    const item = await cart.addItem(CAMP, 1, register('Lou', 'WWSV-12', 1002));
+    expect(item.getData('member_price_applied')).toEqual(false);
+  });
+
+  it('marks a line once its membership number is entered in the cart', async () => {
+    const cart = new Cart({ status: 1 });
+    const item = await cart.addItem(CAMP, 1, register('Lou', null));
+    const [registration] = item.getData('registrations');
+    await item.setData('registrations', [
+      { ...registration, extraData: JSON.stringify({ membership_number: 'WWSV-12' }) }
+    ]);
+    expect(item.getData('member_price_applied')).toEqual(true);
+  });
+
   it('lets lines of the same variant share its seats', async () => {
     const cart = new Cart({ status: 1 });
     await cart.addItem(CAMP, 1, register('Lou', 'WWSV-12'));
@@ -142,6 +173,7 @@ describe('member prices switched off (#210)', () => {
     const cart = new Cart({ status: 1 });
     const item = await cart.addItem(CAMP, 1, register('Lou', 'WWSV-12'));
     expect(item.getData('final_price')).toEqual(230);
+    expect(item.getData('member_price_applied')).toEqual(false);
   });
 
   it('is off when the setting was never saved', async () => {

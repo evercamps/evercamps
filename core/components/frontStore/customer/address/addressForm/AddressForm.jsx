@@ -1,8 +1,8 @@
 import Area from '@components/Area';
 import { Field } from '@components/form/Field';
-import { Country } from '@components/frontStore/customer/address/addressForm/Country';
-import { NameAndTelephone } from '@components/frontStore/customer/address/addressForm/NameAndTelephone';
-import { ProvinceAndPostcode } from '@components/frontStore/customer/address/addressForm/ProvinceAndPostcode';
+import { PostcodeAndCity } from '@components/frontStore/customer/address/addressForm/PostcodeAndCity';
+import { ProvinceAndCountry } from '@components/frontStore/customer/address/addressForm/ProvinceAndCountry';
+import { Telephone } from '@components/frontStore/customer/address/addressForm/Telephone';
 import PropTypes from 'prop-types';
 import React from 'react';
 import { _ } from '../../../../../lib/locale/translate/_.js';
@@ -52,14 +52,28 @@ export function CustomerAddressForm({
     <Area
       id={areaId}
       coreComponents={[
+        // Full name / Address / Postcode | City / Province | Country /
+        // Phone number (#222)
         {
-          component: { default: NameAndTelephone },
+          component: { default: Field },
           props: {
-            address,
-            getErrorMessage: (fieldName, defaultMessage) =>
-              getErrorMessage(customerAddressSchema, fieldName, defaultMessage),
-            isFieldRequired: (fieldName, defaultMessage) =>
-              isFieldRequired(customerAddressSchema, fieldName, defaultMessage)
+            type: 'text',
+            name: 'address[full_name]',
+            value: address?.fullName,
+            label: _('Full name'),
+            placeholder: _('Full name'),
+            validationRules: isFieldRequired(customerAddressSchema, 'full_name')
+              ? [
+                  {
+                    rule: 'notEmpty',
+                    message: getErrorMessage(
+                      customerAddressSchema,
+                      'full_name',
+                      _('Full name is required')
+                    )
+                  }
+                ]
+              : []
           },
           sortOrder: 10
         },
@@ -88,50 +102,36 @@ export function CustomerAddressForm({
           sortOrder: 20
         },
         {
-          component: { default: Field },
+          component: { default: PostcodeAndCity },
           props: {
-            type: 'text',
-            name: 'address[city]',
-            value: address?.city,
-            label: _('City'),
-            placeholder: _('City'),
-            validationRules: isFieldRequired(customerAddressSchema, 'city')
-              ? [
-                  {
-                    rule: 'notEmpty',
-                    message: getErrorMessage(
-                      customerAddressSchema,
-                      'city',
-                      _('City is required')
-                    )
-                  }
-                ]
-              : []
+            address,
+            getErrorMessage: (fieldName, defaultMessage) =>
+              getErrorMessage(customerAddressSchema, fieldName, defaultMessage),
+            isFieldRequired: (fieldName) =>
+              isFieldRequired(customerAddressSchema, fieldName)
           },
-          sortOrder: 40
+          sortOrder: 30
         },
         {
-          component: { default: Country },
-          props: {
-            selectedCountry,
-            allowCountries,
-            setSelectedCountry,
-            fieldName: 'address[country]'
-          },
-          sortOrder: 50
-        },
-        {
-          component: { default: ProvinceAndPostcode },
+          component: { default: ProvinceAndCountry },
           props: {
             address,
             allowCountries,
             selectedCountry,
+            setSelectedCountry
+          },
+          sortOrder: 40
+        },
+        {
+          component: { default: Telephone },
+          props: {
+            address,
             getErrorMessage: (fieldName, defaultMessage) =>
               getErrorMessage(customerAddressSchema, fieldName, defaultMessage),
-            isFieldRequired: (fieldName, defaultMessage) =>
-              isFieldRequired(customerAddressSchema, fieldName, defaultMessage)
+            isFieldRequired: (fieldName) =>
+              isFieldRequired(customerAddressSchema, fieldName)
           },
-          sortOrder: 60
+          sortOrder: 50
         }
       ]}
     />

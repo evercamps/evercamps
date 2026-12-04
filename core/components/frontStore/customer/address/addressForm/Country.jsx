@@ -14,7 +14,7 @@ export function Country({
   };
 
   return (
-    <div style={{ marginTop: '1rem' }}>
+    <div>
       <Field
         type="select"
         value={selectedCountry || ''}

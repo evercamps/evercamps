@@ -30,6 +30,7 @@ export default async (request, response, next) => {
           message: 'Method name already exists'
         }
       });
+      await rollback(connection);
       return;
     }
 

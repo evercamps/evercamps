@@ -56,6 +56,7 @@ export default async (request, response, next) => {
           message: 'Invalid zone id'
         }
       });
+      await rollback(connection);
       return;
     }
 
@@ -72,6 +73,7 @@ export default async (request, response, next) => {
           message: 'Invalid method id'
         }
       });
+      await rollback(connection);
       return;
     }
 

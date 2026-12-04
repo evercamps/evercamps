@@ -60,6 +60,7 @@ export default async (
           message: 'Invalid order id'
         }
       });
+      await rollback(connection);
       return;
     }
 
@@ -76,6 +77,7 @@ export default async (
           message: 'Invalid shipment id'
         }
       });
+      await rollback(connection);
       return;
     }
 

@@ -7,6 +7,7 @@ import { ItemOptions } from './ItemOptions';
 import './Items.scss';
 import Quantity from './Quantity';
 import EditParticipantForm from './EditParticipantForm';
+import { MemberPrice, showsMemberPrice } from '../../MemberPrice';
 import { useModal } from '@components/modal/useModal';
 import { Form } from '@components/form/Form';
 import { participantFieldAnswerLines } from '@components/common/ParticipantFieldInputs';
@@ -179,7 +180,14 @@ export default function Items({ items, setting: { priceIncludingTax } }: Props) 
                 </div>
               </td>
               <td>
-                {item.finalPrice.value < item.productPrice.value && (
+                {showsMemberPrice(item, item.finalPrice) && (
+                  <MemberPrice
+                    item={item}
+                    paid={priceIncludingTax ? item.finalPriceInclTax : item.finalPrice}
+                    priceIncludingTax={priceIncludingTax}
+                  />
+                )}
+                {!showsMemberPrice(item, item.finalPrice) && item.finalPrice.value < item.productPrice.value && (
                   <div>
                     <span className="regular-price">
                       {priceIncludingTax ? item.productPriceInclTax.text : item.productPrice.text}
@@ -189,7 +197,7 @@ export default function Items({ items, setting: { priceIncludingTax } }: Props) 
                     </span>
                   </div>
                 )}
-                {item.finalPrice.value >= item.productPrice.value && (
+                {!showsMemberPrice(item, item.finalPrice) && item.finalPrice.value >= item.productPrice.value && (
                   <div>
                     <span className="sale-price">
                       {priceIncludingTax ? item.finalPriceInclTax.text : item.finalPrice.text}
