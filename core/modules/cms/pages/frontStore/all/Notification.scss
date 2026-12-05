@@ -86,6 +86,13 @@
   color: #fff;
 }
 
+// Plain toast(...) calls, such as the add-to-cart mini cart: no type colour,
+// so dark text on white instead of the white text the typed toasts use.
+.Toastify__toast--default {
+  background: #fff;
+  color: var(--text);
+}
+
 .Toastify__toast--info {
   background: #3498db;
 }
