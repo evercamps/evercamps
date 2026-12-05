@@ -3,6 +3,7 @@ import { camelCase } from '../../../../../lib/util/camelCase.js';
 import { getRegistrationsBaseQuery } from '../../../services/getRegistrationsBaseQuery.js';
 import { RegistrationCollection } from '../../../services/RegistrationCollection.js';
 import { select } from '@evershop/postgres-query-builder';
+import { getVariantLabel } from '../../../../catalog/services/product/variantLabel.js';
 
 // The order a registration comes from (order_item_registration), if any
 async function orderOf(
@@ -79,16 +80,9 @@ export default {
         return null;
       }
 
-      const variant = await select('title')
-        .from('product_variant')
-        .where(
-          'product_variant_id',
-          '=',
-          productVariantId
-        )
-        .load(pool);
-
-      return variant?.title ?? null;
+      // Title, or the option texts ("Week 1 zomer 2027"), or the sku: a
+      // variant without a title showed as "—"
+      return getVariantLabel(pool, productVariantId);
     },
     deleteApi: (registration: { uuid: string }) => buildUrl('deleteRegistration', { id: registration.uuid }),
     orderNumber: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) =>

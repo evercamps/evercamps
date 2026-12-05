@@ -35,7 +35,8 @@ export default async (
 
       if (
         result.payment_status === 'paid' &&
-        result.shipment_status === 'delivered'
+        (result.shipment_status === 'delivered' ||
+          result.shipment_status === 'not_required')
       ) {
         completed += 1;
       }

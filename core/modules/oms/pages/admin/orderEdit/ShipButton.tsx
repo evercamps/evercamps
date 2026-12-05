@@ -37,7 +37,7 @@ export default function ShipButton({
 }: ShipButtonProps) {
   const { openAlert, closeAlert, dispatchAlert } = useAlertContext();
 
-  if (shipment) {
+  if (shipment || shipmentStatus.code === 'not_required') {
     return null;
   }
 

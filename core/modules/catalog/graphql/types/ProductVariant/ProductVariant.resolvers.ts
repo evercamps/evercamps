@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { camelCase } from '../../../../../lib/util/camelCase.js';
 import { memberPricesEnabled } from '../../../../camp/services/memberPricesSetting.js';
 import { formatOptionDate } from '../../../services/attribute/optionPeriod.js';
+import { getVariantLabel, variantLabel } from '../../../services/product/variantLabel.js';
 
 interface Product {
   productId: number;
@@ -111,7 +112,7 @@ export default {
           const dated = own.find((o) => o.start_date);
           const startDate = dated ? formatOptionDate(dated.start_date) : null;
           const endDate = dated ? formatOptionDate(dated.end_date) : null;
-          const label = variant.title || own.map((o) => o.option_text).join(' / ') || variant.sku;
+          const label = variantLabel(variant.title, own.map((o) => o.option_text), variant.sku);
 
           // Not bookable any more: the period has ended, or - without dates -
           // an option of an earlier year ("Week 1 zomer 2025").
@@ -145,5 +146,9 @@ export default {
         .filter((variant) => !variant.past)
         .sort((a, b) => a.label.localeCompare(b.label, 'nl', { numeric: true, sensitivity: 'base' }));
     }
+  },
+  ProductVariant: {
+    label: (variant: { productVariantId: number }, _: unknown, { pool }: Context) =>
+      getVariantLabel(pool, variant.productVariantId)
   }
 };

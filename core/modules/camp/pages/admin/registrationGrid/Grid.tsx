@@ -44,7 +44,7 @@ export const query = `
       variants {
         uuid
         sku
-        title
+        label
       }
     }
   }
@@ -74,7 +74,7 @@ interface Registration {
 interface ProductVariant {
   uuid: string;
   sku: string;
-  title: string | null;
+  label: string;
 }
 
 interface Product {
@@ -263,7 +263,7 @@ export default function RegistrationGrid({
                         variantOptions.length > 0 ? (
                           <Filter
                             options={variantOptions.map((variant) => ({
-                              label: variant.title || variant.sku,
+                              label: variant.label,
                               value: variant.uuid,
                               onSelect: () => {
                                 const url = new URL(document.location.href);
@@ -273,7 +273,7 @@ export default function RegistrationGrid({
                             }))}
                             selectedOption={
                               selectedVariant
-                                ? selectedVariant.title || selectedVariant.sku
+                                ? selectedVariant.label
                                 : undefined
                             }
                             title="Variant"

@@ -48,7 +48,14 @@ export function CheckoutProvider({
     const response = await axios.get(getPaymentMethodAPI);
 
     if (!response.data.error) {
-      setPaymentMethods(response.data.data.methods);
+      const methods: PaymentMethodOption[] = response.data.data.methods;
+      // Preselect the first method, so the customer can place the order
+      // without picking one when there is only one choice to make
+      setPaymentMethods(
+        methods.length > 0 && !methods.some((m) => m.selected)
+          ? methods.map((m, i) => ({ ...m, selected: i === 0 }))
+          : methods
+      );
     } else {
       setPaymentMethods([]);
     }

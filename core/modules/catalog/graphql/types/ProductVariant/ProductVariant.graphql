@@ -12,6 +12,10 @@ type ProductVariant {
   """
   memberPrice: Price
   title: String
+  """
+  Title, or the option texts joined ("Week 1 zomer 2027"), or the sku.
+  """
+  label: String!
   isDefault: Boolean!
   """
   false = disabled: kept, but not bookable in the shop

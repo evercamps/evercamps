@@ -30,7 +30,7 @@ export default function StripeRefundButton({
 
   return (
     <RenderIfTrue
-      condition={() =>
+      condition={
         paymentMethod === 'stripe' &&
         ['paid', 'partial_refunded'].includes(paymentStatus.code)
       }

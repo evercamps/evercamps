@@ -46,6 +46,9 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
     const paymentTransaction = await select()
       .from('payment_transaction')
       .where('payment_transaction_order_id', '=', order.order_id)
+      // The Mollie payment itself, not an earlier refund of it: refunds are
+      // stored on the same order with their own re_... id
+      .and('payment_action', '=', 'capture')
       .load(connection);
 
     if (!paymentTransaction) {
@@ -105,7 +108,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
         transaction_type: 'online',
         additional_information: JSON.stringify(refund)
       })
-      .execute(pool);
+      .execute(connection);
 
     await insert('order_activity')
       .given({
