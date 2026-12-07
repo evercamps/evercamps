@@ -1,0 +1,52 @@
+"""
+A column of the registrations export (#228)
+"""
+type RegistrationExportColumn {
+  """
+  Stable key, e.g. participant.first_name or field.birth_date
+  """
+  key: String!
+  heading: String!
+  """
+  registration, participant, participant_fields, customer or order
+  """
+  group: String!
+}
+
+type RegistrationExportColumns {
+  """
+  Every column that can be exported, in export order
+  """
+  columns: [RegistrationExportColumn!]!
+  """
+  The columns ticked the first time
+  """
+  defaultKeys: [String!]!
+}
+
+type RegistrationExportRows {
+  columns: [RegistrationExportColumn!]!
+  headings: [String!]!
+  """
+  One row per active registration; each cell a string, a number or null
+  """
+  rows: [[JSON]!]!
+}
+
+extend type Query {
+  """
+  The columns the registrations export offers. Sensitive participant fields
+  and checkout fields are never among them.
+  """
+  registrationExportColumns: RegistrationExportColumns!
+  """
+  The export rows for the chosen column keys: the registrations of the
+  registrations grid's filters, or only the given registrations. A key that
+  is not offered is refused.
+  """
+  registrationExportRows(
+    keys: [String!]!
+    filters: [FilterInput]
+    registrationIds: [Int!]
+  ): RegistrationExportRows!
+}
