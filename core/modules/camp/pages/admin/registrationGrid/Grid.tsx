@@ -1,3 +1,4 @@
+import { ExportRegistrations } from '@components/admin/camp/registration/ExportRegistrations';
 import { Card } from '@components/admin/cms/Card';
 import Area from '@components/Area';
 import { Field } from '@components/form/Field';
@@ -7,9 +8,10 @@ import SortableHeader from '@components/grid/headers/Sortable';
 import Pagination from '@components/grid/Pagination';
 import Filter from '@components/list/Filter';
 import { useAlertContext } from '@components/modal/Alert';
+import { useModal } from '@components/modal/useModal';
 import axios from 'axios';
 import React, { useState } from 'react';
-import * as XLSX from "xlsx";
+import { _ } from '../../../../../lib/locale/translate/_.js';
 import { GraphQLFilter } from '../../../../../types';
 
 export const query = `
@@ -196,9 +198,19 @@ export default function RegistrationGrid({
     .flatMap((p) => p.variants || [])
     .find((v) => v.uuid === selectedVariantValue);
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
+  // The registrations export (#228): the ticked rows, or else the filter
+  const exportModal = useModal();
+  const selectedRegistrationIds = registrations
+    .filter((r) => selectedRows.includes(r.uuid))
+    .map((r) => r.registrationId);
 
   return (
     <Card>
+      <ExportRegistrations
+        modal={exportModal}
+        currentFilters={currentFilters}
+        registrationIds={selectedRegistrationIds}
+      />
       <Card.Session
         title={
           <Form submitBtn={false} id="registrationGridFilter">
@@ -290,9 +302,9 @@ export default function RegistrationGrid({
         actions={[
           {
             variant: 'interactive',
-            name: 'Export to Excel',
+            name: _('Export to Excel'),
             onAction: () => {
-              exportToExcel(registrations, showMembershipNumber);
+              exportModal.openModal();
             }
           },
           {
@@ -376,27 +388,4 @@ export default function RegistrationGrid({
       <Pagination total={total} limit={limit} page={page} />
     </Card>
   );
-}
-
-function exportToExcel(registrations: Registration[], withMembershipNumber: boolean) {
-  if (!registrations || registrations.length === 0) {
-    alert("No registrations to export");
-    return;
-  }
-
-  const worksheet = XLSX.utils.json_to_sheet(
-    registrations.map((r) => ({
-      ID: r.registrationId,
-      "First Name": r.participant.firstName,
-      "Last Name": r.participant.lastName,
-      "Product": r.name,
-      Variant: r.variantTitle || '',
-      ...(withMembershipNumber && { "Membership number": r.participant.membershipNumber || '' })
-    }))
-  );
-
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Registrations");
-
-  XLSX.writeFile(workbook, "registrations.xlsx");
 }

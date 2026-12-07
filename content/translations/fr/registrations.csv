@@ -1,0 +1,26 @@
+Export to Excel, Exporter vers Excel
+Export, Exporter
+Exporting..., Exportation...
+Registration, Inscription
+Participant, Participant
+Participant fields, Champs du participant
+Customer, Client
+ID, ID
+Variant, Variante
+First name, Prénom
+Last name, Nom
+Customer first name, Prénom du client
+Customer last name, Nom du client
+Customer email, E-mail du client
+Phone number, Numéro de téléphone
+Street, Rue
+Order number, Numéro de commande
+Line price, Prix
+Payment status, Statut du paiement
+Choose at least one column, Choisissez au moins une colonne
+The columns could not be loaded, Les colonnes n'ont pas pu être chargées
+The export failed, L'exportation a échoué
+No registrations to export, Aucune inscription à exporter
+Only the ${count} ticked registrations are exported., Seules les ${count} inscriptions cochées sont exportées.
+Every registration the current filter shows is exported., Toutes les inscriptions affichées par le filtre actuel sont exportées.
+Loading..., Chargement...
