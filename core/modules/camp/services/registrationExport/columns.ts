@@ -1,5 +1,5 @@
-import type { ParticipantFieldWithSetting } from '../participantFields/settings.js';
 import { MEMBERSHIP_NUMBER_FIELD } from '../membership.js';
+import type { ParticipantFieldWithSetting } from '../participantFields/settings.js';
 
 // The columns of the registrations export (#228): which ones are offered, in
 // which groups and order, and which requested keys are accepted. Pure: the
