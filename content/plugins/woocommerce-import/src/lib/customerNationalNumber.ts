@@ -1,4 +1,5 @@
 import type { AxiosInstance } from 'axios';
+import { isValidNationalNumber, normaliseNationalNumber } from '../belgianAdministration.js';
 import { debug, pool } from '../core.js';
 import type { WooCommerceMeta, WooCommerceOrder, WooCommerceSettings } from '../types.js';
 import { fetchCustomer } from './woocommerceClient.js';
@@ -11,18 +12,7 @@ import { fetchCustomer } from './woocommerceClient.js';
 
 const AUTO_KEY = /rijksregister|national/i;
 
-// Belgian national number: 11 digits, checksum 97 - (first 9 digits mod 97),
-// with 2000000000 added first for people born from 2000.
-export function isValidNationalNumber(raw: unknown): boolean {
-  const digits = String(raw ?? '').replace(/\D/g, '');
-  if (digits.length !== 11) {
-    return false;
-  }
-  const base = parseInt(digits.slice(0, 9), 10);
-  const check = parseInt(digits.slice(9), 10);
-  const expected = (n: number) => (n % 97 === 0 ? 97 : 97 - (n % 97));
-  return check === expected(base) || check === expected(2000000000 + base);
-}
+export { isValidNationalNumber };
 
 export function findNationalNumber(meta: WooCommerceMeta[] | undefined, key: string): string | null {
   for (const entry of meta ?? []) {
@@ -30,7 +20,7 @@ export function findNationalNumber(meta: WooCommerceMeta[] | undefined, key: str
     if (!matches || entry.value === null || entry.value === undefined) {
       continue;
     }
-    const digits = String(entry.value).replace(/\D/g, '');
+    const digits = normaliseNationalNumber(entry.value);
     if (isValidNationalNumber(digits)) {
       return digits;
     }

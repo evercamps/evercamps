@@ -1,6 +1,6 @@
 import { commit, insert, rollback, startTransaction } from '@evershop/postgres-query-builder';
 import { getConnection, pool } from '../../core.js';
-import { isValidNationalNumber } from '../../lib/nationalNumber.js';
+import { isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
 import { buildAttests, type BuildResult, type PayerShare } from './buildAttests.js';
 import { collectAttestCandidates } from './collectAttestCandidates.js';
 import { chunkAttest, toFicheData } from './fiches.js';
@@ -214,7 +214,7 @@ export async function saveRegistrationPayers(registrationId: number, payers: Pay
       if (!String(p.fullName ?? '').trim()) {
         throw new Error('Every payer needs a name');
       }
-      const nn = String(p.nationalNumber ?? '').replace(/\D/g, '');
+      const nn = normaliseNationalNumber(p.nationalNumber);
       if (nn && !isValidNationalNumber(nn)) {
         throw new Error(`Invalid national number for ${p.fullName}`);
       }
@@ -233,7 +233,7 @@ export async function saveRegistrationPayers(registrationId: number, payers: Pay
           registration_id: registrationId,
           customer_id: p.customerId ?? null,
           full_name: String(p.fullName).trim(),
-          national_number: String(p.nationalNumber ?? '').replace(/\D/g, '') || null,
+          national_number: normaliseNationalNumber(p.nationalNumber) || null,
           address: JSON.stringify(p.address ?? {}),
           share_percent: Number(p.sharePercent),
           source: 'admin',

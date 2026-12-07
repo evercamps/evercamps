@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { pool } from '../../core.js';
-import { isTruthyFlag, isValidNationalNumber } from '../../lib/nationalNumber.js';
+import { isTruthyFlag, isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
 
 // Extra middleware on core checkout route addCartAddress (POST
 // /api/carts/:cart_id/addresses), before core's saveAddress. The payment step
@@ -17,7 +17,7 @@ export default async (request: Request, response: Response, next: NextFunction) 
   try {
     const notApplicable =
       isTruthyFlag(body.payer_national_number_not_applicable) || body.payer_national_number_not_applicable === 'true';
-    const digits = notApplicable ? '' : String(body.payer_national_number ?? '').replace(/\D/g, '');
+    const digits = notApplicable ? '' : normaliseNationalNumber(body.payer_national_number);
     if (digits && !isValidNationalNumber(digits)) {
       response.status(400);
       response.json({

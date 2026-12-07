@@ -1,7 +1,7 @@
 import { commit, del, insert, rollback, select, startTransaction } from '@evershop/postgres-query-builder';
 import type { PoolClient } from '@evershop/postgres-query-builder';
 import { getConnection, pool } from '../../core.js';
-import { isValidNationalNumber } from '../../lib/nationalNumber.js';
+import { isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
 
 // Splitting a child's fiscal attest between parents (core/.docs/fiscal-attests.md, 2b).
 //
@@ -243,7 +243,7 @@ export async function saveChildYearSplit(
     if (!otherParent.street || !otherParent.postcode || !otherParent.city) {
       throw new Error("The other parent's address is required");
     }
-    nationalNumber = String(otherParent.nationalNumber ?? '').replace(/\D/g, '') || null;
+    nationalNumber = normaliseNationalNumber(otherParent.nationalNumber) || null;
     if (nationalNumber && !isValidNationalNumber(nationalNumber)) {
       throw new Error("The other parent's national number is not a valid Belgian national number");
     }

@@ -44,7 +44,8 @@ import crypto from 'node:crypto';
 import { ensureSeasonVariant, isUnseasonedTwin } from './importVariants.js';
 import { campKey, parseCampProductName, seasonForDate } from './season.js';
 import { findCampProduct } from './campProducts.js';
-import { createCustomerNationalNumberImporter, isValidNationalNumber } from './customerNationalNumber.js';
+import { isValidNationalNumber, normaliseNationalNumber } from '../belgianAdministration.js';
+import { createCustomerNationalNumberImporter } from './customerNationalNumber.js';
 import { findLineNameMap } from '../services/lineNameMap.js';
 
 interface ImportedParticipant {
@@ -616,10 +617,11 @@ function extractParticipants(
 
       const rawBirthDate = birthDateMatch?.[1]?.trim();
       const rawNationalNumber = nationalNumberMatch?.[1]?.trim();
-      const payerDigits = (payerNationalNumberMatch?.[1] ?? '').replace(/\D/g, '');
+      const payerDigits = normaliseNationalNumber(payerNationalNumberMatch?.[1]);
       const payerNationalNumber = isValidNationalNumber(payerDigits) ? payerDigits : null;
       if (payerDigits && !payerNationalNumber) {
-        debug(`Ignoring invalid parent national number on a ticket: ${payerDigits}`);
+        // Never log the number itself (belgian-administration ADR-0012)
+        debug('Ignoring an invalid parent national number on a ticket.');
       }
 
       const birthDate =
@@ -629,7 +631,7 @@ function extractParticipants(
 
       const nationalNumber =
         rawNationalNumber && rawNationalNumber !== '/'
-          ? rawNationalNumber.replace(/\D/g, '')
+          ? normaliseNationalNumber(rawNationalNumber)
           : null;
 
       return {
@@ -681,44 +683,25 @@ async function findOrCreateParticipant(
     data.birth_date = participant.birthDate;
   }
 
-  // Only add national-number fields when the extension is enabled.
+  // Only add national-number fields when the extension is enabled. An
+  // invalid number is left out (the participant is created without it).
   if (nationalNumberEnabled) {
-    if (participant.nationalNumber) {
+    if (participant.nationalNumber && isValidNationalNumber(participant.nationalNumber)) {
       data.national_number = participant.nationalNumber;
     } else {
+      if (participant.nationalNumber) {
+        // Never log the number itself (belgian-administration ADR-0012)
+        debug(
+          `Invalid national number for participant ${participant.firstName} ${participant.lastName}: ` +
+            'creating it without one.'
+        );
+      }
       data.national_number_not_applicable = true;
     }
   }
 
-  try {
-    const created = await createParticipant(data);
-
-    return created.insertId;
-  } catch (error) {
-    const message = (error as Error).message;
-
-    // If the national-number extension is enabled but the imported
-    // national number is invalid, create the participant without it.
-    if (
-      nationalNumberEnabled &&
-      participant.nationalNumber &&
-      message.includes('National number is invalid')
-    ) {
-      debug(
-        `Invalid national number for participant ` +
-        `${participant.firstName} ${participant.lastName}: ` +
-        `${participant.nationalNumber}. Creating without national number.`
-      );
-
-      delete data.national_number;
-      data.national_number_not_applicable = true;
-      const created = await createParticipant(data);
-
-      return created.insertId;
-    }
-
-    throw error;
-  }
+  const created = await createParticipant(data);
+  return created.insertId;
 }
 
 // Birth date and national number from the import, only where the existing

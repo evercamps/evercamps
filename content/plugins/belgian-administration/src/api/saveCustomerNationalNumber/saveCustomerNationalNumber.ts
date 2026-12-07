@@ -1,12 +1,12 @@
 import { pool } from '../../core.js';
 import { apiHandler } from '../../lib/apiHandler.js';
-import { isValidNationalNumber } from '../../lib/nationalNumber.js';
+import { isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
 
 // POST /api/customers/national-number  (admin)
 // { customerUuid, nationalNumber }  - empty clears it.
 export default apiHandler(async (request) => {
   const { customerUuid, nationalNumber } = request.body || {};
-  const digits = String(nationalNumber ?? '').replace(/\D/g, '');
+  const digits = normaliseNationalNumber(nationalNumber);
   if (digits && !isValidNationalNumber(digits)) {
     throw new Error('This is not a valid Belgian national number');
   }
