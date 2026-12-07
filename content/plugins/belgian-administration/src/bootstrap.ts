@@ -1,28 +1,26 @@
-import { addProcessor, hookAfter } from './core.js';
-import { isValidNationalNumber, isTruthyFlag } from './lib/nationalNumber.js';
+import { addProcessor, hookAfter, translate } from './core.js';
+import { isTruthyFlag, normaliseNationalNumber } from './lib/nationalNumber.js';
 import {
   addAdminPayerNationalNumberField,
   saveAdminPayerNationalNumber
 } from './services/adminOrderPayerNationalNumber.js';
+import { createNationalNumberField, normaliseValidNationalNumber } from './services/nationalNumberField.js';
 import { copyPayerNationalNumbers } from './services/payerNationalNumber.js';
 import { moveFiscalDataOnMerge } from './services/participantMerge.js';
 
-interface ParticipantData {
-  national_number?: string;
-  national_number_not_applicable?: boolean | number | string;
-  [key: string]: any;
-}
-
-function validateNationalNumber(data: ParticipantData): ParticipantData {
-  if (isTruthyFlag(data.national_number_not_applicable)) {
+// Any participant saved with a national number (admin, import, merge, also
+// while the field is Not asked and so not checked by core) keeps it as 11
+// digits, or is refused. Whether one is needed is up to the field's state
+// in Camp settings, not checked here.
+function normaliseParticipantNationalNumber(data: Record<string, any>): Record<string, any> {
+  const raw = data?.national_number;
+  if (raw === undefined || raw === null || normaliseNationalNumber(raw) === '') {
     return data;
   }
-  if (!isValidNationalNumber(data.national_number)) {
-    throw new Error(
-      'National number is invalid. Check the number, or tick "Not applicable" for non-Belgian participants.'
-    );
+  if (isTruthyFlag(data.national_number_not_applicable)) {
+    return { ...data, national_number: null };
   }
-  return data;
+  return { ...data, national_number: normaliseValidNationalNumber(raw, translate) };
 }
 
 // A fiscal attest is only possible for products that manage registrations:
@@ -37,40 +35,17 @@ function enforceFiscalAttestNeedsRegistrations(data: Record<string, any>): Recor
   return data;
 }
 
-// The child's national number as a participant field (#225, ADR-0009): one
-// definition, stored in its own participant column. Until the plugin draws its
-// own input (#226), core shows a generic text input for it. The payer's
-// national number is a checkout field (PayerNationalNumber on the payment
-// step), no longer a participant field.
-const NATIONAL_NUMBER_FIELD = {
-  code: 'national_number',
-  label: 'Rijksregisternummer kind',
-  type: 'text',
-  placeholder: 'YY.MM.DD-XXX.XX',
-  column: 'national_number',
-  // Checks and normalises (digits only) this field's value. With "Not
-  // applicable" ticked (admin participant page) no number is kept.
-  validate: (
-    value: string,
-    context: { label?: string; values?: Record<string, unknown> } = {}
-  ): string => {
-    if (isTruthyFlag(context.values?.national_number_not_applicable)) {
-      return '';
-    }
-    if (!isValidNationalNumber(value)) {
-      throw new Error(`${context.label ?? 'National number'}: this is not a valid Belgian national number`);
-    }
-    return String(value).replace(/\D/g, '');
-  }
-};
-
+// The child's national number as a participant field (#226, ADR-0009),
+// drawn by this plugin. The payer's national number is a checkout field
+// (PayerNationalNumber on the payment step), not a participant field.
 function addNationalNumberField(fields: any[]): any[] {
-  return fields.some((f) => f.code === NATIONAL_NUMBER_FIELD.code) ? fields : [...fields, NATIONAL_NUMBER_FIELD];
+  const field = createNationalNumberField(translate);
+  return fields.some((f) => f.code === field.code) ? fields : [...fields, field];
 }
 
 export default async (): Promise<void> => {
-  addProcessor('participantDataBeforeCreate', validateNationalNumber, 20);
-  addProcessor('participantDataBeforeUpdate', validateNationalNumber, 20);
+  addProcessor('participantDataBeforeCreate', normaliseParticipantNationalNumber, 20);
+  addProcessor('participantDataBeforeUpdate', normaliseParticipantNationalNumber, 20);
   addProcessor('productDataBeforeCreate', enforceFiscalAttestNeedsRegistrations, 20);
   addProcessor('productDataBeforeUpdate', enforceFiscalAttestNeedsRegistrations, 20);
 
