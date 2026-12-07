@@ -1,0 +1,20 @@
+National number,Rijksregisternummer
+This national number is not correct. Check for a typo.,Dit rijksregisternummer klopt niet. Controleer op een tikfout.
+"A national number has 11 digits. You entered ${count}.","Een rijksregisternummer heeft 11 cijfers. Je gaf er ${count} in."
+Enter the national number.,Vul het rijksregisternummer in.
+"Enter the national number, or tick the box below if it does not apply.","Vul het rijksregisternummer in, of vink hieronder aan dat het niet van toepassing is."
+This number does not match the date of birth (${date}).,Dit nummer past niet bij de geboortedatum (${date}).
+Valid national number,Geldig rijksregisternummer
+Not applicable (not a Belgian national),Niet van toepassing (geen Belgische nationaliteit)
+I am not a Belgian national,Ik heb geen Belgische nationaliteit
+Fiscal attest,Fiscaal attest
+Your national number is needed for the fiscal attest for childcare costs.,Je rijksregisternummer is nodig voor het fiscaal attest voor kinderopvang.
+Your national number (rijksregisternummer),Je rijksregisternummer
+Your national number,Je rijksregisternummer
+National number of the other parent,Rijksregisternummer van de andere ouder
+National number saved,Rijksregisternummer opgeslagen
+Not filled in,Niet ingevuld
+Please check the national number,Controleer het rijksregisternummer
+Fiscal data,Fiscale gegevens
+Fiscal data saved,Fiscale gegevens opgeslagen
+Needed for the fiscal attest for childcare costs.,Nodig voor het fiscaal attest voor kinderopvang.
