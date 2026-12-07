@@ -225,7 +225,6 @@ export function NationalNumberInput({
         disabled={disabled || naChecked}
         inputMode="numeric"
         autocomplete="off"
-        maxlength={NATIONAL_NUMBER_PLACEHOLDER.length}
         instruction={compact ? undefined : instruction}
         suffix={check.ok && !naChecked ? <CheckMark /> : undefined}
         error={formError ?? message}
