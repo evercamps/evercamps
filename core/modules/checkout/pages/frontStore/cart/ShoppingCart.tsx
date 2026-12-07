@@ -110,6 +110,7 @@ export const query = `
           placeholder
           required
           drawnByPlugin
+          notApplicableCode
         }
         regularPrice {
           value

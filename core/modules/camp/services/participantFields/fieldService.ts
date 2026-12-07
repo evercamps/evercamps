@@ -3,6 +3,7 @@ import {
   answerText,
   checkValueByType,
   getRegisteredParticipantFields,
+  isYesAnswer,
   type ParticipantFieldDefinition,
   type ParticipantFieldTarget,
   type ParticipantFieldType
@@ -32,6 +33,8 @@ export interface AskedParticipantField {
   placeholder: string | null;
   required: boolean;
   drawnByPlugin: boolean;
+  // The code of the field's "not applicable" flag (null: the field has none)
+  notApplicableCode: string | null;
 }
 
 export type ParticipantAnswers = Record<string, string>;
@@ -57,7 +60,8 @@ function toAsked(field: ParticipantFieldWithSetting): AskedParticipantField {
     options: field.options ?? [],
     placeholder: field.placeholder ?? null,
     required: field.state === 'required',
-    drawnByPlugin: field.drawnByPlugin === true
+    drawnByPlugin: field.drawnByPlugin === true,
+    notApplicableCode: field.notApplicable?.code ?? null
   };
 }
 
@@ -142,6 +146,11 @@ export async function collectAnswers(
   const values = toValues(source);
   const collected: ParticipantAnswers = {};
   for (const { asked, definition } of await resolveFieldsToAsk(target)) {
+    // Answered "not applicable": counts as answered, no value is kept
+    if (definition.notApplicable && isYesAnswer(values[definition.notApplicable.code])) {
+      collected[definition.notApplicable.code] = 'yes';
+      continue;
+    }
     const text = answerText(values[asked.code]);
     if (text === '') {
       if (asked.required && enforceRequired) {
@@ -160,6 +169,8 @@ export async function collectAnswers(
 export interface ParticipantFieldWithAnswer extends AskedParticipantField {
   asked: boolean;
   value: string | null;
+  // Answered "not applicable"
+  notApplicable: boolean;
 }
 
 /**
@@ -176,10 +187,16 @@ export async function fieldsWithAnswers(answers: Record<string, string>): Promis
   for (const field of all) {
     const askedField = asked.get(field.code);
     const value = answers[field.code];
-    if (!askedField && (value === undefined || !(await applies(field, null)))) {
+    const notApplicable = !!field.notApplicable && answers[field.notApplicable.code] === 'yes';
+    if (!askedField && ((value === undefined && !notApplicable) || !(await applies(field, null)))) {
       continue;
     }
-    result.push({ ...(askedField ?? { ...toAsked(field), required: false }), asked: !!askedField, value: value ?? null });
+    result.push({
+      ...(askedField ?? { ...toAsked(field), required: false }),
+      asked: !!askedField,
+      value: value ?? null,
+      notApplicable
+    });
   }
   return result;
 }
@@ -207,13 +224,32 @@ export async function collectEditedAnswers(
   const all = await listParticipantFields();
   const asked = new Map((await resolveFieldsToAsk(null, all)).map((entry) => [entry.asked.code, entry]));
   const edited: Record<string, string | null> = {};
+  const posted = (code: string) => Object.prototype.hasOwnProperty.call(values, code);
   for (const field of all) {
-    if (!Object.prototype.hasOwnProperty.call(values, field.code)) {
+    const notApplicableCode = field.notApplicable?.code;
+    const notApplicablePosted = !!notApplicableCode && posted(notApplicableCode);
+    if (!posted(field.code) && !notApplicablePosted) {
       continue;
     }
     const askedEntry = asked.get(field.code);
-    if (!askedEntry && !answered.has(field.code)) {
+    if (
+      !askedEntry &&
+      !answered.has(field.code) &&
+      !(notApplicableCode && answered.has(notApplicableCode))
+    ) {
       continue;
+    }
+    if (notApplicablePosted) {
+      // "Not applicable" ticked clears the value; unticked clears the flag
+      if (isYesAnswer(values[notApplicableCode!])) {
+        edited[notApplicableCode!] = 'yes';
+        edited[field.code] = null;
+        continue;
+      }
+      edited[notApplicableCode!] = null;
+      if (!posted(field.code)) {
+        continue;
+      }
     }
     const text = answerText(values[field.code]);
     if (text === '') {
