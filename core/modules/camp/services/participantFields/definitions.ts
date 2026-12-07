@@ -21,7 +21,8 @@ import { MEMBERSHIP_NUMBER_FIELD } from '../membership.js';
 //       column: 'national_number',              // or leave out: JSON store
 //       drawnByPlugin: true,                    // core only places a slot
 //       condition: (target) => ...,             // asked only for some camps
-//       validate: (value) => digitsOnly(value)  // throw to reject
+//       validate: (value) => digitsOnly(value), // throw to reject
+//       sensitive: true                         // never offered in an export
 //     }
 //   ]);
 //
@@ -80,6 +81,12 @@ export interface ParticipantFieldDefinition {
   column?: string;
   // A state the organiser can't change (the membership number: optional)
   fixedState?: ParticipantFieldState;
+  // Sensitive field (GLOSSARY.md): too private to leave the shop, such as a
+  // child's national number. The organiser still sees and edits it on the
+  // participant, but it is never offered in, or accepted by, the
+  // registrations export (#228). Core fields are not sensitive; organiser
+  // fields never are (organiserFields.ts doesn't set it).
+  sensitive?: boolean;
   // Filled in by core
   source?: ParticipantFieldSource;
 }
