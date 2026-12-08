@@ -26,6 +26,7 @@ export default {
   ],
   testMatch: [
     "**/src/**/tests/**/unit/**/*.test.[jt]s",
+    "**/core/modules/auth/tests/unit/**/*.test.[jt]s",
     "**/core/modules/email/tests/unit/**/*.test.[jt]s",
     "**/core/modules/contact/tests/unit/**/*.test.[jt]s",
     "**/core/modules/cms/tests/unit/**/*.test.[jt]s",

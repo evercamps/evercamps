@@ -1,0 +1,6 @@
+{
+  "name": "Accept admin invitation",
+  "description": "Sets the invited admin's password and logs them in",
+  "methods": ["POST"],
+  "path": "/invitation/accept"
+}

@@ -1,3 +1,4 @@
+import adminInvitation from './adminInvitation.js';
 import adminNewOrder from './adminNewOrder.js';
 import customerWelcome from './customerWelcome.js';
 import emailTest from './emailTest.js';
@@ -13,5 +14,6 @@ export const coreEmailTemplates = [
   customerWelcome,
   registrationConfirmation,
   resetPassword,
+  adminInvitation,
   emailTest
 ];

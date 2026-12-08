@@ -16,7 +16,9 @@ export default async (request: Request, response: Response, next: NextFunction) 
       const currentRoute = (request as any).currentRoute;
       if (
         currentRoute.id === 'adminLogin' ||
-        currentRoute.id === 'adminLoginJson'
+        currentRoute.id === 'adminLoginJson' ||
+        currentRoute.id === 'adminInvitation' ||
+        currentRoute.id === 'adminInvitationAcceptJson'
       ) {
         next();
       } else {
