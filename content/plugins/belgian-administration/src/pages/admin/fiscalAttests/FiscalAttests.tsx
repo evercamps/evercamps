@@ -23,6 +23,8 @@ interface Address {
 interface Payer {
   customerId: number | null;
   fullName: string;
+  // Masked from the preview (#249), digits once typed. Sent back masked it
+  // keeps the saved number; empty removes it
   nationalNumber: string | null;
   address: Address;
   sharePercent: number;

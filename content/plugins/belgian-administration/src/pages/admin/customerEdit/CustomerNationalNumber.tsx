@@ -2,12 +2,14 @@ import { Card } from '@components/admin/cms/Card';
 import React from 'react';
 import { toast } from 'react-toastify';
 import { _ } from '@evercamps/evercamps/lib/locale/translate/_';
-import { NationalNumberInput } from '../../../components/NationalNumberInput.js';
-import { formatNationalNumber, isValidNationalNumber, normaliseNationalNumber } from '../../../lib/nationalNumber.js';
+import { NationalNumberInput, isMaskedNationalNumber } from '../../../components/NationalNumberInput.js';
+import { isValidNationalNumber } from '../../../lib/nationalNumber.js';
 
 // Admin customer page: the customer's national number (payer of fiscal
 // attests), shown in the core "customerEditInformation" area under Email,
-// with inline editing in the shared national number input.
+// with inline editing in the shared national number input. Only ever masked
+// (#249, ADR-0012), with no way to reveal it: to change it, type it again;
+// empty the input to remove it.
 
 interface Props {
   customer?: { uuid: string; nationalNumber?: string | null } | null;
@@ -17,13 +19,13 @@ interface Props {
 export default function CustomerNationalNumber({ customer, saveApi }: Props) {
   const [saved, setSaved] = React.useState(customer?.nationalNumber ?? null);
   const [editing, setEditing] = React.useState(false);
-  const [value, setValue] = React.useState(normaliseNationalNumber(customer?.nationalNumber));
+  const [value, setValue] = React.useState(customer?.nationalNumber ?? '');
   const [saving, setSaving] = React.useState(false);
 
   if (!customer) {
     return null;
   }
-  const invalid = value !== '' && !isValidNationalNumber(value);
+  const invalid = value !== '' && !isMaskedNationalNumber(value) && !isValidNationalNumber(value);
 
   const save = async () => {
     setSaving(true);
@@ -40,7 +42,7 @@ export default function CustomerNationalNumber({ customer, saveApi }: Props) {
         return;
       }
       setSaved(json.data.nationalNumber);
-      setValue(normaliseNationalNumber(json.data.nationalNumber));
+      setValue(json.data.nationalNumber ?? '');
       setEditing(false);
       toast.success(_('National number saved'));
     } finally {
@@ -53,7 +55,7 @@ export default function CustomerNationalNumber({ customer, saveApi }: Props) {
       {!editing && (
         <div className="flex justify-between gap-4">
           <span>
-            {saved ? formatNationalNumber(saved) : <span className="text-textSubdued">{_('Not filled in')}</span>}
+            {saved ? saved : <span className="text-textSubdued">{_('Not filled in')}</span>}
           </span>
           <a
             href="#"
@@ -78,7 +80,7 @@ export default function CustomerNationalNumber({ customer, saveApi }: Props) {
               href="#"
               onClick={(e) => {
                 e.preventDefault();
-                setValue(normaliseNationalNumber(saved));
+                setValue(saved ?? '');
                 setEditing(false);
               }}
             >

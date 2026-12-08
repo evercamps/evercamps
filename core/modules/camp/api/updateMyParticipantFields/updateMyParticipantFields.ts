@@ -36,11 +36,11 @@ export default async (request: Request, response: Response, _next: NextFunction)
       return;
     }
     const definitions = await getParticipantFieldDefinitions();
-    const answered = Object.keys(readParticipantAnswers(participant, definitions));
+    const shown = readParticipantAnswers(participant, definitions);
     let answers: Record<string, string | null>;
     try {
       answers = await collectEditedAnswers(request.body ?? {}, {
-        answeredCodes: answered,
+        shownAnswers: shown,
         enforceRequired: false
       });
     } catch (e: any) {

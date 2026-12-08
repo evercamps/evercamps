@@ -164,6 +164,15 @@ export function compareWithBirthDate(raw: unknown, birthDate: unknown): BirthDat
   return 'mismatch';
 }
 
+/** `85.07.30-***.**`: the birth date part only, as every screen and
+ * API shows a saved number (ADR-0012). '' when there is no number. */
+export function hideNationalNumber(digits: unknown): string {
+  const d = normaliseNationalNumber(digits);
+  if (d === '') return '';
+  if (d.length !== 11) return '***';
+  return `${d.slice(0, 2)}.${d.slice(2, 4)}.${d.slice(4, 6)}-***.**`;
+}
+
 /** A posted yes/no flag: true, 1, '1', 'true', 'yes', 'on'. */
 export function isTruthyFlag(value: unknown): boolean {
   if (value === true || value === 1) return true;

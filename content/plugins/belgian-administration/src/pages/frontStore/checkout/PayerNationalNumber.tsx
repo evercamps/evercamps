@@ -9,6 +9,11 @@ import { NationalNumberInput } from '../../../components/NationalNumberInput.js'
 // under the input. Posted (as digits) with the billing address form and saved by
 // api/addCartAddress/[escapeHtml]savePayerNationalNumber[saveAddress].ts on
 // the cart and on the logged-in customer.
+//
+// The full number exists only in the browser while it is typed (#249): a
+// saved one (typed earlier in this checkout, or the customer's) comes masked,
+// also after a reload, and is posted back as it is to keep it. Emptying the
+// input removes it.
 
 interface Props {
   cart?: {

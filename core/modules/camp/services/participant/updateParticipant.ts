@@ -83,7 +83,7 @@ async function updateParticipant(uuid: string, data: ParticipantData, context: R
     const current = await select().from('participant').where('uuid', '=', uuid).load(connection);
     const definitions = await getParticipantFieldDefinitions();
     const answers = await collectEditedAnswers(participantData, {
-      answeredCodes: Object.keys(readParticipantAnswers(current, definitions)),
+      shownAnswers: readParticipantAnswers(current, definitions),
       enforceRequired: false
     });
     const columnData = await withoutAnswers(participantData, answers, definitions);

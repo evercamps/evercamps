@@ -18,7 +18,9 @@ import { Cart } from './cart/Cart.js';
 import { validateBeforeCreateOrder } from './orderValidator.js';
 import { MEMBERSHIP_NUMBER_FIELD } from '../../camp/services/membership.js';
 import { memberPricesEnabled } from '../../camp/services/memberPricesSetting.js';
-import { fillEmptyParticipantAnswers } from '../../camp/services/participantFields/storage.js';
+import { answersForOrderLine, fillEmptyParticipantAnswers } from '../../camp/services/participantFields/storage.js';
+import { getParticipantFieldDefinitions } from '../../camp/services/participantFields/fieldService.js';
+import type { ParticipantFieldDefinition } from '../../camp/services/participantFields/definitions.js';
 import {
   findCustomerParticipant,
   linkParticipantToCustomer
@@ -142,9 +144,10 @@ function parseExtraData(raw: unknown): Record<string, string> {
 async function fillEmptyParticipantFields(
   participantId: number,
   extraData: Record<string, string>,
-  connection: PoolClient
+  connection: PoolClient,
+  definitions: ParticipantFieldDefinition[]
 ) {
-  await fillEmptyParticipantAnswers(connection, participantId, extraData);
+  await fillEmptyParticipantAnswers(connection, participantId, extraData, definitions);
 }
 
 // Exported (with saveInventoryReservations) so the admin can append a line,
@@ -159,6 +162,7 @@ export async function saveOrderItems(
   // While member prices are switched off, a membership number left in the
   // cart is not copied to the participant (#210).
   const copyMembershipNumber = await memberPricesEnabled();
+  const definitions = await getParticipantFieldDefinitions();
 
   // One line at a time: the same new child on two lines (two weeks) must
   // find the participant the first line created, not create a second one.
@@ -206,7 +210,7 @@ export async function saveOrderItems(
       if (!copyMembershipNumber) {
         delete participantData[MEMBERSHIP_NUMBER_FIELD];
       }
-      await fillEmptyParticipantFields(participantId, participantData, connection);
+      await fillEmptyParticipantFields(participantId, participantData, connection, definitions);
 
       const registration = await insert('registration')
         .given({
@@ -217,6 +221,9 @@ export async function saveOrderItems(
         .execute(connection);
 
       const registrationId = registration.insertId;
+      // Answers of fields with their own participant column only fill the
+      // participant: the order line doesn't keep a copy (#249).
+      const lineAnswers = answersForOrderLine(extraData, definitions);
 
       await insert('order_item_registration')
         .given({
@@ -226,7 +233,7 @@ export async function saveOrderItems(
           registration_id: registrationId,
           // The payer of this registration (fiscal attests); was never set.
           customer_id: customer.customerId,
-          extra_data: Object.keys(extraData).length > 0 ? JSON.stringify(extraData) : null
+          extra_data: Object.keys(lineAnswers).length > 0 ? JSON.stringify(lineAnswers) : null
         })
         .execute(connection);
     }

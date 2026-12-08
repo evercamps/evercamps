@@ -40,7 +40,12 @@ export default async (request: Request, response: Response, next: NextFunction) 
       productId: cartItem?.getData('product_id'),
       variantId: cartItem?.getData('product_variant_id')
     });
-    const answers = await collectAnswers(rawExtraData ?? {}, target);
+    // A hidden answer (the national number) left empty or sent back as shown
+    // keeps what this registration had (#249).
+    const kept = (cartItem?.getData('registrations') || []).find(
+      (r: Record<string, any>) => Number(r.cartItemRegistrationId) === reg_id
+    )?.extraData;
+    const answers = await collectAnswers(rawExtraData ?? {}, target, { kept });
     const validated = Object.keys(answers).length > 0 ? answers : null;
     const extraData =
       typeof rawExtraData === 'string' ? (validated ? JSON.stringify(validated) : null) : validated;

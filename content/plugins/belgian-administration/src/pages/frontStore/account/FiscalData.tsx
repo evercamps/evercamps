@@ -1,14 +1,16 @@
 import React from 'react';
 import { toast } from 'react-toastify';
 import { _ } from '@evercamps/evercamps/lib/locale/translate/_';
-import { NationalNumberInput } from '../../../components/NationalNumberInput.js';
-import { isValidNationalNumber, normaliseNationalNumber } from '../../../lib/nationalNumber.js';
+import { NationalNumberInput, isMaskedNationalNumber } from '../../../components/NationalNumberInput.js';
+import { hideNationalNumber, isValidNationalNumber } from '../../../lib/nationalNumber.js';
 
 // "Fiscal data" on the customer account page: the customer's own national
 // number, as payer of the fiscal attest (281.86). Registrations from before
 // it was asked at checkout (or imported ones) are often missing it. The
 // children's national numbers are their participant field, edited with the
 // other participant answers on the same page (core ParticipantAnswers, #226).
+// The saved number only comes masked (#249): sent back as it is it stays,
+// typing replaces it, emptying the input removes it.
 
 interface Props {
   customer?: {
@@ -18,7 +20,8 @@ interface Props {
 }
 
 export default function FiscalData({ customer }: Props) {
-  const [own, setOwn] = React.useState(normaliseNationalNumber(customer?.nationalNumber));
+  // The saved number comes masked and is posted back as it is to keep it
+  const [own, setOwn] = React.useState(customer?.nationalNumber ?? '');
   const [saving, setSaving] = React.useState(false);
 
   if (!customer) {
@@ -26,7 +29,7 @@ export default function FiscalData({ customer }: Props) {
   }
 
   const save = async () => {
-    if (own !== '' && !isValidNationalNumber(own)) {
+    if (own !== '' && !isMaskedNationalNumber(own) && !isValidNationalNumber(own)) {
       toast.error(_('Please check the national number'));
       return;
     }
@@ -42,6 +45,7 @@ export default function FiscalData({ customer }: Props) {
       if (json.error) {
         toast.error(json.error.message);
       } else {
+        setOwn(isMaskedNationalNumber(own) ? own : hideNationalNumber(own));
         toast.success(_('Fiscal data saved'));
       }
     } finally {

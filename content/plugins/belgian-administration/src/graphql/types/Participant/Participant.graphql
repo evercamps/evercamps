@@ -1,3 +1,9 @@
 extend type Participant {
+  """
+  The child's national number, masked (85.07.30-***.**): the full number is
+  never sent back (ADR-0012).
+  """
   nationalNumber: String
+  "The participant has a saved national number."
+  hasNationalNumber: Boolean!
 }

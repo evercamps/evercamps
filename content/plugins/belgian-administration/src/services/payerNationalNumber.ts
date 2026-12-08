@@ -1,82 +1,52 @@
-import { execute } from '@evershop/postgres-query-builder';
 import type { PoolClient } from '@evershop/postgres-query-builder';
 
 /**
  * After-hook on core checkout `saveOrderItems(cart, orderId, connection, customer)`,
- * runs in the order's transaction. The payer's national number of every
- * registration in the order (order_item_registration.payer_national_number,
- * the snapshot used by the fiscal attest):
+ * runs in the order's transaction.
  *
- * 1. the number asked at checkout (cart.payer_national_number, see
- *    PayerNationalNumber.tsx) - one payer per order, so it applies to all;
- * 2. otherwise the per-participant extra field payer_national_number
- *    ("Rijksregisternummer ouder"), when that field is enabled.
+ * The payer's national number typed at checkout (cart.payer_national_number,
+ * see PayerNationalNumber.tsx) is the order customer's own number: it
+ * replaces the one saved on the customer. Left empty at checkout, the saved
+ * number stays. The attest reads the payer's number from the customer, or
+ * from the fiscal attest payer row once declared; order lines keep no copy
+ * (#249, ADR-0012).
  *
- * The customer gets the checkout number (it is the customer's own number);
- * a number that only came from a participant field fills an empty one.
+ * Once the order is placed the cart keeps no national numbers: neither the
+ * payer's nor the children's answers on its registrations (the participant
+ * keeps the child's).
  */
 export async function copyPayerNationalNumbers(
   _result: unknown,
   cart: { getData(key: string): any },
-  orderId: number,
+  _orderId: number,
   connection: PoolClient,
   customer?: { customerId: number | null }
 ): Promise<void> {
-  const order = Number(orderId);
   const cartId = Number(cart.getData('cart_id'));
   // The order's customer: since #222 also a guest's (created at checkout).
   const customerId = Number(customer?.customerId ?? cart.getData('customer_id')) || null;
 
-  const { rows } = await connection.query(
-    `SELECT payer_national_number FROM cart WHERE cart_id = $1`,
+  const { rows } = await connection.query(`SELECT payer_national_number FROM cart WHERE cart_id = $1`, [cartId]);
+  const checkoutNumber: string | null = rows[0]?.payer_national_number || null;
+  if (checkoutNumber && customerId) {
+    await connection.query(`UPDATE customer SET national_number = $1 WHERE customer_id = $2`, [
+      checkoutNumber,
+      customerId
+    ]);
+  }
+  await clearCartNationalNumbers(connection, cartId);
+}
+
+/** The cart's payer number and its registrations' child numbers, removed. */
+export async function clearCartNationalNumbers(connection: PoolClient, cartId: number): Promise<void> {
+  await connection.query(`UPDATE cart SET payer_national_number = NULL WHERE cart_id = $1`, [cartId]);
+  await connection.query(
+    `UPDATE cart_item_registration cir
+     SET extra_data = (cir.extra_data::jsonb - 'national_number')::json
+     FROM cart_item ci
+     WHERE ci.cart_item_id = cir.cart_item_id AND ci.cart_id = $1
+       AND cir.extra_data IS NOT NULL AND json_typeof(cir.extra_data) = 'object'
+       AND cir.extra_data::jsonb ? 'national_number'`,
     [cartId]
   );
-  const checkoutNumber: string | null = rows[0]?.payer_national_number || null;
-
-  if (checkoutNumber) {
-    await connection.query(
-      `UPDATE order_item_registration oir
-       SET payer_national_number = $1
-       FROM order_item oi
-       WHERE oi.order_item_id = oir.order_item_id AND oi.order_item_order_id = $2`,
-      [checkoutNumber, order]
-    );
-    if (customerId) {
-      await connection.query(`UPDATE customer SET national_number = $1 WHERE customer_id = $2`, [
-        checkoutNumber,
-        customerId
-      ]);
-    }
-    return;
-  }
-
-  await execute(
-    connection,
-    `UPDATE "order_item_registration" oir
-     SET "payer_national_number" = oir."extra_data"::jsonb ->> 'payer_national_number'
-     FROM "order_item" oi
-     WHERE oi.order_item_id = oir.order_item_id
-       AND oi.order_item_order_id = ${order}
-       AND oir."payer_national_number" IS NULL
-       AND oir."extra_data" IS NOT NULL
-       AND (oir."extra_data"::jsonb ->> 'payer_national_number') IS NOT NULL`
-  );
-  if (customerId) {
-    await execute(
-      connection,
-      `UPDATE "customer" c
-       SET "national_number" = latest.payer_national_number
-       FROM (
-         SELECT oir.payer_national_number
-         FROM "order_item_registration" oir
-         JOIN "order_item" oi ON oi.order_item_id = oir.order_item_id
-         WHERE oi.order_item_order_id = ${order}
-           AND oir.payer_national_number IS NOT NULL
-         ORDER BY oir.order_item_registration_id DESC
-         LIMIT 1
-       ) latest
-       WHERE c.customer_id = ${customerId}
-         AND c.national_number IS NULL`
-    );
-  }
 }

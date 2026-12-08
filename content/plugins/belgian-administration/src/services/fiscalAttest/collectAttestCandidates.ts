@@ -105,7 +105,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
 
   // 3. Order line, order and payer (order customer + billing address).
   const orders = await query(
-    `SELECT oir.registration_id, oir.payer_national_number, oir.customer_id AS oir_customer_id,
+    `SELECT oir.registration_id, oir.customer_id AS oir_customer_id,
             oi.order_item_id, oi.line_total_with_discount_incl_tax,
             (SELECT COUNT(*) FROM order_item_registration x WHERE x.order_item_id = oi.order_item_id) AS registrations_on_line,
             o.order_id, o.order_number, o.payment_status, o.customer_id AS order_customer_id, o.customer_full_name,
@@ -198,7 +198,9 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
       defaultPayer = {
         customerId: order.oir_customer_id ?? order.order_customer_id ?? null,
         fullName: order.bill_full_name || order.customer_full_name || order.customer_full_name_now || '',
-        nationalNumber: readNationalNumber(order.payer_national_number) || readNationalNumber(order.customer_national_number),
+        // The payer's own number, saved on the customer (#249: order lines
+        // keep no copy); a declared payer row below takes over.
+        nationalNumber: readNationalNumber(order.customer_national_number),
         address: addressOf(order, 'bill_'),
         sharePercent: 100
       };

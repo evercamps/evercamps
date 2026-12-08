@@ -32,6 +32,11 @@ import {
 //   blocking) when it doesn't match the birth date.
 // - Inside a core Form it takes part in the Form's validation on submit;
 //   outside one it only gives feedback and onChange.
+// - A saved number is never sent to the browser in full (#249, ADR-0012):
+//   given as `value` masked (85.07.30-***.**), it stays in the input with a
+//   check mark and is posted back as it is, which keeps it. The first edit
+//   replaces it all: typing starts a new number, Backspace/Delete empties
+//   the input, which removes the saved number on save.
 
 const RULE = 'belgianNationalNumber';
 let ruleRegistered = false;
@@ -41,6 +46,7 @@ function registerRule() {
   validator.addRule(
     RULE,
     (value: unknown) => {
+      if (isMaskedNationalNumber(value)) return true;
       const digits = normaliseNationalNumber(value);
       return digits === '' || isValidNationalNumber(digits);
     },
@@ -57,7 +63,7 @@ export interface NationalNumberInputProps {
   // The posted name of the digits (left out: nothing is posted)
   name?: string | null;
   label?: string;
-  // Digits or a formatted number
+  // Digits, a formatted number, or a saved number masked (85.07.30-***.**)
   value?: string | null;
   onChange?: (digits: string) => void;
   disabled?: boolean;
@@ -71,8 +77,14 @@ export interface NationalNumberInputProps {
   compact?: boolean;
 }
 
+/** Whether a value is a masked number (85.07.30-***.**), not typed digits. */
+export function isMaskedNationalNumber(value: unknown): boolean {
+  return typeof value === 'string' && value.includes('*');
+}
+
+// A masked number is never taken as typed digits
 function digitsOf(value: unknown): string {
-  return normaliseNationalNumber(value).slice(0, NATIONAL_NUMBER_LENGTH);
+  return isMaskedNationalNumber(value) ? '' : normaliseNationalNumber(value).slice(0, NATIONAL_NUMBER_LENGTH);
 }
 
 /** Where to put the caret: after `count` digits of the masked text. */
@@ -92,6 +104,21 @@ function caretAfterDigits(masked: string, count: number): number {
 function birthDateText(value: string | null): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ''));
   return m ? `${m[3]}-${m[2]}-${m[1]}` : String(value ?? '');
+}
+
+/** The text typed or pasted into `before`, giving `after`. */
+function insertedText(before: string, after: string): string {
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
+  let end = 0;
+  while (
+    end < before.length - start &&
+    end < after.length - start &&
+    before[before.length - 1 - end] === after[after.length - 1 - end]
+  ) {
+    end += 1;
+  }
+  return after.slice(start, after.length - end);
 }
 
 function digitsBefore(text: string, position: number): number {
@@ -120,6 +147,8 @@ export function NationalNumberInput({
   compact = false
 }: NationalNumberInputProps) {
   registerRule();
+  // The saved number, masked, while it is left as it is
+  const [saved, setSaved] = React.useState<string | null>(() => (isMaskedNationalNumber(value) ? value! : null));
   const inputRef = React.useRef<HTMLInputElement>(null);
   const pendingCaret = React.useRef<number | null>(null);
   const [digits, setDigits] = React.useState(() => digitsOf(value));
@@ -128,11 +157,17 @@ export function NationalNumberInput({
   // letter typed), so the mask and the caret are put back
   const [, rerender] = React.useReducer((n: number) => n + 1, 0);
 
-  // Follow a value set from outside (e.g. reset)
-  const outsideDigits = digitsOf(value);
+  // Follow a value set from outside (e.g. reset, or saved again)
   React.useEffect(() => {
+    if (isMaskedNationalNumber(value)) {
+      setSaved(value!);
+      setDigits('');
+      return;
+    }
+    setSaved(null);
+    const outsideDigits = digitsOf(value);
     setDigits((current) => (current === outsideDigits ? current : outsideDigits));
-  }, [outsideDigits]);
+  }, [value]);
 
   React.useLayoutEffect(() => {
     if (pendingCaret.current !== null && inputRef.current) {
@@ -152,8 +187,18 @@ export function NationalNumberInput({
     }
   };
 
+  // The first edit of a saved number replaces it all
+  const leaveSaved = (next: string) => {
+    const clean = digitsOf(next);
+    setSaved(null);
+    pendingCaret.current = clean.length;
+    setDigits(clean);
+    rerender();
+    onChange?.(clean);
+  };
+
   const check = checkNationalNumber(digits);
-  const posted = digits;
+  const posted = saved ?? digits;
 
   // Taking part in a core Form's validation (submit), like Field does
   const form = useFormContext() as any;
@@ -173,7 +218,7 @@ export function NationalNumberInput({
 
   // Live feedback
   let message: string | undefined;
-  if (!disabled) {
+  if (!disabled && !saved) {
     if (check.problem === 'checksum') {
       message = _('This national number is not correct. Check for a typo.');
     } else if (check.problem === 'incomplete' && left) {
@@ -194,16 +239,30 @@ export function NationalNumberInput({
         ref={inputRef}
         label={shownLabel}
         placeholder={placeholder}
-        value={maskNationalNumber(digits)}
+        value={saved ?? maskNationalNumber(digits)}
         disabled={disabled}
         inputMode="numeric"
         autocomplete="off"
         instruction={compact ? undefined : instruction ?? nationalNumberDescription()}
-        suffix={check.ok ? <CheckMark /> : undefined}
+        suffix={saved || check.ok ? <CheckMark /> : undefined}
         error={formError ?? message}
-        onFocus={() => setLeft(false)}
+        onFocus={(e) => {
+          setLeft(false);
+          // A saved number is replaced as a whole: select it all
+          if (saved) {
+            const input = e.currentTarget;
+            setTimeout(() => input.select(), 0);
+          }
+        }}
         onBlur={() => setLeft(true)}
         onKeyDown={(e) => {
+          if (saved) {
+            if (e.key === 'Backspace' || e.key === 'Delete') {
+              e.preventDefault();
+              leaveSaved('');
+            }
+            return;
+          }
           const input = e.currentTarget;
           const start = input.selectionStart ?? 0;
           const end = input.selectionEnd ?? 0;
@@ -225,6 +284,10 @@ export function NationalNumberInput({
         }}
         onChange={(e) => {
           const text = e.target.value;
+          if (saved) {
+            leaveSaved(insertedText(saved, text));
+            return;
+          }
           const caret = e.target.selectionStart ?? text.length;
           update(text, digitsBefore(text, caret));
         }}

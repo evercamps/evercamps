@@ -3,6 +3,7 @@ import { isTruthyFlag, normaliseNationalNumber } from './lib/nationalNumber.js';
 import {
   configureNationalNumberKeys,
   isSealedNationalNumber,
+  isShownNationalNumber,
   keysFromEnv,
   sealNationalNumber
 } from './lib/nationalNumberStore.js';
@@ -17,10 +18,17 @@ import { moveFiscalDataOnMerge } from './services/participantMerge.js';
 // Any participant saved with a national number (admin, import, merge, also
 // while the field is Not asked and so not checked by core) keeps it as 11
 // digits, encrypted (#248), or is refused. Whether one is needed is up to the
-// field's state in Camp settings, not checked here.
+// field's state in Camp settings, not checked here. The masked number sent
+// back by a form (#249) is left for core, which keeps the saved one.
 function normaliseParticipantNationalNumber(data: Record<string, any>): Record<string, any> {
   const raw = data?.national_number;
-  if (raw === undefined || raw === null || isSealedNationalNumber(raw) || normaliseNationalNumber(raw) === '') {
+  if (
+    raw === undefined ||
+    raw === null ||
+    isSealedNationalNumber(raw) ||
+    isShownNationalNumber(raw) ||
+    normaliseNationalNumber(raw) === ''
+  ) {
     return data;
   }
   return { ...data, national_number: sealNationalNumber(normaliseValidNationalNumber(raw, translate)) };

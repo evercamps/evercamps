@@ -4,10 +4,10 @@ import { camelCase } from '../../../../../lib/util/camelCase.js';
 import { getCartByUUID } from '../../../../../modules/checkout/services/getCartByUUID.js';
 import { memberPricesEnabled } from '../../../../../modules/camp/services/memberPricesSetting.js';
 import { getParticipantFieldDefinitions } from '../../../../../modules/camp/services/participantFields/fieldService.js';
-import { decodeAnswers } from '../../../../../modules/camp/services/participantFields/storage.js';
+import { displayAnswers } from '../../../../../modules/camp/services/participantFields/storage.js';
 
-// A registration's kept answers as the parent typed them (a field's decode,
-// e.g. an encrypted national number), as the JSON string of the GraphQL type.
+// A registration's kept answers as shown (a hidden field's display,
+// e.g. a masked national number), as the JSON string of the GraphQL type.
 function answersJson(extraData, definitions) {
   if (!extraData) {
     return null;
@@ -20,7 +20,7 @@ function answersJson(extraData, definitions) {
       return extraData;
     }
   }
-  return answers && typeof answers === 'object' ? JSON.stringify(decodeAnswers(answers, definitions)) : null;
+  return answers && typeof answers === 'object' ? JSON.stringify(displayAnswers(answers, definitions)) : null;
 }
 
 export default {

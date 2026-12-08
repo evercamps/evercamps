@@ -4,7 +4,8 @@ import { saveChildYearSplit } from '../../services/fiscalAttest/payers.js';
 // POST /api/fiscal-attest-payers  (storefront, logged-in customer)
 // Body: { participantUuid, year, otherParent: { fullName, nationalNumber, street,
 //         postcode, city, country, sharePercent } | null }
-// otherParent null removes the split (back to 100% for the customer).
+// otherParent null removes the split (back to 100% for the customer). The
+// masked nationalNumber sent back keeps the saved one; empty removes it.
 export default async (request: Request, response: Response, _next: NextFunction) => {
   try {
     const req = request as any;

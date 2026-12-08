@@ -5,7 +5,7 @@ import { buildAttests, type BuildResult, type PayerShare } from './buildAttests.
 import { collectAttestCandidates } from './collectAttestCandidates.js';
 import { chunkAttest, ficheDataToStore, toFicheData } from './fiches.js';
 import { getFiscalAttestSettings, type FiscalAttestSettings } from './settings.js';
-import { readNationalNumber, sealNationalNumber } from '../../lib/nationalNumberStore.js';
+import { nationalNumberEdit, readNationalNumber, sealNationalNumber } from '../../lib/nationalNumberStore.js';
 
 // Preview / generate the fiscal attests of an income year, and the admin
 // edits that feed them (manual amounts, payer splits, customer split
@@ -204,7 +204,10 @@ export async function saveAmountOverride(
  * Admin: set the payers of one registration (empty/null = back to 100% the
  * order customer). Replaces the active rows; shares must add up to 100%.
  */
-export async function saveRegistrationPayers(registrationId: number, payers: PayerShare[] | null): Promise<void> {
+export async function saveRegistrationPayers(
+  registrationId: number,
+  payers: PayerShare[] | null
+): Promise<void> {
   const list = payers ?? [];
   if (list.length > 0) {
     const total = Math.round(list.reduce((sum, p) => sum + Number(p.sharePercent), 0) * 100) / 100;
@@ -215,8 +218,8 @@ export async function saveRegistrationPayers(registrationId: number, payers: Pay
       if (!String(p.fullName ?? '').trim()) {
         throw new Error('Every payer needs a name');
       }
-      const nn = normaliseNationalNumber(p.nationalNumber);
-      if (nn && !isValidNationalNumber(nn)) {
+      const edit = nationalNumberEdit(p.nationalNumber);
+      if (edit.action === 'set' && !isValidNationalNumber(normaliseNationalNumber(edit.value))) {
         throw new Error(`Invalid national number for ${p.fullName}`);
       }
     }
@@ -224,6 +227,11 @@ export async function saveRegistrationPayers(registrationId: number, payers: Pay
   const connection = await getConnection();
   await startTransaction(connection);
   try {
+    const { rows: previous } = await connection.query(
+      `SELECT customer_id, full_name, national_number FROM fiscal_attest_payer
+       WHERE registration_id = $1 AND status = 'active'`,
+      [registrationId]
+    );
     await connection.query(
       `DELETE FROM fiscal_attest_payer WHERE registration_id = $1 AND status = 'active'`,
       [registrationId]
@@ -234,7 +242,7 @@ export async function saveRegistrationPayers(registrationId: number, payers: Pay
           registration_id: registrationId,
           customer_id: p.customerId ?? null,
           full_name: String(p.fullName).trim(),
-          national_number: sealNationalNumber(p.nationalNumber),
+          national_number: await storedPayerNumber(connection, p, previous),
           address: JSON.stringify(p.address ?? {}),
           share_percent: Number(p.sharePercent),
           source: 'admin',
@@ -247,6 +255,40 @@ export async function saveRegistrationPayers(registrationId: number, payers: Pay
     await rollback(connection);
     throw e;
   }
+}
+
+/**
+ * A payer's number to store (#249): the editor only ever has it masked, so
+ * a typed number replaces it, empty removes it, and the masked number keeps
+ * the number it had: from this registration's payer row for the same
+ * customer (or, without one, the same name), else the customer's own.
+ */
+async function storedPayerNumber(
+  connection: { query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }> },
+  payer: PayerShare,
+  previous: { customer_id: number | null; full_name: string; national_number: string | null }[]
+): Promise<string | null> {
+  const edit = nationalNumberEdit(payer.nationalNumber);
+  if (edit.action === 'clear') {
+    return null;
+  }
+  if (edit.action === 'set') {
+    return sealNationalNumber(normaliseNationalNumber(edit.value));
+  }
+  const name = String(payer.fullName ?? '').trim().toLowerCase();
+  const same = payer.customerId
+    ? previous.find((row) => Number(row.customer_id) === Number(payer.customerId))
+    : previous.find((row) => !row.customer_id && String(row.full_name ?? '').trim().toLowerCase() === name);
+  if (same) {
+    return same.national_number ?? null;
+  }
+  if (payer.customerId) {
+    const { rows } = await connection.query(`SELECT national_number FROM customer WHERE customer_id = $1`, [
+      payer.customerId
+    ]);
+    return rows[0]?.national_number ?? null;
+  }
+  return null;
 }
 
 /**

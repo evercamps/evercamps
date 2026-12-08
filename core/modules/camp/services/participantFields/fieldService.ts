@@ -134,6 +134,22 @@ export interface CollectOptions {
   // false on the admin participant page: an organiser may leave a required
   // field empty and complete it later.
   enforceRequired?: boolean;
+  // The answers this registration kept so far (cart edit), as stored: a
+  // hidden field posted back as shown keeps its answer.
+  kept?: Record<string, unknown> | null;
+}
+
+/** A field whose kept answer is never given back, only shown (display). */
+export function isHiddenField(definition: ParticipantFieldDefinition | undefined): boolean {
+  return typeof definition?.display === 'function';
+}
+
+/**
+ * Whether a posted value of a hidden field is what is shown of its kept
+ * answer, sent back unchanged: then the kept answer stays.
+ */
+function isShownValue(text: string, shown: string): boolean {
+  return shown !== '' && text === shown;
 }
 
 /**
@@ -145,12 +161,20 @@ export interface CollectOptions {
 export async function collectAnswers(
   source: unknown,
   target: ParticipantFieldTarget | null,
-  { enforceRequired = true }: CollectOptions = {}
+  { enforceRequired = true, kept = null }: CollectOptions = {}
 ): Promise<ParticipantAnswers> {
   const values = toValues(source);
+  const keptValues = toValues(kept);
   const collected: ParticipantAnswers = {};
   for (const { asked, definition } of await resolveFieldsToAsk(target)) {
     const text = answerText(values[asked.code]);
+    if (isHiddenField(definition)) {
+      const keptAnswer = answerText(keptValues[asked.code]);
+      if (keptAnswer !== '' && isShownValue(text, definition.display!(keptAnswer))) {
+        collected[asked.code] = keptAnswer;
+        continue;
+      }
+    }
     if (text === '') {
       if (asked.required && enforceRequired) {
         throw new Error(`${asked.label} is required`);
@@ -200,6 +224,9 @@ export interface EditOptions {
   // Codes that already have an answer on the participant: they can be
   // changed even when the field is no longer asked.
   answeredCodes?: Iterable<string>;
+  // The participant's answers as shown (readParticipantAnswers): a hidden
+  // field posted back as shown is left as it is.
+  shownAnswers?: Record<string, string>;
   enforceRequired?: boolean;
 }
 
@@ -207,15 +234,16 @@ export interface EditOptions {
  * Edited answers of an existing participant (admin participant page, account
  * page): only the fields that are asked (not about one camp) or already have
  * an answer, and only when they were posted. An empty value clears the
- * answer (null). Required isn't checked unless asked for: neither the admin
- * participant page nor the account page enforces it.
+ * answer (null); a hidden field posted back as shown keeps it. Required isn't checked
+ * unless asked for: neither the admin participant page nor the account page
+ * enforces it.
  */
 export async function collectEditedAnswers(
   source: unknown,
-  { answeredCodes = [], enforceRequired = false }: EditOptions = {}
+  { answeredCodes, shownAnswers = {}, enforceRequired = false }: EditOptions = {}
 ): Promise<Record<string, string | null>> {
   const values = toValues(source);
-  const answered = new Set(answeredCodes);
+  const answered = new Set(answeredCodes ?? Object.keys(shownAnswers));
   const all = await listParticipantFields();
   const asked = new Map((await resolveFieldsToAsk(null, all)).map((entry) => [entry.asked.code, entry]));
   const edited: Record<string, string | null> = {};
@@ -229,6 +257,9 @@ export async function collectEditedAnswers(
       continue;
     }
     const text = answerText(values[field.code]);
+    if (isHiddenField(field) && isShownValue(text, shownAnswers[field.code] ?? '')) {
+      continue;
+    }
     if (text === '') {
       if (enforceRequired && askedEntry?.asked.required) {
         throw new Error(`${field.label} is required`);
