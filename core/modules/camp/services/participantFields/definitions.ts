@@ -24,6 +24,7 @@ import { MEMBERSHIP_NUMBER_FIELD } from '../membership.js';
 //       validate: (value) => digitsOnly(value), // throw to reject
 //       notApplicable: { code: 'national_number_not_applicable',
 //                        column: 'national_number_not_applicable' }
+//       sensitive: true                         // never offered in an export
 //     }
 //   ]);
 //
@@ -89,6 +90,12 @@ export interface ParticipantFieldDefinition {
   // stored in `column` (a boolean participant column) or, without one, in
   // the JSON store. The input drawing the field draws the checkbox too.
   notApplicable?: { code: string; column?: string };
+  // Sensitive field (GLOSSARY.md): too private to leave the shop, such as a
+  // child's national number. The organiser still sees and edits it on the
+  // participant, but it is never offered in, or accepted by, the
+  // registrations export (#228). Core fields are not sensitive; organiser
+  // fields never are (organiserFields.ts doesn't set it).
+  sensitive?: boolean;
   // Filled in by core
   source?: ParticipantFieldSource;
 }
