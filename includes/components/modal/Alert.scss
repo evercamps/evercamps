@@ -22,6 +22,26 @@
       max-height: calc(100vh - 18rem);
       overflow-y: auto;
     }
+    // Modal.tsx: the card fills at most the dialog's height and only the
+    // content scrolls, never the dialog around it (one scrollbar).
+    .modal.modal-fit {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      > .card {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        > * {
+          flex-shrink: 0;
+        }
+        > .modal-content {
+          flex: 1 1 auto;
+          min-height: 0;
+          max-height: none;
+        }
+      }
+    }
   }
   &.fadeIn {
     top: 0;

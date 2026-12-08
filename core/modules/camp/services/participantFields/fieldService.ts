@@ -36,17 +36,20 @@ export interface AskedParticipantField {
 
 export type ParticipantAnswers = Record<string, string>;
 
-/** Every definition: core, active plugins and the organiser's fields. */
-export async function getParticipantFieldDefinitions(): Promise<ParticipantFieldDefinition[]> {
+/**
+ * Every definition: core, active plugins and the organiser's fields. Pass a
+ * connection to read the organiser's fields inside a transaction.
+ */
+export async function getParticipantFieldDefinitions(connection: unknown = pool): Promise<ParticipantFieldDefinition[]> {
   const registered = getRegisteredParticipantFields();
   const codes = new Set(registered.map((field) => field.code));
-  const organiser = (await loadOrganiserFields(pool)).filter((field) => !codes.has(field.code));
+  const organiser = (await loadOrganiserFields(connection)).filter((field) => !codes.has(field.code));
   return [...registered, ...organiser];
 }
 
 /** Every field with its Camp settings (state, label, position), in order. */
-export async function listParticipantFields(): Promise<ParticipantFieldWithSetting[]> {
-  return mergeFieldSettings(await getParticipantFieldDefinitions(), await getFieldSettings());
+export async function listParticipantFields(connection: unknown = pool): Promise<ParticipantFieldWithSetting[]> {
+  return mergeFieldSettings(await getParticipantFieldDefinitions(connection), await getFieldSettings());
 }
 
 function toAsked(field: ParticipantFieldWithSetting): AskedParticipantField {
