@@ -1,9 +1,12 @@
 extend type Customer {
   """
-  The customer's own national number (as payer of fiscal attests). Only
-  exposed through currentCustomer / admin customer pages.
+  The customer's own national number (as payer of fiscal attests), masked
+  (85.07.30-***.**): the full number is never sent back (ADR-0012). Only for
+  the customer themself or an admin user.
   """
   nationalNumber: String
+  "The customer has a saved national number."
+  hasNationalNumber: Boolean!
   """
   Storefront API to save the customer's own and their children's national numbers.
   """
@@ -15,7 +18,9 @@ The other parent who pays part of a child's camps in one income year.
 """
 type FiscalAttestOtherParent {
   fullName: String!
+  "Masked (85.07.30-***.**)"
   nationalNumber: String
+  hasNationalNumber: Boolean!
   street: String
   postcode: String
   city: String

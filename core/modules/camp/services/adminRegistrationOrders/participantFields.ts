@@ -6,7 +6,7 @@ import {
   fieldsToAsk,
   getParticipantFieldDefinitions
 } from '../participantFields/fieldService.js';
-import { readParticipantAnswers } from '../participantFields/storage.js';
+import { readParticipantAnswers, readStoredAnswers } from '../participantFields/storage.js';
 import { loadFieldTarget } from '../participantFields/target.js';
 import { AdminRegistrationOrderError } from './errors.js';
 
@@ -34,7 +34,8 @@ async function targetFor(
 
 /**
  * The participant fields for a registration on this variant, prefilled from
- * the participant's stored answers. Required is never enforced here.
+ * the participant's stored answers, as shown (a hidden answer masked).
+ * Required is never enforced here.
  */
 export async function getAdminParticipantFields(
   connection: PoolClient,
@@ -54,15 +55,19 @@ export async function getAdminParticipantFields(
  * The answers to store on the registration: the fields asked for this
  * variant that were filled in, checked and normalised as at checkout (a date
  * typed as DD-MM-YYYY becomes YYYY-MM-DD). Nothing is required in the admin.
+ * A hidden answer (prefilled as shown) left as it was keeps the
+ * participant's stored answer.
  */
 export async function collectAdminParticipantAnswers(
   connection: PoolClient,
   values: Record<string, unknown> | null | undefined,
-  variant: { product_id: number; product_variant_id: number }
+  variant: { product_id: number; product_variant_id: number },
+  participant?: Record<string, unknown> | null
 ): Promise<Record<string, string>> {
   const target = await targetFor(connection, variant.product_id, variant.product_variant_id);
+  const kept = participant ? readStoredAnswers(participant, await getParticipantFieldDefinitions()) : null;
   try {
-    return await collectAnswers(values ?? {}, target, { enforceRequired: false });
+    return await collectAnswers(values ?? {}, target, { enforceRequired: false, kept });
   } catch (e) {
     // An invalid answer (e.g. "Date of Birth: enter a valid date")
     throw new AdminRegistrationOrderError('INVALID_INPUT', (e as Error).message);

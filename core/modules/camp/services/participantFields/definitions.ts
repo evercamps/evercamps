@@ -24,7 +24,7 @@ import { MEMBERSHIP_NUMBER_FIELD } from '../membership.js';
 //       validate: (value) => digitsOnly(value), // throw to reject
 //       neverRequired: true,                    // Not asked or Optional only
 //       encode: (value) => encrypt(value),      // how the answer is kept
-//       decode: (stored) => decrypt(stored),    // and read back
+//       display: (stored) => mask(stored),      // and shown back (hidden)
 //       sensitive: true                         // never offered in an export
 //     }
 //   ]);
@@ -79,13 +79,17 @@ export interface ParticipantFieldDefinition {
     value: string,
     context: ParticipantFieldValidationContext
   ) => string | null | undefined | Promise<string | null | undefined>;
-  // How a checked answer is kept, and read back (e.g. encrypted): encode
-  // runs after validate, wherever core keeps the answer (the cart and order
-  // registration, the participant); decode runs wherever core reads a kept
-  // answer back (the participant's answers, the cart's registrations sent to
-  // the browser). Both default to the answer as it is.
+  // How a checked answer is kept (e.g. encrypted): runs after validate,
+  // wherever core keeps the answer (the cart registration, the participant).
+  // Defaults to the answer as it is.
   encode?: (value: string) => string;
-  decode?: (stored: string) => string;
+  // A hidden answer (e.g. a masked national number, ADR-0012): what is shown
+  // of a kept answer, wherever core gives one back (the participant's
+  // answers, the cart's registrations, the admin wizard). Core never gives
+  // the kept answer itself. The shown value posted back unchanged keeps what
+  // is saved; empty clears it and anything else replaces it, as for any
+  // field.
+  display?: (stored: string) => string;
   // A dedicated participant column; without it, answers go to the generic
   // JSON store (participant.field_answers), keyed by code.
   column?: string;

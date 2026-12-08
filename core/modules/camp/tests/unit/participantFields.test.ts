@@ -66,15 +66,20 @@ addProcessor<ParticipantFieldDefinition[]>('participantFields', (fields) => [
       return value.replace(/\D/g, '');
     }
   },
-  // A field kept encoded (as a plugin would encrypt it)
+  // A hidden field kept encoded (as a plugin would encrypt and mask it)
   {
     code: 'locker_code',
     label: 'Locker code',
     type: 'text',
     column: 'locker_code',
-    validate: (value) => value.replace(/\D/g, ''),
+    validate: (value) => {
+      if (!/^(enc:)?\d+$/.test(value.replace(/[\s-]/g, ''))) {
+        throw new Error('Locker code: digits only');
+      }
+      return value.replace(/^enc:/, '').replace(/\D/g, '');
+    },
     encode: (value) => `enc:${value}`,
-    decode: (stored) => stored.replace(/^enc:/, '')
+    display: (stored) => `${stored.replace(/^enc:/, '').slice(0, 2)}**`
   },
   // A duplicate code is ignored: the first registration wins
   { code: 'birth_date', label: 'Another birth date', type: 'text' }
@@ -89,7 +94,9 @@ const { convertLegacyFieldSettings, normaliseFieldSettingsForSave, parseFieldSet
 const { codeFromLabel, uniqueCodeFromLabel, normaliseOrganiserFieldInput } = await import(
   '../../services/participantFields/organiserFieldInput.js'
 );
-const { readParticipantAnswers, decodeAnswers } = await import('../../services/participantFields/storage.js');
+const { readParticipantAnswers, readStoredAnswers, displayAnswers, answersForOrderLine, withoutAnswers } = await import(
+  '../../services/participantFields/storage.js'
+);
 
 const camp = { product: { product_id: 1, has_shirt: false }, variant: { product_variant_id: 10, member_price: null } };
 const shirtCamp = { product: { product_id: 2, has_shirt: true }, variant: { product_variant_id: 20, member_price: null } };
@@ -447,20 +454,57 @@ describe('a field that is never required', () => {
   });
 });
 
-describe('a field kept encoded', () => {
+describe('a hidden field', () => {
   it('keeps the checked answer through its encode', async () => {
     setFields([{ code: 'locker_code', state: 'optional' }]);
     expect(await collectAnswers({ locker_code: '12-34' }, camp)).toEqual({ locker_code: 'enc:1234' });
     expect(await collectAnswers({ locker_code: '' }, camp)).toEqual({});
     expect(await collectEditedAnswers({ locker_code: '12 34' })).toEqual({ locker_code: 'enc:1234' });
-    expect(await collectEditedAnswers({ locker_code: '' })).toEqual({ locker_code: null });
   });
 
-  it('reads a kept answer back through its decode', async () => {
+  it('shows a kept answer through its display, never the kept answer', async () => {
     const definitions = await listParticipantFields();
-    expect(readParticipantAnswers({ locker_code: 'enc:1234' }, definitions)).toEqual({ locker_code: '1234' });
+    expect(readParticipantAnswers({ locker_code: 'enc:1234' }, definitions)).toEqual({ locker_code: '12**' });
+    expect(readStoredAnswers({ locker_code: 'enc:1234' }, definitions)).toEqual({ locker_code: 'enc:1234' });
     expect(
-      decodeAnswers({ locker_code: 'enc:1234', shirt_size: 'M', unknown: 'enc:x' }, definitions)
-    ).toEqual({ locker_code: '1234', shirt_size: 'M', unknown: 'enc:x' });
+      displayAnswers({ locker_code: 'enc:1234', shirt_size: 'M', unknown: 'enc:x' }, definitions)
+    ).toEqual({ locker_code: '12**', shirt_size: 'M', unknown: 'enc:x' });
+  });
+
+  it('keeps an edited answer posted back as shown, clears it when empty', async () => {
+    setFields([{ code: 'locker_code', state: 'optional' }]);
+    const shownAnswers = { locker_code: '12**' };
+    expect(await collectEditedAnswers({ locker_code: '12**' }, { shownAnswers })).toEqual({});
+    expect(await collectEditedAnswers({ locker_code: '' }, { shownAnswers })).toEqual({ locker_code: null });
+    expect(await collectEditedAnswers({ locker_code: '5678' }, { shownAnswers })).toEqual({
+      locker_code: 'enc:5678'
+    });
+  });
+
+  it("keeps a registration's answer on cart edit when it is sent back as shown", async () => {
+    setFields([{ code: 'locker_code', state: 'optional' }]);
+    const kept = { locker_code: 'enc:1234' };
+    expect(await collectAnswers({ locker_code: '12**' }, camp, { kept })).toEqual({ locker_code: 'enc:1234' });
+    expect(await collectAnswers({ locker_code: '5678' }, camp, { kept })).toEqual({ locker_code: 'enc:5678' });
+    expect(await collectAnswers({ locker_code: '' }, camp, { kept })).toEqual({});
+  });
+
+  it('never leaves a hidden field in the participant data', async () => {
+    const definitions = await listParticipantFields();
+    expect(
+      await withoutAnswers({ first_name: 'Lou', locker_code: '12**' }, {}, definitions)
+    ).toEqual({ first_name: 'Lou' });
+  });
+});
+
+describe('answers on an order line', () => {
+  it('leaves out the answers of fields with their own column', async () => {
+    const definitions = await listParticipantFields();
+    expect(
+      answersForOrderLine(
+        { birth_date: '2016-04-01', locker_code: 'enc:1234', shirt_size: 'M', unknown: 'x' },
+        definitions
+      )
+    ).toEqual({ shirt_size: 'M', unknown: 'x' });
   });
 });

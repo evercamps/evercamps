@@ -809,7 +809,8 @@ async function createOrUpdateRegistration(
 // order_item_registration row native checkout writes in
 // orderCreator.saveOrderItems. Without it the registration has no amount
 // (needed for the fiscal attests). Idempotent: an already-linked registration
-// is left as it is.
+// is left as it is. National numbers are never copied onto the order line
+// (#249): the child's is on the participant, the parent's on the customer.
 async function linkRegistrationToOrderItem(
   orderItemId: number,
   registrationId: number,
@@ -817,23 +818,12 @@ async function linkRegistrationToOrderItem(
   customerId: number | null,
   connection: PoolClient
 ): Promise<void> {
-  const hasPayerColumn = await columnExists(connection, 'order_item_registration', 'payer_national_number');
   const existing = await select('order_item_registration_id')
     .from('order_item_registration')
     .where('registration_id', '=', registrationId)
     .load(connection, false);
   if (existing) {
     // Already linked (earlier run): fill in the parent's national number when missing.
-    if (hasPayerColumn && participant.payerNationalNumber) {
-      await connection.query(
-        `UPDATE order_item_registration
-         SET payer_national_number = $1::text,
-             extra_data = COALESCE(extra_data::jsonb, '{}'::jsonb) || jsonb_build_object('payer_national_number', $1::text)
-         WHERE order_item_registration_id = $2
-           AND (payer_national_number IS NULL OR payer_national_number = '')`,
-        [sealNationalNumber(participant.payerNationalNumber), existing.order_item_registration_id]
-      );
-    }
     await savePayerOnCustomer(connection, customerId, participant.payerNationalNumber);
     return;
   }
@@ -841,14 +831,6 @@ async function linkRegistrationToOrderItem(
   const extraData: Record<string, string> = {};
   if (participant.birthDate) {
     extraData.birth_date = participant.birthDate;
-  }
-  const childNumber = sealNationalNumber(participant.nationalNumber);
-  const payerNumber = sealNationalNumber(participant.payerNationalNumber);
-  if (childNumber) {
-    extraData.national_number = childNumber;
-  }
-  if (payerNumber) {
-    extraData.payer_national_number = payerNumber;
   }
 
   await insert('order_item_registration')
@@ -858,10 +840,7 @@ async function linkRegistrationToOrderItem(
       first_name: participant.firstName,
       last_name: participant.lastName,
       customer_id: customerId,
-      extra_data: Object.keys(extraData).length > 0 ? JSON.stringify(extraData) : null,
-      // Column from the belgian-administration plugin; ignored by the query
-      // builder when it doesn't exist.
-      ...(hasPayerColumn && payerNumber ? { payer_national_number: payerNumber } : {})
+      extra_data: Object.keys(extraData).length > 0 ? JSON.stringify(extraData) : null
     })
     .execute(connection, false);
   await savePayerOnCustomer(connection, customerId, participant.payerNationalNumber);

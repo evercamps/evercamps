@@ -1,5 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { normaliseNationalNumber } from './nationalNumber.js';
+import { hideNationalNumber, normaliseNationalNumber } from './nationalNumber.js';
+
+export { hideNationalNumber };
 
 // The national number store (#248, ADR-0012): the only code that turns a
 // national number into a stored value and back. No core imports, so it can
@@ -161,12 +163,36 @@ export function readNationalNumber(stored: unknown): string | null {
   return openNationalNumber(stored) || null;
 }
 
-/** `85.07.30-***.**`: the birth date part only. '' when there is no number. */
-export function hideNationalNumber(digits: unknown): string {
-  const d = normaliseNationalNumber(digits);
-  if (d === '') return '';
-  if (d.length !== 11) return '***';
-  return `${d.slice(0, 2)}.${d.slice(2, 4)}.${d.slice(4, 6)}-***.**`;
+
+/**
+ * What any screen or API gets of a stored national number (#249,
+ * ADR-0012): `85.07.30-***.**`, or null when there is none. Only the attest
+ * PDFs and the Belcotax XML open the full number.
+ */
+export function showNationalNumber(stored: unknown): string | null {
+  return hideNationalNumber(openNationalNumber(stored)) || null;
+}
+
+/** Whether a posted value is a shown (masked) number sent back, not a typed one. */
+export function isShownNationalNumber(value: unknown): boolean {
+  return typeof value === 'string' && value.includes('*');
+}
+
+export type NationalNumberEdit = { action: 'keep' } | { action: 'clear' } | { action: 'set'; value: string };
+
+/**
+ * What a posted national number does to the saved one (#249): the shown
+ * (masked) number sent back, or no value posted, keeps it; empty removes
+ * it; anything else replaces it (to be checked by the caller).
+ */
+export function nationalNumberEdit(value: unknown): NationalNumberEdit {
+  if (value === undefined || value === null || isShownNationalNumber(value)) {
+    return { action: 'keep' };
+  }
+  if (String(value).trim() === '') {
+    return { action: 'clear' };
+  }
+  return { action: 'set', value: String(value) };
 }
 
 /** A text that contains national numbers (the Belcotax XML), encrypted. */

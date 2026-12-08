@@ -1,16 +1,19 @@
 import React from 'react';
 import { toast } from 'react-toastify';
 import { _ } from '@evercamps/evercamps/lib/locale/translate/_';
-import { NationalNumberInput } from '../../../components/NationalNumberInput.js';
-import { isValidNationalNumber } from '../../../lib/nationalNumber.js';
+import { NationalNumberInput, isMaskedNationalNumber } from '../../../components/NationalNumberInput.js';
+import { hideNationalNumber, isValidNationalNumber } from '../../../lib/nationalNumber.js';
 
 // "Fiscal attest – split between parents" on the customer account page.
 // Per child, per income year, the customer can let the other parent receive
 // their own fiscal attest for a share of the costs. Once the organiser has
-// made that year's attests, a change is sent as a request.
+// made that year's attests, a change is sent as a request. The other
+// parent's saved number only comes masked (#249): sent back as it is it
+// stays, typing replaces it, emptying the input removes it.
 
 interface OtherParent {
   fullName: string;
+  // Masked from the server, digits once typed
   nationalNumber?: string | null;
   street: string;
   postcode: string;
@@ -68,7 +71,17 @@ function ChildYearRow({ item, api }: { item: ChildYear; api: string }) {
         return false;
       }
       toast.success(item.locked ? _('Your request was sent to the organiser') : _('Saved'));
-      setCurrent(otherParent ? { ...otherParent, status: item.locked ? 'requested' : 'active' } : null);
+      setCurrent(
+        otherParent
+          ? {
+              ...otherParent,
+              nationalNumber: isMaskedNationalNumber(otherParent.nationalNumber)
+                ? otherParent.nationalNumber
+                : hideNationalNumber(otherParent.nationalNumber) || null,
+              status: item.locked ? 'requested' : 'active'
+            }
+          : null
+      );
       setEditing(false);
       return true;
     } finally {
@@ -91,7 +104,10 @@ function ChildYearRow({ item, api }: { item: ChildYear; api: string }) {
     </div>
   );
 
-  const nnInvalid = !!other.nationalNumber && !isValidNationalNumber(other.nationalNumber);
+  const nnInvalid =
+    !!other.nationalNumber &&
+    !isMaskedNationalNumber(other.nationalNumber) &&
+    !isValidNationalNumber(other.nationalNumber);
 
   return (
     <div className="border border-divider rounded p-4 mb-4">
@@ -153,7 +169,7 @@ function ChildYearRow({ item, api }: { item: ChildYear; api: string }) {
             <NationalNumberInput
               label={_('National number of the other parent')}
               value={other.nationalNumber ?? ''}
-              onChange={(digits) => setOther({ ...other, nationalNumber: digits })}
+              onChange={(digits) => setOther((previous) => ({ ...previous, nationalNumber: digits }))}
             />
           </div>
           {field('street', _('Street and number'))}

@@ -6,7 +6,8 @@ import { NationalNumberInput } from './NationalNumberInput.js';
 // the input names, the stored or typed value, the participant's other
 // answers (the birth date to compare with), the screen and onChange as
 // `areaProps` (core/components/common/ParticipantFieldInputs.tsx). Always
-// optional (#247): the field is never required.
+// optional (#247): the field is never required. A saved number comes
+// masked (#249) and stays in the input until it is edited.
 
 export interface SlotProps {
   field?: { code: string; label: string; required: boolean; placeholder?: string | null };

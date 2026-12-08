@@ -57,8 +57,9 @@ a stored national number directly.
 
 To wipe every stored national number, for example after losing the key or to clean
 a development database, run this in one transaction. It clears customers and
-participants, and also every copy: carts, registrations, attest payer rows, attest
-snapshots and the stored Belcotax XML files. The attests themselves stay, but
+participants, and also every copy: carts, registrations (copies from before
+`Version-2.0.0`), attest payer rows, attest snapshots and the stored Belcotax XML
+files. The attests themselves stay, but
 without national numbers: they have to be typed again before a new export.
 
 ```sql
@@ -74,7 +75,6 @@ UPDATE cart_item_registration
    SET extra_data = (extra_data::jsonb - 'national_number' - 'payer_national_number')::json
  WHERE extra_data IS NOT NULL AND json_typeof(extra_data) = 'object'
    AND (extra_data::jsonb ? 'national_number' OR extra_data::jsonb ? 'payer_national_number');
-UPDATE order_item_registration SET payer_national_number = NULL WHERE payer_national_number IS NOT NULL;
 UPDATE order_item_registration
    SET extra_data = (extra_data::jsonb - 'national_number' - 'payer_national_number')::json
  WHERE extra_data IS NOT NULL AND json_typeof(extra_data) = 'object'
@@ -142,6 +142,25 @@ validation unreliable.
 The national number is always optional (#247): an empty value is accepted
 everywhere, and only a typed number is checked. A child or payer without a Belgian
 national number leaves it empty. Every input shows why the number is asked.
+
+### Masked everywhere
+
+No screen or API ever gets a full number back (#249, ADR-0012), for admins and
+customers alike: GraphQL (`Customer`, `Participant`, `Cart`, the split with the other
+parent), the fiscal attest preview and corrections, and the save APIs all give it
+masked as `85.07.30-***.**`, with `hasNationalNumber` where it helps. Only the attest
+PDFs and the Belcotax XML contain the full number. There is no reveal button.
+
+Every input works the same way: a saved number stays in the input masked, with a
+check mark. Sent back as it is, it keeps the saved number; typing replaces it (the
+first keystroke replaces the whole masked value); an emptied input removes it. On the
+payment step the full number exists only in the browser while it is typed.
+
+Copies are kept to the minimum: the child's number on the participant, the payer's on
+the customer, the declared one on the attest payer row, and the payer's on the cart
+until the order is placed. Order lines keep no copy (`Version-2.0.0` drops
+`order_item_registration.payer_national_number`), and the cart's numbers are cleared
+once the order is placed.
 
 ## Enable the extension
 

@@ -6,10 +6,12 @@ import {
   hideNationalNumber,
   isSealedNationalNumber,
   keysFromEnv,
+  nationalNumberEdit,
   openNationalNumber,
   openText,
   sealNationalNumber,
-  sealText
+  sealText,
+  showNationalNumber
 } from './nationalNumberStore.js';
 
 // The national number store (#248): what is stored, what comes back.
@@ -139,5 +141,29 @@ describe('masking', () => {
     assert.equal(hideNationalNumber('85.07.30-033.28'), '85.07.30-***.**');
     assert.equal(hideNationalNumber(''), '');
     assert.equal(hideNationalNumber('123'), '***');
+  });
+
+  it('shows a stored number masked, and nothing for no number', () => {
+    useEnv({ NATIONAL_NUMBER_KEY_CURRENT: '1', NATIONAL_NUMBER_KEY_1: key1 });
+    assert.equal(showNationalNumber(sealNationalNumber(NUMBER)), '85.07.30-***.**');
+    assert.equal(showNationalNumber(null), null);
+    assert.equal(showNationalNumber(''), null);
+  });
+});
+
+describe('editing a saved number', () => {
+  it('keeps it when the masked number is sent back, or nothing is posted', () => {
+    assert.deepEqual(nationalNumberEdit('85.07.30-***.**'), { action: 'keep' });
+    assert.deepEqual(nationalNumberEdit(undefined), { action: 'keep' });
+    assert.deepEqual(nationalNumberEdit(null), { action: 'keep' });
+  });
+
+  it('removes it when the input is emptied', () => {
+    assert.deepEqual(nationalNumberEdit(''), { action: 'clear' });
+    assert.deepEqual(nationalNumberEdit('  '), { action: 'clear' });
+  });
+
+  it('replaces it with a typed number', () => {
+    assert.deepEqual(nationalNumberEdit('85.07.30-033.28'), { action: 'set', value: '85.07.30-033.28' });
   });
 });

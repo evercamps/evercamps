@@ -273,7 +273,7 @@ async function addRegistrationAsOrderFunc(
     input.customer,
     input.customerPhone
   );
-  const answers = await collectAdminParticipantAnswers(connection, input.participantFields, variant);
+  const answers = await collectAdminParticipantAnswers(connection, input.participantFields, variant, participant);
 
   // An open order to add to: checked before anything is written for it
   const openOrder =

@@ -4,7 +4,12 @@ import {
   isTruthyFlag,
   type NationalNumberProblem
 } from '../lib/nationalNumber.js';
-import { isSealedNationalNumber, openNationalNumber, sealNationalNumber } from '../lib/nationalNumberStore.js';
+import {
+  isSealedNationalNumber,
+  openNationalNumber,
+  sealNationalNumber,
+  showNationalNumber
+} from '../lib/nationalNumberStore.js';
 
 // The child's national number as a participant field (#226, ADR-0009): one
 // definition, drawn by this plugin (core only places the slot
@@ -92,9 +97,10 @@ export function createNationalNumberField(translate: Translate = interpolate) {
         throw new Error(`${context.label ?? translate('National number')}: ${(e as Error).message}`);
       }
     },
-    // Kept encrypted wherever core keeps it (cart, order, participant), and
-    // read back as digits (#248)
+    // Kept encrypted wherever core keeps it (cart, participant; #248), and
+    // only ever shown masked (#249): a hidden field, so an empty value keeps
+    // the saved number and the clear flag removes it.
     encode: (digits: string): string => sealNationalNumber(digits) ?? '',
-    decode: (stored: string): string => openNationalNumber(stored)
+    display: (stored: string): string => showNationalNumber(stored) ?? ''
   };
 }

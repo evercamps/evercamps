@@ -1,8 +1,11 @@
 extend type Cart {
   """
-  The payer's national number entered at checkout (fiscal attest).
+  The payer's national number entered at checkout (fiscal attest), masked
+  (85.07.30-***.**): the full number is never sent back (ADR-0012).
   """
   payerNationalNumber: String
+  "A payer's national number was entered at checkout."
+  hasPayerNationalNumber: Boolean!
   """
   The cart has a camp that's eligible for a fiscal attest, so checkout asks
   for the payer's national number.

@@ -1,13 +1,13 @@
 import { update } from '@evershop/postgres-query-builder';
 import type { NextFunction, Request, Response } from 'express';
 import { pool, translate } from '../../core.js';
-import { normaliseNationalNumber } from '../../lib/nationalNumber.js';
 import { normaliseValidNationalNumber } from '../../services/nationalNumberField.js';
-import { sealNationalNumber } from '../../lib/nationalNumberStore.js';
+import { nationalNumberEdit, sealNationalNumber } from '../../lib/nationalNumberStore.js';
 
 // POST /api/fiscal-data  (storefront, logged-in customer)
-// Body: { nationalNumber?: string }: the customer's own (payer); empty clears
-// it. The children's national numbers are their participant field (#226),
+// Body: { nationalNumber?: string }: the customer's own (payer). The masked
+// number sent back keeps the saved one, a typed number replaces it, empty
+// removes it (#249). The children's national numbers are their participant field (#226),
 // saved with the other participant answers (core updateMyParticipantFields).
 
 function fail(response: Response, status: number, message: string) {
@@ -24,12 +24,12 @@ export default async (request: Request, response: Response, _next: NextFunction)
       return;
     }
     const body = (request.body || {}) as { nationalNumber?: string | null };
-
-    if (body.nationalNumber !== undefined) {
+    const edit = nationalNumberEdit(body.nationalNumber);
+    if (edit.action !== 'keep') {
       let value: string | null = null;
-      if (normaliseNationalNumber(body.nationalNumber) !== '') {
+      if (edit.action === 'set') {
         try {
-          value = sealNationalNumber(normaliseValidNationalNumber(body.nationalNumber, translate));
+          value = sealNationalNumber(normaliseValidNationalNumber(edit.value, translate));
         } catch (e) {
           fail(response, 400, (e as Error).message);
           return;

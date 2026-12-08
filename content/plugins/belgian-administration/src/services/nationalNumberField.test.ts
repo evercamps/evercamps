@@ -70,11 +70,15 @@ describe('how the national number is kept', () => {
     keysFromEnv({ NATIONAL_NUMBER_KEY_CURRENT: '1', NATIONAL_NUMBER_KEY_1: randomBytes(32).toString('base64') })
   );
 
-  it('is encrypted by encode and read back by decode', () => {
+  it('is encrypted by encode and only ever shown masked', () => {
     const stored = field.encode('85073003328');
     assert.match(stored, /^nn:v1:/);
     assert.ok(!stored.includes('85073003328'));
-    assert.equal(field.decode(stored), '85073003328');
+    assert.equal(field.display(stored), '85.07.30-***.**');
+  });
+
+  it('rejects the masked number when it is typed as a new one', () => {
+    assert.throws(() => validate('85.07.30-***.**'), /11 digits/);
   });
 
   it('checks an already encrypted value as the digits it holds', () => {

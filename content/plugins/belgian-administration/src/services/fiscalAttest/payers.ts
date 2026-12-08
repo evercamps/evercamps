@@ -2,7 +2,7 @@ import { commit, del, insert, rollback, select, startTransaction } from '@eversh
 import type { PoolClient } from '@evershop/postgres-query-builder';
 import { getConnection, pool } from '../../core.js';
 import { isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
-import { readNationalNumber, sealNationalNumber } from '../../lib/nationalNumberStore.js';
+import { nationalNumberEdit, sealNationalNumber, showNationalNumber } from '../../lib/nationalNumberStore.js';
 
 // Splitting a child's fiscal attest between parents (core/.docs/fiscal-attests.md, 2b).
 //
@@ -16,6 +16,7 @@ const YEAR_SUFFIX = /\s(\d{4})$/;
 
 export interface OtherParentInput {
   fullName: string;
+  // The masked number sent back keeps the saved number; empty removes it (#249)
   nationalNumber?: string | null;
   street: string;
   postcode: string;
@@ -33,7 +34,7 @@ export interface ChildYearSplit {
   registrations: { registrationId: number; label: string }[];
   // true when the year's attests are final: changes become requests
   locked: boolean;
-  otherParent: (OtherParentInput & { status: string }) | null;
+  otherParent: (OtherParentInput & { status: string; hasNationalNumber: boolean }) | null;
 }
 
 interface RegistrationRow {
@@ -169,7 +170,8 @@ export async function listChildYearSplits(customerId: number): Promise<ChildYear
         otherParent: other
           ? {
               fullName: other.full_name,
-              nationalNumber: readNationalNumber(other.national_number),
+              nationalNumber: showNationalNumber(other.national_number),
+              hasNationalNumber: !!other.national_number,
               street: address.street ?? '',
               postcode: address.postcode ?? '',
               city: address.city ?? '',
@@ -232,7 +234,7 @@ export async function saveChildYearSplit(
   }
 
   let share = 0;
-  let nationalNumber: string | null = null;
+  let edit: ReturnType<typeof nationalNumberEdit> = { action: 'clear' };
   if (otherParent) {
     share = Number(otherParent.sharePercent);
     if (!(share > 0 && share < 100)) {
@@ -244,8 +246,8 @@ export async function saveChildYearSplit(
     if (!otherParent.street || !otherParent.postcode || !otherParent.city) {
       throw new Error("The other parent's address is required");
     }
-    nationalNumber = normaliseNationalNumber(otherParent.nationalNumber) || null;
-    if (nationalNumber && !isValidNationalNumber(nationalNumber)) {
+    edit = nationalNumberEdit(otherParent.nationalNumber);
+    if (edit.action === 'set' && !isValidNationalNumber(normaliseNationalNumber(edit.value))) {
       throw new Error("The other parent's national number is not a valid Belgian national number");
     }
   }
@@ -254,6 +256,22 @@ export async function saveChildYearSplit(
   const connection = await getConnection();
   await startTransaction(connection);
   try {
+    // The other parent's number as stored: kept from the split shown (a
+    // request first, else the active one) unless replaced or removed.
+    let storedNumber: string | null = null;
+    if (edit.action === 'set') {
+      storedNumber = sealNationalNumber(normaliseNationalNumber(edit.value));
+    } else if (edit.action === 'keep') {
+      const { rows: previous } = await connection.query(
+        `SELECT national_number FROM fiscal_attest_payer
+         WHERE registration_id = ANY($1) AND source = 'customer' AND customer_id IS NULL
+           AND status IN ('requested', 'active') AND national_number IS NOT NULL
+         ORDER BY (status = 'requested') DESC, fiscal_attest_payer_id DESC
+         LIMIT 1`,
+        [ids]
+      );
+      storedNumber = previous[0]?.national_number ?? null;
+    }
     // Replace the customer's own rows with this status for these registrations.
     await del('fiscal_attest_payer')
       .where('registration_id', 'IN', ids)
@@ -278,7 +296,7 @@ export async function saveChildYearSplit(
             registration_id: registrationId,
             customer_id: null,
             full_name: String(otherParent.fullName).trim(),
-            national_number: sealNationalNumber(nationalNumber),
+            national_number: storedNumber,
             address: JSON.stringify({
               street: otherParent.street,
               postcode: otherParent.postcode,
