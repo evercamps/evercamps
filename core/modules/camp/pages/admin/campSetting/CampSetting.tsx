@@ -27,6 +27,7 @@ interface ParticipantFieldSetting {
   source: 'core' | 'plugin' | 'organiser';
   state: FieldState;
   stateLocked: boolean;
+  neverRequired: boolean;
   drawnByPlugin: boolean;
   hasCondition: boolean;
   hasAnswers: boolean;
@@ -197,6 +198,7 @@ function ParticipantFields({
             source: 'organiser',
             state: 'optional',
             stateLocked: false,
+            neverRequired: false,
             drawnByPlugin: false,
             hasCondition: false,
             hasAnswers: false,
@@ -326,7 +328,7 @@ function ParticipantFields({
                     options={[
                       { value: 'not_asked', text: 'Not asked' },
                       { value: 'optional', text: 'Optional' },
-                      { value: 'required', text: 'Required' }
+                      ...(field.neverRequired ? [] : [{ value: 'required', text: 'Required' }])
                     ]}
                   />
                 )}
@@ -451,6 +453,7 @@ export const query = `
       source
       state
       stateLocked
+      neverRequired
       drawnByPlugin
       hasCondition
       hasAnswers

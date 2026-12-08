@@ -17,9 +17,6 @@ function normaliseParticipantNationalNumber(data: Record<string, any>): Record<s
   if (raw === undefined || raw === null || normaliseNationalNumber(raw) === '') {
     return data;
   }
-  if (isTruthyFlag(data.national_number_not_applicable)) {
-    return { ...data, national_number: null };
-  }
   return { ...data, national_number: normaliseValidNationalNumber(raw, translate) };
 }
 

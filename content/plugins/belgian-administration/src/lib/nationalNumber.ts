@@ -164,7 +164,7 @@ export function compareWithBirthDate(raw: unknown, birthDate: unknown): BirthDat
   return 'mismatch';
 }
 
-/** A posted yes/no flag such as "not applicable": true, 1, '1', 'true', 'yes', 'on'. */
+/** A posted yes/no flag: true, 1, '1', 'true', 'yes', 'on'. */
 export function isTruthyFlag(value: unknown): boolean {
   if (value === true || value === 1) return true;
   if (typeof value !== 'string') return false;

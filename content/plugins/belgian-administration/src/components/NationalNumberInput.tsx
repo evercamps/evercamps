@@ -1,5 +1,4 @@
 import { useFormContext } from '@components/form/Form';
-import { Checkbox } from '@components/form/fields/Checkbox';
 import { Input } from '@components/form/fields/Input';
 import { validator } from '@components/form/validator';
 import React from 'react';
@@ -22,14 +21,17 @@ import {
 //
 // - Masked as YY.MM.DD-XXX.CC while typing; paste with or without dots and
 //   dashes; backspace/delete over a separator removes the digit next to it.
-// - Posts digits only, in a hidden input named `name` (nothing while "not
-//   applicable" is ticked); onChange gets the digits too.
+// - Posts digits only, in a hidden input named `name`; onChange gets the
+//   digits too.
+// - Always optional (#247): empty is fine, a typed number must be valid. A
+//   child or payer without a Belgian national number leaves it empty.
+// - Shows why the number is asked under the input (DESCRIPTION), unless the
+//   screen gives its own instruction.
 // - Live feedback: "11 digits" when leaving an incomplete number, a wrong
 //   checksum right away, a check mark when valid, and a warning (never
 //   blocking) when it doesn't match the birth date.
 // - Inside a core Form it takes part in the Form's validation on submit;
 //   outside one it only gives feedback and onChange.
-// - An optional "not applicable" checkbox (shared Checkbox, docs/agents/ui.md).
 
 const RULE = 'belgianNationalNumber';
 let ruleRegistered = false;
@@ -46,12 +48,9 @@ function registerRule() {
   );
 }
 
-export interface NotApplicableOption {
-  // The posted checkbox name (left out: not posted, use onChange)
-  name?: string | null;
-  label: string;
-  checked?: boolean;
-  onChange?: (checked: boolean) => void;
+/** Why the number is asked, shown under every national number input. */
+export function nationalNumberDescription(): string {
+  return _("Only needed for the fiscal attest for childcare costs. Leave it empty if you don't need an attest.");
 }
 
 export interface NationalNumberInputProps {
@@ -61,13 +60,12 @@ export interface NationalNumberInputProps {
   // Digits or a formatted number
   value?: string | null;
   onChange?: (digits: string) => void;
-  required?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  // Shown under the input; left out: why the number is asked
   instruction?: string;
   // DD-MM-YYYY or YYYY-MM-DD: warns (never blocks) when the number differs
   birthDate?: string | null;
-  notApplicable?: NotApplicableOption | null;
   // Where the field sits in a narrow cell (admin fiscal attest payers): the
   // check mark only, no label
   compact?: boolean;
@@ -115,33 +113,26 @@ export function NationalNumberInput({
   label,
   value = '',
   onChange,
-  required = false,
   disabled = false,
   placeholder = NATIONAL_NUMBER_PLACEHOLDER,
   instruction,
   birthDate = null,
-  notApplicable = null,
   compact = false
 }: NationalNumberInputProps) {
   registerRule();
-  const checkboxId = React.useId();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const pendingCaret = React.useRef<number | null>(null);
   const [digits, setDigits] = React.useState(() => digitsOf(value));
   const [left, setLeft] = React.useState(false);
-  const [naChecked, setNaChecked] = React.useState(!!notApplicable?.checked);
   // Re-render after every keystroke, also when the digits stay the same (a
   // letter typed), so the mask and the caret are put back
   const [, rerender] = React.useReducer((n: number) => n + 1, 0);
 
-  // Follow a value or "not applicable" set from outside (e.g. reset)
+  // Follow a value set from outside (e.g. reset)
   const outsideDigits = digitsOf(value);
   React.useEffect(() => {
     setDigits((current) => (current === outsideDigits ? current : outsideDigits));
   }, [outsideDigits]);
-  React.useEffect(() => {
-    setNaChecked(!!notApplicable?.checked);
-  }, [notApplicable?.checked]);
 
   React.useLayoutEffect(() => {
     if (pendingCaret.current !== null && inputRef.current) {
@@ -162,25 +153,11 @@ export function NationalNumberInput({
   };
 
   const check = checkNationalNumber(digits);
-  const posted = naChecked ? '' : digits;
-  const isRequired = required && !naChecked;
+  const posted = digits;
 
   // Taking part in a core Form's validation (submit), like Field does
   const form = useFormContext() as any;
-  const rules = React.useMemo(() => {
-    if (naChecked) return [];
-    const list: any[] = [];
-    if (required) {
-      list.push({
-        rule: 'notEmpty',
-        message: notApplicable
-          ? _('Enter the national number, or tick the box below if it does not apply.')
-          : _('Enter the national number.')
-      });
-    }
-    list.push(RULE);
-    return list;
-  }, [naChecked, required, !!notApplicable]);
+  const rules = React.useMemo(() => [RULE], []);
   React.useEffect(() => {
     if (!form || !name) return undefined;
     form.addField(name, posted, rules);
@@ -196,24 +173,20 @@ export function NationalNumberInput({
 
   // Live feedback
   let message: string | undefined;
-  if (!naChecked && !disabled) {
+  if (!disabled) {
     if (check.problem === 'checksum') {
       message = _('This national number is not correct. Check for a typo.');
     } else if (check.problem === 'incomplete' && left) {
       message = _('A national number has 11 digits. You entered ${count}.', { count: String(digits.length) });
-    } else if (check.problem === 'empty' && left && isRequired) {
-      message = notApplicable
-        ? _('Enter the national number, or tick the box below if it does not apply.')
-        : _('Enter the national number.');
     }
   }
-  const comparison = !naChecked && check.ok ? compareWithBirthDate(digits, birthDate) : 'unknown';
+  const comparison = check.ok ? compareWithBirthDate(digits, birthDate) : 'unknown';
   const warning =
     comparison === 'mismatch' || comparison === 'other_century'
       ? _('This number does not match the date of birth (${date}).', { date: birthDateText(birthDate) })
       : undefined;
 
-  const shownLabel = compact ? undefined : label ? (isRequired ? `${label} *` : label) : undefined;
+  const shownLabel = compact ? undefined : label;
 
   return (
     <div className={`national-number-input${compact ? '' : ' mb-2'}`}>
@@ -221,12 +194,12 @@ export function NationalNumberInput({
         ref={inputRef}
         label={shownLabel}
         placeholder={placeholder}
-        value={naChecked ? '' : maskNationalNumber(digits)}
-        disabled={disabled || naChecked}
+        value={maskNationalNumber(digits)}
+        disabled={disabled}
         inputMode="numeric"
         autocomplete="off"
-        instruction={compact ? undefined : instruction}
-        suffix={check.ok && !naChecked ? <CheckMark /> : undefined}
+        instruction={compact ? undefined : instruction ?? nationalNumberDescription()}
+        suffix={check.ok ? <CheckMark /> : undefined}
         error={formError ?? message}
         onFocus={() => setLeft(false)}
         onBlur={() => setLeft(true)}
@@ -265,20 +238,6 @@ export function NationalNumberInput({
         </div>
       )}
       {name && <input type="hidden" name={name} value={posted} />}
-      {notApplicable && (
-        <div className="mt-1">
-          <Checkbox
-            id={checkboxId}
-            name={notApplicable.name ?? undefined}
-            label={notApplicable.label}
-            isChecked={naChecked}
-            onChange={(e) => {
-              setNaChecked(e.target.checked);
-              notApplicable.onChange?.(e.target.checked);
-            }}
-          />
-        </div>
-      )}
     </div>
   );
 }

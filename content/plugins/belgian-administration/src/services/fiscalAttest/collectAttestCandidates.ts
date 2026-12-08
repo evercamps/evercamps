@@ -37,7 +37,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
   const registrations = await query(
     `SELECT r.registration_id, r.created_at, r.registration_product_id, r.product_variant_id,
             p.participant_id, p.first_name, p.last_name, p.birth_date, p.customer_id AS participant_customer_id,
-            p.national_number, p.national_number_not_applicable,
+            p.national_number,
             pr.fiscal_attest_eligible, pr.uuid AS product_uuid, pd.name AS product_name,
             pv.title AS variant_title, pv.price AS variant_price
      FROM registration r
@@ -222,7 +222,6 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
       lastName: r.last_name,
       birthDate: toDateString(r.birth_date),
       nationalNumber: r.national_number ?? null,
-      nationalNumberNotApplicable: !!r.national_number_not_applicable,
       productId: r.registration_product_id,
       productName: r.product_name ?? '',
       productEditUrl: r.product_uuid ? buildUrl('productEdit', { id: r.product_uuid }) : null,

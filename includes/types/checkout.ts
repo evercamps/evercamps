@@ -55,8 +55,6 @@ export interface AskedParticipantField {
   required: boolean;
   // The plugin draws the input: core only places an Area
   drawnByPlugin: boolean;
-  // The code of the field's "not applicable" flag, posted next to it
-  notApplicableCode?: string | null;
 }
 
 export interface CheckoutSetting {

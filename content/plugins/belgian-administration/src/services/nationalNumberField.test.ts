@@ -1,13 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  createNationalNumberField,
-  isAskedForTarget,
-  NATIONAL_NUMBER_NOT_APPLICABLE
-} from './nationalNumberField.js';
+import { createNationalNumberField, isAskedForTarget } from './nationalNumberField.js';
 
 // The child's national number as a participant field (#226). Core's part
-// (required check, "not applicable" counting as an answer, storage) is tested
+// (never required, empty answers skipped, storage) is tested
 // in core/modules/camp/tests/unit/participantFields.test.ts; here: what this
 // plugin's definition says.
 
@@ -15,15 +11,13 @@ const field = createNationalNumberField();
 const validate = (value: string) => field.validate(value, { label: 'Rijksregisternummer kind' });
 
 describe('the national number participant field', () => {
-  it('is drawn by the plugin, stored in its own column, sensitive, and can be answered "not applicable"', () => {
+  it('is drawn by the plugin, stored in its own column, sensitive, and never required', () => {
     assert.equal(field.code, 'national_number');
     assert.equal(field.column, 'national_number');
     assert.equal(field.drawnByPlugin, true);
     assert.equal(field.sensitive, true);
-    assert.deepEqual(field.notApplicable, {
-      code: NATIONAL_NUMBER_NOT_APPLICABLE,
-      column: 'national_number_not_applicable'
-    });
+    assert.equal(field.neverRequired, true);
+    assert.equal('notApplicable' in field, false);
   });
 
   it('keeps a valid number as 11 digits, however it was typed', () => {

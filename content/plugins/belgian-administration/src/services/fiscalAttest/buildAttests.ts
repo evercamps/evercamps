@@ -41,7 +41,6 @@ export interface CandidateRegistration {
   lastName: string;
   birthDate: string | null;
   nationalNumber: string | null;
-  nationalNumberNotApplicable: boolean;
   productId: number;
   productName: string;
   productEditUrl?: string | null;
@@ -265,12 +264,10 @@ export function buildAttests(
     }
 
     // Child national number (warning: the attest can be made without it)
-    if (!c.nationalNumberNotApplicable) {
-      if (!c.nationalNumber) {
-        issue('warning', 'no_child_national_number', 'No national number for the child');
-      } else if (!isValidNationalNumber(c.nationalNumber)) {
-        issue('warning', 'invalid_child_national_number', 'Invalid national number for the child');
-      }
+    if (!c.nationalNumber) {
+      issue('warning', 'no_child_national_number', 'No national number for the child');
+    } else if (!isValidNationalNumber(c.nationalNumber)) {
+      issue('warning', 'invalid_child_national_number', 'Invalid national number for the child');
     }
 
     // Amount: manual > order line > none
@@ -340,7 +337,7 @@ export function buildAttests(
             firstName: c.firstName,
             lastName: c.lastName,
             birthDate: c.birthDate,
-            nationalNumber: c.nationalNumberNotApplicable ? null : c.nationalNumber
+            nationalNumber: c.nationalNumber
           },
           payer: { ...payer, sharePercent: 100 },
           periods: [],

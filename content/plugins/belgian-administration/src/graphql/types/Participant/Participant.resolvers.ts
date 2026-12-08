@@ -6,7 +6,6 @@
 interface ParticipantRow {
   customerId?: number | null;
   nationalNumber?: string | null;
-  nationalNumberNotApplicable?: boolean | null;
 }
 
 interface Context {
@@ -25,10 +24,6 @@ export function canSeeParticipantFiscalData(participant: ParticipantRow, context
 export default {
   Participant: {
     nationalNumber: (participant: ParticipantRow, _: unknown, context: Context) =>
-      canSeeParticipantFiscalData(participant, context) ? participant.nationalNumber ?? null : null,
-    nationalNumberNotApplicable: (participant: ParticipantRow, _: unknown, context: Context) =>
-      canSeeParticipantFiscalData(participant, context)
-        ? participant.nationalNumberNotApplicable ?? null
-        : null
+      canSeeParticipantFiscalData(participant, context) ? participant.nationalNumber ?? null : null
   }
 };

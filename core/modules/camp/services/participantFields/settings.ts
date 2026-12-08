@@ -78,6 +78,22 @@ export async function getFieldSettings(): Promise<ParticipantFieldSettingEntry[]
 }
 
 /**
+ * The state a field gets: its fixed state if it has one, otherwise the
+ * organiser's choice, with Required lowered to Optional for a field that is
+ * never required (the national number).
+ */
+export function effectiveFieldState(
+  definition: ParticipantFieldDefinition,
+  state: ParticipantFieldState | undefined
+): ParticipantFieldState {
+  if (definition.fixedState) {
+    return definition.fixedState;
+  }
+  const chosen = state ?? 'not_asked';
+  return definition.neverRequired && chosen === 'required' ? 'optional' : chosen;
+}
+
+/**
  * Every definition with its state, label and position, in position order.
  * Fields without an entry are not asked and come last, in registration
  * order. A fixed state (the membership number) can't be changed.
@@ -95,7 +111,7 @@ export function mergeFieldSettings(
           ...definition,
           defaultLabel: definition.label,
           label: entry?.label || definition.label,
-          state: definition.fixedState ?? entry?.state ?? 'not_asked',
+          state: effectiveFieldState(definition, entry?.state),
           position: entry ? entry.position : Number.MAX_SAFE_INTEGER
         },
         index
@@ -108,7 +124,7 @@ export function mergeFieldSettings(
 /**
  * The setting to store when the organiser saves Camp settings: duplicate
  * codes dropped (the first wins), positions renumbered in the posted order,
- * fixed states enforced, and the stored entries of fields that are not known
+ * fixed states and "never required" enforced, and the stored entries of fields that are not known
  * now (a plugin switched off) kept after them.
  */
 export function normaliseFieldSettingsForSave(
@@ -125,7 +141,7 @@ export function normaliseFieldSettingsForSave(
     const label = entry.label && entry.label !== definition.label ? entry.label : null;
     return {
       code: entry.code,
-      state: definition.fixedState ?? entry.state,
+      state: effectiveFieldState(definition, entry.state),
       label,
       position: index
     };

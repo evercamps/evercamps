@@ -22,8 +22,7 @@ import { MEMBERSHIP_NUMBER_FIELD } from '../membership.js';
 //       drawnByPlugin: true,                    // core only places a slot
 //       condition: (target) => ...,             // asked only for some camps
 //       validate: (value) => digitsOnly(value), // throw to reject
-//       notApplicable: { code: 'national_number_not_applicable',
-//                        column: 'national_number_not_applicable' }
+//       neverRequired: true,                    // Not asked or Optional only
 //       sensitive: true                         // never offered in an export
 //     }
 //   ]);
@@ -83,13 +82,10 @@ export interface ParticipantFieldDefinition {
   column?: string;
   // A state the organiser can't change (the membership number: optional)
   fixedState?: ParticipantFieldState;
-  // The field can be answered "not applicable" (e.g. the national number of
-  // a child without one): a yes/no value posted as `code` next to the field.
-  // When it is yes, the field counts as answered (also when required), its
-  // value is not kept, and the flag is kept with the answers as 'yes' and
-  // stored in `column` (a boolean participant column) or, without one, in
-  // the JSON store. The input drawing the field draws the checkbox too.
-  notApplicable?: { code: string; column?: string };
+  // The organiser can choose Not asked or Optional, never Required (the
+  // national number: a parent may always leave it empty). A stored
+  // "required" counts as optional.
+  neverRequired?: boolean;
   // Sensitive field (GLOSSARY.md): too private to leave the shop, such as a
   // child's national number. The organiser still sees and edits it on the
   // participant, but it is never offered in, or accepted by, the
@@ -150,11 +146,7 @@ function isValidDefinition(field: unknown): field is ParticipantFieldDefinition 
     typeof f.code === 'string' &&
     CODE_PATTERN.test(f.code) &&
     typeof f.label === 'string' &&
-    (PARTICIPANT_FIELD_TYPES as readonly string[]).includes(f.type) &&
-    (f.notApplicable === undefined ||
-      (typeof f.notApplicable?.code === 'string' &&
-        CODE_PATTERN.test(f.notApplicable.code) &&
-        f.notApplicable.code !== f.code))
+    (PARTICIPANT_FIELD_TYPES as readonly string[]).includes(f.type)
   );
 }
 

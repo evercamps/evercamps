@@ -19,6 +19,10 @@ type ParticipantFieldSetting {
   The state can't be changed (the membership number is always optional)
   """
   stateLocked: Boolean!
+  """
+  The organiser can't choose Required (the national number: always optional)
+  """
+  neverRequired: Boolean!
   position: Int!
   drawnByPlugin: Boolean!
   """

@@ -37,7 +37,7 @@ a single field component wired into that area covers "create registration form",
 - `src/pages/admin/participantEdit+participantNew/NationalNumberField.jsx` plugs
   into the `participantEditGeneral` area (`sortOrder: 25`, right after Last Name
   and before any admin-configured extra checkout fields) — no core files are
-  touched. It renders the text field plus a "Not applicable" checkbox, fetches the
+  touched. It renders the text field, fetches the
   existing value on the edit page via its own `query` export, and registers a
   client-side validation rule (`nationalNumber`) with the shared form validator.
 - `src/lib/nationalNumber.js` is the framework-free checksum validator (mod 97,
@@ -50,13 +50,12 @@ a single field component wired into that area covers "create registration form",
   `updateParticipant` (the admin form's services) — front-store checkout writes to
   the `participant` table directly and is unaffected.
 - `src/graphql/types/Participant/Participant.graphql` extends the `Participant`
-  GraphQL type with `nationalNumber` / `nationalNumberNotApplicable`, so the value
+  GraphQL type with `nationalNumber`, so the value
   can be queried back for the edit page. No resolver is needed: the base
   participant query already selects every column, and `camelCase()` maps
   `national_number` -> `nationalNumber` automatically.
-- `src/migration/Version-1.0.0.js` adds `national_number` (nullable varchar) and
-  `national_number_not_applicable` (boolean, default false) to the `participant`
-  table on next boot.
+- `src/migration/Version-1.0.0.js` adds `national_number` (nullable varchar) to the
+  `participant` table on next boot.
 
 ### Validation
 
@@ -68,8 +67,9 @@ century), so both variants are checked. Only the checksum is validated — not t
 birth-date plausibility — since the "unknown day/month" convention (`00`) makes date
 validation unreliable.
 
-Checking "Not applicable" skips both client- and server-side validation entirely,
-regardless of what's currently in the text field.
+The national number is always optional (#247): an empty value is accepted
+everywhere, and only a typed number is checked. A child or payer without a Belgian
+national number leaves it empty. Every input shows why the number is asked.
 
 ## Enable the extension
 

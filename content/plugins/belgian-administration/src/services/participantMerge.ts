@@ -30,8 +30,7 @@ export async function moveFiscalDataOnMerge(
   await execute(
     connection,
     `UPDATE "participant" s
-     SET "national_number" = d."national_number",
-         "national_number_not_applicable" = false
+     SET "national_number" = d."national_number"
      FROM "participant" d
      WHERE s.participant_id = ${survivorId}
        AND d.participant_id = ${duplicateId}

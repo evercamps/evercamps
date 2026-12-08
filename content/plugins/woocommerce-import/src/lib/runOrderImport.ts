@@ -688,15 +688,12 @@ async function findOrCreateParticipant(
   if (nationalNumberEnabled) {
     if (participant.nationalNumber && isValidNationalNumber(participant.nationalNumber)) {
       data.national_number = participant.nationalNumber;
-    } else {
-      if (participant.nationalNumber) {
-        // Never log the number itself (belgian-administration ADR-0012)
-        debug(
-          `Invalid national number for participant ${participant.firstName} ${participant.lastName}: ` +
-            'creating it without one.'
-        );
-      }
-      data.national_number_not_applicable = true;
+    } else if (participant.nationalNumber) {
+      // Never log the number itself (belgian-administration ADR-0012)
+      debug(
+        `Invalid national number for participant ${participant.firstName} ${participant.lastName}: ` +
+          'creating it without one.'
+      );
     }
   }
 

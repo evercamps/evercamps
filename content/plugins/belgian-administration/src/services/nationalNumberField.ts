@@ -8,15 +8,13 @@ import {
 // The child's national number as a participant field (#226, ADR-0009): one
 // definition, drawn by this plugin (core only places the slot
 // participantField_national_number, filled by NationalNumberSlot), stored in
-// the participant's own column. A child without a Belgian national number
-// is answered "not applicable" (the participant's
-// national_number_not_applicable column); that counts as an answer when the
-// field is Required. Only asked for camps eligible for a fiscal attest. The
+// the participant's own column. Never required (#247): the organiser chooses
+// Not asked or Optional, and a child without a Belgian national number just
+// leaves it empty. Only asked for camps eligible for a fiscal attest. The
 // payer's national number is a checkout field (PayerNationalNumber), not a
 // participant field. No core imports here, so it can be unit tested.
 
 export const NATIONAL_NUMBER_FIELD_CODE = 'national_number';
-export const NATIONAL_NUMBER_NOT_APPLICABLE = 'national_number_not_applicable';
 
 type Translate = (text: string, values?: Record<string, string>) => string;
 
@@ -81,10 +79,9 @@ export function createNationalNumberField(translate: Translate = interpolate) {
     // export. Core's definition type gets this flag in #228; until then it is
     // an extra property core ignores.
     sensitive: true,
-    notApplicable: { code: NATIONAL_NUMBER_NOT_APPLICABLE, column: NATIONAL_NUMBER_NOT_APPLICABLE },
+    neverRequired: true,
     condition: isAskedForTarget,
-    // Core calls this for a non-empty value only, and not when "not
-    // applicable" is ticked.
+    // Core calls this for a non-empty value only: empty is always fine.
     validate: (value: string, context: { label?: string } = {}): string => {
       try {
         return normaliseValidNationalNumber(value, translate);

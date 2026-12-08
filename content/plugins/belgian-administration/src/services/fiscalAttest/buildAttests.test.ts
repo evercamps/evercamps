@@ -21,7 +21,6 @@ function candidate(overrides: Partial<CandidateRegistration> = {}): CandidateReg
     lastName: 'Peeters',
     birthDate: '2016-05-01',
     nationalNumber: '16050100178',
-    nationalNumberNotApplicable: false,
     productId: 100,
     productName: 'Omnisport',
     variantTitle: 'Week 1 zomer 2026',
