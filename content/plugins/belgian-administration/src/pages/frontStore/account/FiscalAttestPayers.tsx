@@ -1,6 +1,7 @@
 import React from 'react';
 import { toast } from 'react-toastify';
 import { _ } from '@evercamps/evercamps/lib/locale/translate/_';
+import { NationalNumberInput } from '../../../components/NationalNumberInput.js';
 import { isValidNationalNumber } from '../../../lib/nationalNumber.js';
 
 // "Fiscal attest – split between parents" on the customer account page.
@@ -148,16 +149,17 @@ function ChildYearRow({ item, api }: { item: ChildYear; api: string }) {
       {editing && (
         <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
           {field('fullName', _('Name of the other parent'))}
-          {field('nationalNumber', _('National number of the other parent'), 'YY.MM.DD-XXX.XX')}
+          <div>
+            <NationalNumberInput
+              label={_('National number of the other parent')}
+              value={other.nationalNumber ?? ''}
+              onChange={(digits) => setOther({ ...other, nationalNumber: digits })}
+            />
+          </div>
           {field('street', _('Street and number'))}
           {field('postcode', _('Postcode'))}
           {field('city', _('City'))}
           {field('sharePercent', _("Other parent's share (%)"))}
-          {nnInvalid && (
-            <div className="text-critical text-sm md:col-span-2">
-              {_('This is not a valid Belgian national number')}
-            </div>
-          )}
           {item.locked && (
             <div className="text-sm text-textSubdued md:col-span-2">
               {_('The attests for this year are already made: your change is sent to the organiser as a request.')}

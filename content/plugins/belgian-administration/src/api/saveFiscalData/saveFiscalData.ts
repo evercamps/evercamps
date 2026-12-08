@@ -1,24 +1,13 @@
-import { select, update } from '@evershop/postgres-query-builder';
+import { update } from '@evershop/postgres-query-builder';
 import type { NextFunction, Request, Response } from 'express';
-import { pool } from '../../core.js';
-import { isValidNationalNumber, isTruthyFlag } from '../../lib/nationalNumber.js';
+import { pool, translate } from '../../core.js';
+import { normaliseNationalNumber } from '../../lib/nationalNumber.js';
+import { normaliseValidNationalNumber } from '../../services/nationalNumberField.js';
 
 // POST /api/fiscal-data  (storefront, logged-in customer)
-// Body: {
-//   nationalNumber?: string,                       // the customer's own (payer)
-//   participants?: { uuid, nationalNumber, notApplicable }[]   // their children
-// }
-// Only participants linked to the logged-in customer can be changed.
-
-interface ParticipantInput {
-  uuid: string;
-  nationalNumber?: string | null;
-  notApplicable?: boolean | string | number;
-}
-
-function digits(value: unknown): string {
-  return String(value ?? '').replace(/\D/g, '');
-}
+// Body: { nationalNumber?: string }: the customer's own (payer); empty clears
+// it. The children's national numbers are their participant field (#226),
+// saved with the other participant answers (core updateMyParticipantFields).
 
 function fail(response: Response, status: number, message: string) {
   response.status(status);
@@ -33,49 +22,21 @@ export default async (request: Request, response: Response, _next: NextFunction)
       fail(response, 401, 'Please log in first');
       return;
     }
-    const body = (request.body || {}) as {
-      nationalNumber?: string | null;
-      participants?: ParticipantInput[];
-    };
+    const body = (request.body || {}) as { nationalNumber?: string | null };
 
     if (body.nationalNumber !== undefined) {
-      const value = digits(body.nationalNumber);
-      if (value && !isValidNationalNumber(value)) {
-        fail(response, 400, 'Your national number is not a valid Belgian national number');
-        return;
+      let value: string | null = null;
+      if (normaliseNationalNumber(body.nationalNumber) !== '') {
+        try {
+          value = normaliseValidNationalNumber(body.nationalNumber, translate);
+        } catch (e) {
+          fail(response, 400, (e as Error).message);
+          return;
+        }
       }
       await update('customer')
-        .given({ national_number: value || null })
+        .given({ national_number: value })
         .where('customer_id', '=', customer.customer_id)
-        .execute(pool);
-    }
-
-    for (const input of body.participants ?? []) {
-      const participant = await select('participant_id', 'first_name')
-        .from('participant')
-        .where('uuid', '=', input.uuid)
-        .and('customer_id', '=', customer.customer_id)
-        .load(pool);
-      if (!participant) {
-        fail(response, 403, 'Participant not found');
-        return;
-      }
-      const notApplicable = isTruthyFlag(input.notApplicable) || input.notApplicable === 'true';
-      const value = notApplicable ? '' : digits(input.nationalNumber);
-      if (value && !isValidNationalNumber(value)) {
-        fail(
-          response,
-          400,
-          `National number of ${participant.first_name} is not a valid Belgian national number`
-        );
-        return;
-      }
-      await update('participant')
-        .given({
-          national_number: value || null,
-          national_number_not_applicable: notApplicable
-        })
-        .where('participant_id', '=', participant.participant_id)
         .execute(pool);
     }
 

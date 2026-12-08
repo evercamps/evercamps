@@ -4,6 +4,9 @@ import '../Field.scss';
 
 interface CheckboxProps {
   name?: string;
+  // The checkbox's id (default: its name); give one when the same name is
+  // used more than once on a page, so each label ticks its own box
+  id?: string;
   label?: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   error?: string;
@@ -27,6 +30,7 @@ function UnCheckedIcon() {
 
 function Checkbox({
   name,
+  id,
   label = '',
   onChange,
   error,
@@ -47,10 +51,10 @@ function Checkbox({
   return (
     <div className={`form-field-container ${error ? 'has-error' : null}`}>
       <div className="field-wrapper radio-field">
-        <label htmlFor={name}>
+        <label htmlFor={id ?? name}>
           <input
             type="checkbox"
-            id={name}
+            id={id ?? name}
             value={_isChecked ? 1 : 0}
             checked={_isChecked}
             onChange={onChangeFunc}

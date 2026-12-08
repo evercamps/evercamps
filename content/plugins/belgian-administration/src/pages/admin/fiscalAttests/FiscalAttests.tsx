@@ -5,6 +5,7 @@ import { useModal } from '@components/modal/useModal';
 import React from 'react';
 import { toast } from 'react-toastify';
 import { FiscalAttestBelcotax, type BelcotaxApis } from '../../../components/admin/FiscalAttestBelcotax.js';
+import { NationalNumberInput } from '../../../components/NationalNumberInput.js';
 
 // Admin "Fiscal attests" page (core/.docs/fiscal-attests.md, Phase 7):
 // pick an income year, see what would be generated and why registrations are
@@ -520,11 +521,10 @@ function PayersCell({
             value={row.fullName}
             onChange={(e) => update(index, { fullName: e.target.value })}
           />
-          <input
-            className="form-field"
-            placeholder="National number"
+          <NationalNumberInput
+            compact
             value={row.nationalNumber ?? ''}
-            onChange={(e) => update(index, { nationalNumber: e.target.value })}
+            onChange={(digits) => update(index, { nationalNumber: digits })}
           />
           <input
             className="form-field"

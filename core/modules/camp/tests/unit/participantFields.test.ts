@@ -51,6 +51,21 @@ addProcessor<ParticipantFieldDefinition[]>('participantFields', (fields) => [
     drawnByPlugin: true,
     column: 'passport'
   },
+  // A field that can be answered "not applicable"
+  {
+    code: 'tax_id',
+    label: 'Tax id',
+    type: 'text',
+    drawnByPlugin: true,
+    column: 'tax_id',
+    notApplicable: { code: 'tax_id_not_applicable', column: 'tax_id_not_applicable' },
+    validate: (value) => {
+      if (!/^\d+$/.test(value.replace(/\D/g, ''))) {
+        throw new Error('Tax id: digits only');
+      }
+      return value.replace(/\D/g, '');
+    }
+  },
   // A duplicate code is ignored: the first registration wins
   { code: 'birth_date', label: 'Another birth date', type: 'text' }
 ]);
@@ -64,7 +79,7 @@ const { convertLegacyFieldSettings, normaliseFieldSettingsForSave, parseFieldSet
 const { codeFromLabel, uniqueCodeFromLabel, normaliseOrganiserFieldInput } = await import(
   '../../services/participantFields/organiserFieldInput.js'
 );
-const { readParticipantAnswers } = await import('../../services/participantFields/storage.js');
+const { readParticipantAnswers, withoutAnswers } = await import('../../services/participantFields/storage.js');
 
 const camp = { product: { product_id: 1, has_shirt: false }, variant: { product_variant_id: 10, member_price: null } };
 const shirtCamp = { product: { product_id: 2, has_shirt: true }, variant: { product_variant_id: 20, member_price: null } };
@@ -389,5 +404,63 @@ describe('readParticipantAnswers', () => {
         definitions
       )
     ).toEqual({ birth_date: '2016-04-01', allergies: 'Nuts' });
+  });
+});
+
+describe('a field that can be answered "not applicable"', () => {
+  it('gives the code of its flag to the input', async () => {
+    setFields([{ code: 'tax_id', state: 'optional' }, { code: 'birth_date', state: 'optional' }]);
+    expect(await fieldsToAsk(camp)).toEqual([
+      expect.objectContaining({ code: 'tax_id', notApplicableCode: 'tax_id_not_applicable' }),
+      expect.objectContaining({ code: 'birth_date', notApplicableCode: null })
+    ]);
+  });
+
+  it('counts "not applicable" as an answer to a required field and keeps no value', async () => {
+    setFields([{ code: 'tax_id', state: 'required' }]);
+    await expect(collectAnswers({ tax_id: '' }, camp)).rejects.toThrow('Tax id is required');
+    await expect(collectAnswers({ tax_id: '', tax_id_not_applicable: '0' }, camp)).rejects.toThrow(
+      'Tax id is required'
+    );
+    expect(await collectAnswers({ tax_id: '', tax_id_not_applicable: '1' }, camp)).toEqual({
+      tax_id_not_applicable: 'yes'
+    });
+    expect(await collectAnswers({ tax_id: '12-3', tax_id_not_applicable: 'yes' }, camp)).toEqual({
+      tax_id_not_applicable: 'yes'
+    });
+    expect(await collectAnswers({ tax_id: '12-3', tax_id_not_applicable: '0' }, camp)).toEqual({ tax_id: '123' });
+  });
+
+  it('on an edit, ticking clears the value and unticking clears the flag', async () => {
+    setFields([{ code: 'tax_id', state: 'optional' }]);
+    expect(await collectEditedAnswers({ tax_id: '123', tax_id_not_applicable: '1' })).toEqual({
+      tax_id: null,
+      tax_id_not_applicable: 'yes'
+    });
+    expect(await collectEditedAnswers({ tax_id: '1.23', tax_id_not_applicable: '0' })).toEqual({
+      tax_id: '123',
+      tax_id_not_applicable: null
+    });
+    expect(await collectEditedAnswers({ tax_id_not_applicable: '1' }, { enforceRequired: true })).toEqual({
+      tax_id: null,
+      tax_id_not_applicable: 'yes'
+    });
+  });
+
+  it('reads the flag from its column and leaves it out of the participant data', async () => {
+    const definitions = await listParticipantFields();
+    expect(readParticipantAnswers({ tax_id: null, tax_id_not_applicable: true }, definitions)).toEqual({
+      tax_id_not_applicable: 'yes'
+    });
+    expect(readParticipantAnswers({ tax_id: '123', tax_id_not_applicable: false }, definitions)).toEqual({
+      tax_id: '123'
+    });
+    expect(
+      await withoutAnswers(
+        { first_name: 'Emma', tax_id: '', tax_id_not_applicable: '1' },
+        { tax_id: null, tax_id_not_applicable: 'yes' },
+        definitions
+      )
+    ).toEqual({ first_name: 'Emma' });
   });
 });

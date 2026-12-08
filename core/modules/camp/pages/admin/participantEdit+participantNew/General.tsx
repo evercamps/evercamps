@@ -9,6 +9,7 @@ import type { AskedParticipantField } from '../../../../../types/checkout';
 interface ParticipantFieldAnswer extends AskedParticipantField {
   asked: boolean;
   value: string | null;
+  notApplicable?: boolean;
 }
 
 interface Participant {
@@ -31,7 +32,10 @@ export default function General({ participant, participantFieldsToAsk = [] }: Pr
   // "Required" isn't enforced for the organiser.
   const participantFields: ParticipantFieldAnswer[] = participant
     ? participant.fieldAnswers ?? []
-    : participantFieldsToAsk.map((field) => ({ ...field, asked: true, value: null }));
+    : participantFieldsToAsk.map((field) => ({ ...field, asked: true, value: null, notApplicable: false }));
+  // The stored answers, for a plugin's input that compares with another
+  // field (e.g. the national number with the birth date)
+  const storedValues = Object.fromEntries(participantFields.map((field) => [field.code, field.value]));
 
   const fields = [
     {
@@ -70,6 +74,8 @@ export default function General({ participant, participantFieldsToAsk = [] }: Pr
     props: {
       field: field.asked ? field : { ...field, label: `${field.label} (not asked)` },
       value: field.value ?? '',
+      values: storedValues,
+      notApplicable: field.notApplicable === true,
       screen: 'adminParticipant',
       enforceRequired: false
     },
@@ -105,8 +111,10 @@ export const query = `
         placeholder
         required
         drawnByPlugin
+        notApplicableCode
         asked
         value
+        notApplicable
       }
     }
     participantFieldsToAsk {
@@ -117,6 +125,7 @@ export const query = `
       placeholder
       required
       drawnByPlugin
+      notApplicableCode
     }
   }
 `;

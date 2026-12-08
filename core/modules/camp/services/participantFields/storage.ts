@@ -1,4 +1,4 @@
-import type { ParticipantFieldDefinition } from './definitions.js';
+import { isYesAnswer, type ParticipantFieldDefinition } from './definitions.js';
 import { getParticipantFieldDefinitions } from './fieldService.js';
 import type { Queryable } from './organiserFields.js';
 
@@ -85,8 +85,31 @@ export function readParticipantAnswers(
     if (text !== '') {
       answers[definition.code] = text;
     }
+    const notApplicable = definition.notApplicable;
+    if (notApplicable) {
+      const flag = columnUsable(notApplicable.column) ? row[notApplicable.column] : store[notApplicable.code];
+      if (isYesAnswer(flag)) {
+        answers[notApplicable.code] = 'yes';
+      }
+    }
   }
   return answers;
+}
+
+/**
+ * The definitions by the code of their "not applicable" flag: the flag is
+ * stored with its field (definitions.ts, notApplicable).
+ */
+function byNotApplicableCode(
+  definitions: ParticipantFieldDefinition[]
+): Map<string, ParticipantFieldDefinition> {
+  const map = new Map<string, ParticipantFieldDefinition>();
+  for (const definition of definitions) {
+    if (definition.notApplicable) {
+      map.set(definition.notApplicable.code, definition);
+    }
+  }
+  return map;
 }
 
 async function loadParticipant(connection: unknown, participantId: number): Promise<Record<string, any> | null> {
@@ -154,10 +177,28 @@ export async function fillEmptyParticipantAnswers(
   }
   const defs = definitions ?? (await getParticipantFieldDefinitions());
   const byCode = new Map(defs.map((definition) => [definition.code, definition]));
+  const flags = byNotApplicableCode(defs);
   const store = jsonStore(row);
   const columns: Record<string, unknown> = {};
   const json: Record<string, string> = {};
   for (const [code, value] of entries) {
+    const flagOf = flags.get(code);
+    if (flagOf) {
+      // "Not applicable" only fills in when the participant has neither an
+      // answer nor the flag yet
+      const { column } = flagOf.notApplicable!;
+      const answers = readParticipantAnswers(row, [flagOf]);
+      if (isYesAnswer(value) && answers[flagOf.code] === undefined && answers[code] === undefined) {
+        if (column !== undefined) {
+          if (columnUsable(column) && Object.prototype.hasOwnProperty.call(row, column)) {
+            columns[column] = true;
+          }
+        } else {
+          json[code] = 'yes';
+        }
+      }
+      continue;
+    }
     const definition = byCode.get(code);
     const column = definition ? definition.column : code;
     if (column !== undefined) {
@@ -192,9 +233,10 @@ export async function withoutAnswers<T extends Record<string, any>>(
   const defs = definitions ?? (await getParticipantFieldDefinitions());
   const byCode = new Map(defs.map((definition) => [definition.code, definition]));
   const rest: Record<string, any> = { ...data };
+  const flags = byNotApplicableCode(defs);
   for (const code of codes) {
     delete rest[code];
-    const column = byCode.get(code)?.column;
+    const column = byCode.get(code)?.column ?? flags.get(code)?.notApplicable?.column;
     if (column && !PROTECTED_PARTICIPANT_COLUMNS.has(column)) {
       delete rest[column];
     }
@@ -218,15 +260,31 @@ export async function writeParticipantAnswers(
   }
   const defs = definitions ?? (await getParticipantFieldDefinitions());
   const byCode = new Map(defs.map((definition) => [definition.code, definition]));
+  const flags = byNotApplicableCode(defs);
   const columns: Record<string, unknown> = {};
   const json: Record<string, string> = {};
   const remove: string[] = [];
   for (const code of codes) {
+    const value = answers[code];
+    const flagOf = flags.get(code);
+    if (flagOf) {
+      // "Not applicable": a boolean column, or 'yes' in the JSON store
+      const { column } = flagOf.notApplicable!;
+      if (column !== undefined) {
+        if (columnUsable(column)) {
+          columns[column] = isYesAnswer(value);
+        }
+      } else if (isYesAnswer(value)) {
+        json[code] = 'yes';
+      } else {
+        remove.push(code);
+      }
+      continue;
+    }
     const definition = byCode.get(code);
     if (!definition) {
       continue;
     }
-    const value = answers[code];
     if (definition.column !== undefined) {
       if (columnUsable(definition.column)) {
         columns[definition.column] = value === null || value === '' ? null : value;

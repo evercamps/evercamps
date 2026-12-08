@@ -10,8 +10,11 @@ import type { AskedParticipantField } from '../../types/checkout';
 // page, cart edit, the admin participant page and the account page. It picks
 // the input by type. For a field whose plugin draws its own input, it places
 // an Area named after the field (participantField_<code>) and nothing else;
-// the plugin's component gets the field, its value, the screen and onChange
-// as `areaProps`.
+// the plugin's component gets as `areaProps`: the field, the input name, its
+// value, the participant's other values (e.g. the birth date typed above),
+// the screen, onChange, and for a field that can be answered "not
+// applicable" the flag's input name, whether it is ticked and
+// onNotApplicableChange.
 
 export type ParticipantFieldScreen = 'productPage' | 'cartEdit' | 'adminParticipant' | 'account';
 
@@ -34,9 +37,15 @@ function inputValue(event: unknown): string {
   return event === undefined || event === null ? '' : String(event);
 }
 
+function isYes(value: unknown): boolean {
+  return value === true || ['1', 'true', 'yes', 'on'].includes(String(value ?? '').toLowerCase());
+}
+
 export function ParticipantFieldInput({
   field,
   value,
+  values = {},
+  notApplicable = false,
   onChange,
   screen,
   enforceRequired = true,
@@ -44,6 +53,10 @@ export function ParticipantFieldInput({
 }: {
   field: AskedParticipantField;
   value: string;
+  // The participant's other answers (only for a field drawn by a plugin)
+  values?: Record<string, string | null | undefined>;
+  // Answered "not applicable" (a field with notApplicableCode)
+  notApplicable?: boolean;
   onChange?: (code: string, value: string) => void;
   screen: ParticipantFieldScreen;
   enforceRequired?: boolean;
@@ -62,9 +75,17 @@ export function ParticipantFieldInput({
         field={field}
         name={name}
         value={value}
+        values={values}
         screen={screen}
         enforceRequired={enforceRequired}
         onChange={(newValue: string) => onChange?.(field.code, newValue)}
+        notApplicableName={field.notApplicableCode ? `${namePrefix}${field.notApplicableCode}` : null}
+        notApplicable={notApplicable}
+        onNotApplicableChange={(checked: boolean) => {
+          if (field.notApplicableCode) {
+            onChange?.(field.notApplicableCode, checked ? 'yes' : '');
+          }
+        }}
       />
     );
   }
@@ -153,6 +174,8 @@ export default function ParticipantFieldInputs({
           <ParticipantFieldInput
             field={field}
             value={values[field.code] ?? ''}
+            values={values}
+            notApplicable={!!field.notApplicableCode && isYes(values[field.notApplicableCode])}
             onChange={onChange}
             screen={screen}
             enforceRequired={enforceRequired}

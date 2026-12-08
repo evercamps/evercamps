@@ -1,6 +1,10 @@
 import type { PoolClient } from '@evershop/postgres-query-builder';
 import { pool } from '../core.js';
-import { isValidNationalNumber } from '../lib/nationalNumber.js';
+import {
+  NATIONAL_NUMBER_PLACEHOLDER,
+  isValidNationalNumber,
+  normaliseNationalNumber
+} from '../lib/nationalNumber.js';
 
 // The payer's national number as a checkout field of an order an organiser
 // creates in the admin (core ADR-0010): asked once, optional, for camps
@@ -23,7 +27,7 @@ async function customerNumber(connection: { query: PoolClient['query'] }, custom
   const { rows } = await connection.query(`SELECT national_number FROM customer WHERE customer_id = $1`, [
     customerId
   ]);
-  const digits = String(rows[0]?.national_number ?? '').replace(/\D/g, '');
+  const digits = normaliseNationalNumber(rows[0]?.national_number);
   return digits || null;
 }
 
@@ -48,7 +52,7 @@ export async function addAdminPayerNationalNumberField(
       code: FIELD,
       label: 'Payer national number (rijksregisternummer)',
       type: 'text',
-      placeholder: 'YY.MM.DD-XXX.XX',
+      placeholder: NATIONAL_NUMBER_PLACEHOLDER,
       value: '',
       hint: onFile
         ? `On file: ${masked(onFile)}. Leave empty to use it, or type a new one.`
@@ -65,7 +69,7 @@ export async function saveAdminPayerNationalNumber(
   context: { customerId?: number | null },
   connection: PoolClient
 ): Promise<void> {
-  const typed = String(answers?.[FIELD] ?? '').replace(/\D/g, '');
+  const typed = normaliseNationalNumber(answers?.[FIELD]);
   if (typed && !isValidNationalNumber(typed)) {
     // Never repeat the number in the message
     throw new Error('Payer national number: this is not a valid Belgian national number');
