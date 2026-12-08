@@ -2,13 +2,9 @@ National number,Numéro de registre national
 This national number is not correct. Check for a typo.,Ce numéro de registre national est incorrect. Vérifiez qu'il n'y a pas de faute de frappe.
 "A national number has 11 digits. You entered ${count}.","Un numéro de registre national compte 11 chiffres. Vous en avez saisi ${count}."
 Enter the national number.,Saisissez le numéro de registre national.
-"Enter the national number, or tick the box below if it does not apply.","Saisissez le numéro de registre national, ou cochez la case ci-dessous s'il ne s'applique pas."
 This number does not match the date of birth (${date}).,Ce numéro ne correspond pas à la date de naissance (${date}).
 Valid national number,Numéro de registre national valide
-Not applicable (not a Belgian national),Sans objet (pas de nationalité belge)
-I am not a Belgian national,Je n'ai pas la nationalité belge
 Fiscal attest,Attestation fiscale
-Your national number is needed for the fiscal attest for childcare costs.,Votre numéro de registre national est nécessaire pour l'attestation fiscale des frais de garde d'enfants.
 Your national number (rijksregisternummer),Votre numéro de registre national
 Your national number,Votre numéro de registre national
 National number of the other parent,Numéro de registre national de l'autre parent
@@ -17,4 +13,4 @@ Not filled in,Non renseigné
 Please check the national number,Vérifiez le numéro de registre national
 Fiscal data,Données fiscales
 Fiscal data saved,Données fiscales enregistrées
-Needed for the fiscal attest for childcare costs.,Nécessaire pour l'attestation fiscale des frais de garde d'enfants.
+"Only needed for the fiscal attest for childcare costs. Leave it empty if you don't need an attest.","Uniquement nécessaire pour l'attestation fiscale pour frais de garde. Laissez vide si vous n'en avez pas besoin."

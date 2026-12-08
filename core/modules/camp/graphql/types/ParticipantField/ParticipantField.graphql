@@ -20,11 +20,6 @@ type AskedParticipantField {
   "participantField_<code>"
   """
   drawnByPlugin: Boolean!
-  """
-  The code of the field's "not applicable" flag, posted next to the field
-  (null when the field can't be answered "not applicable")
-  """
-  notApplicableCode: String
 }
 
 """
@@ -47,14 +42,6 @@ type ParticipantFieldAnswer {
   """
   asked: Boolean!
   value: String
-  """
-  The code of the field's "not applicable" flag (null when it has none)
-  """
-  notApplicableCode: String
-  """
-  Answered "not applicable"
-  """
-  notApplicable: Boolean!
 }
 
 extend type Query {

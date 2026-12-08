@@ -54,9 +54,6 @@ export default function FiscalData({ customer }: Props) {
       <div className="border-b mb-4 border-textSubdued">
         <h3>{_('Fiscal data')}</h3>
       </div>
-      <p className="text-textSubdued text-sm mb-4">
-        {_('Needed for the fiscal attest for childcare costs.')}
-      </p>
       <NationalNumberInput label={_('Your national number')} value={own} onChange={setOwn} />
       <button type="button" className="button primary mt-4" disabled={saving} onClick={save}>
         {saving ? _('Saving…') : _('Save')}

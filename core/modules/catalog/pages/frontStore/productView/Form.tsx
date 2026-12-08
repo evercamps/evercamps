@@ -432,7 +432,6 @@ export const query = `
           placeholder
           required
           drawnByPlugin
-          notApplicableCode
         }
         startDate
         endDate

@@ -13,7 +13,6 @@ import type { AskedParticipantField } from '../../../../../types/checkout';
 interface ParticipantFieldAnswer extends AskedParticipantField {
   asked: boolean;
   value: string | null;
-  notApplicable?: boolean;
 }
 
 interface Participant {
@@ -31,12 +30,7 @@ interface Props {
 function ParticipantAnswersForm({ participant }: { participant: Participant }) {
   const fields = participant.fieldAnswers.filter((field) => field.asked);
   const [values, setValues] = React.useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      fields.flatMap((field) => [
-        [field.code, field.value ?? ''],
-        ...(field.notApplicableCode ? [[field.notApplicableCode, field.notApplicable ? 'yes' : '']] : [])
-      ])
-    )
+    Object.fromEntries(fields.map((field) => [field.code, field.value ?? '']))
   );
   if (fields.length === 0) {
     return null;
@@ -112,10 +106,8 @@ export const query = `
           placeholder
           required
           drawnByPlugin
-          notApplicableCode
           asked
           value
-          notApplicable
         }
       }
     }

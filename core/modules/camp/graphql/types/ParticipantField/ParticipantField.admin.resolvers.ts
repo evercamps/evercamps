@@ -18,6 +18,7 @@ export default {
             source: field.source ?? 'plugin',
             state: field.state,
             stateLocked: field.fixedState !== undefined,
+            neverRequired: field.neverRequired === true,
             position: index,
             drawnByPlugin: field.drawnByPlugin === true,
             hasCondition: typeof field.condition === 'function',
