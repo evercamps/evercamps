@@ -207,7 +207,7 @@ export function ExportRegistrations({ modal, currentFilters, registrationIds }: 
       title={_('Export to Excel')}
       primaryAction={{ title: exporting ? _('Exporting...') : _('Export'), onAction: doExport }}
     >
-      <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+      <>
         <p className="mb-4 text-textSubdued">
           {registrationIds.length > 0
             ? _('Only the ${count} ticked registrations are exported.', { count: String(registrationIds.length) })
@@ -230,7 +230,7 @@ export function ExportRegistrations({ modal, currentFilters, registrationIds }: 
             </div>
           ))}
         </div>
-      </div>
+      </>
     </Modal>
   );
 }

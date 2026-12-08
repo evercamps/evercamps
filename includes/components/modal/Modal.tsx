@@ -19,8 +19,9 @@ interface ModalProps {
   } | null;
 }
 
-// A dialog in a card: the content in a padded card section (scrolls when it's
-// taller than the screen), Close and an optional primary action below it.
+// A dialog in a card: the content in a padded card section, Close and an
+// optional primary action below it. Only the content scrolls when the dialog
+// is taller than the screen (modal-fit in Alert.scss).
 function Modal({ modal, title, children, primaryAction = null }: ModalProps) {
   if (!modal.state.showing) {
     return null;
@@ -28,7 +29,7 @@ function Modal({ modal, title, children, primaryAction = null }: ModalProps) {
   return (
     <div className={modal.className} onAnimationEnd={modal.onAnimationEnd}>
       <div className="modal-wrapper flex self-center justify-center items-center" tabIndex={-1} role="dialog">
-        <div className="modal">
+        <div className="modal modal-fit">
           <Card title={title}>
             <div className="modal-content">
               <Card.Session>{children}</Card.Session>
