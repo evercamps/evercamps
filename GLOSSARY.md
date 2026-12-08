@@ -110,3 +110,13 @@ _Avoid_: Presence, check-in, RSVP, tinker
 **Absence notice**:
 A customer telling the organiser in advance that a participant will not be there on a camp day.
 _Avoid_: Sick note, cancellation, RSVP
+
+### Admin
+
+**Admin user**:
+An organiser's login to the admin. Every admin user can do everything in the admin.
+_Avoid_: Staff account, backend user
+
+**Admin invitation**:
+An email inviting someone to become an admin user, with a link to set their own password. The link works once and expires after 7 days; an admin can resend it (a new link, valid 7 more days) or revoke it. The admin user only exists once the invitation is accepted.
+_Avoid_: Admin registration, user signup

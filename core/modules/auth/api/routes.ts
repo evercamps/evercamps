@@ -72,13 +72,49 @@ export const routes: RouteDefinition[] = [
   },
 
   {
-    routeId: 'createAdminUser',
+    routeId: 'inviteAdminUser',
     region: 'api',
-    path: '/admin/users',
+    path: '/admin/invitations',
     methods: ['POST'],
     middleware: [
       { id: 'bodyParser', after: ['context'], before: ['auth'] },
       { id: 'index', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'resendAdminInvitation',
+    region: 'api',
+    path: '/admin/invitations/:id/resend',
+    methods: ['POST'],
+    middleware: [
+      { id: 'index', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'revokeAdminInvitation',
+    region: 'api',
+    path: '/admin/invitations/:id',
+    methods: ['DELETE'],
+    middleware: [
+      { id: 'index', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'adminInvitation',
+    region: 'admin',
+    middleware: [
+      { id: 'index', after: ['auth'], before: ['buildQuery'] },
+    ],
+  },
+
+  {
+    routeId: 'adminInvitationAcceptJson',
+    region: 'admin',
+    middleware: [
+      { id: 'acceptInvitation', after: ['bodyParser'], before: ['buildQuery'] },
     ],
   },
 

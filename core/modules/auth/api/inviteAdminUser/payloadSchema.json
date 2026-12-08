@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "full_name": { "type": "string", "minLength": 1 },
+    "email": { "type": "string", "format": "email" }
+  },
+  "required": ["full_name", "email"],
+  "additionalProperties": true,
+  "errorMessage": {
+    "properties": {
+      "full_name": "Full name is required",
+      "email": "Email is invalid"
+    }
+  }
+}

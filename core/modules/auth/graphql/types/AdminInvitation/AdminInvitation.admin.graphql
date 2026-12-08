@@ -1,0 +1,18 @@
+"""
+A pending invitation to become an admin user
+"""
+type AdminInvitation {
+  uuid: String!
+  email: String!
+  fullName: String!
+  createdAt: String!
+  expiresAt: String!
+  expired: Boolean!
+  resendUrl: String!
+  revokeUrl: String!
+}
+
+extend type Query {
+  adminInvitations: [AdminInvitation]
+  adminInvitationByToken(token: String): AdminInvitation
+}

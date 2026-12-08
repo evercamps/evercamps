@@ -20,16 +20,35 @@ interface AdminUser {
   twofaExtendUrl: string;
 }
 
+interface AdminInvitation {
+  uuid: string;
+  fullName: string;
+  email: string;
+  createdAt: string;
+  expired: boolean;
+  resendUrl: string;
+  revokeUrl: string;
+}
+
 interface Props {
   users: {
     items: AdminUser[];
     total: number;
     currentFilters?: GraphQLFilter[];
   };
-  createAdminUserUrl: string;
+  invitations: AdminInvitation[];
+  inviteAdminUserUrl: string;
 }
 
-function NewAdminUserForm({
+function showInvitationResult(response: any, success: string) {
+  if (response?.data?.warning) {
+    toast.warning(response.data.warning, { autoClose: false });
+  } else {
+    toast.success(success);
+  }
+}
+
+function InviteAdminUserForm({
   action,
   closeModal
 }: {
@@ -37,24 +56,28 @@ function NewAdminUserForm({
   closeModal: () => void;
 }) {
   return (
-    <Card title="New admin user">
+    <Card title="Invite admin user">
       <Card.Session>
+        <p className="mb-4 text-textSubdued">
+          They get an email with a link to set their own password. The link is
+          valid for 7 days and works once.
+        </p>
         <Form
-          id="newAdminUserForm"
+          id="inviteAdminUserForm"
           action={action}
           method="POST"
-          btnText="Create user"
+          btnText="Send invitation"
           onSuccess={(response: any) => {
             if (response?.error) {
-              toast.error(response.error.message || 'Failed to create admin user');
+              toast.error(response.error.message || 'Failed to invite admin user');
               return;
             }
-            toast.success('Admin user created');
+            showInvitationResult(response, 'Invitation sent');
             closeModal();
-            window.location.reload();
+            setTimeout(() => window.location.reload(), response?.data?.warning ? 4000 : 0);
           }}
           onError={() => {
-            toast.error('Something went wrong while creating the admin user');
+            toast.error('Something went wrong while inviting the admin user');
           }}
         >
           <Field
@@ -70,13 +93,6 @@ function NewAdminUserForm({
             label="Email"
             placeholder="Email"
             validationRules={['notEmpty', 'email']}
-          />
-          <Field
-            type="password"
-            name="password"
-            label="Password"
-            placeholder="At least 8 characters"
-            validationRules={['notEmpty']}
           />
         </Form>
         <div className="mt-2">
@@ -97,7 +113,8 @@ function NewAdminUserForm({
 
 export default function AdminOverview({
   users: { items: users, total, currentFilters = [] },
-  createAdminUserUrl
+  invitations = [],
+  inviteAdminUserUrl
 }: Props) {
   const modal = useModal();
   const page = currentFilters.find((filter) => filter.key === 'page')
@@ -110,6 +127,43 @@ export default function AdminOverview({
       )
     : 20;
   const currentSearch = currentFilters.find((f) => f.key === 'full_name')?.value || '';
+
+  const pendingInvitations = invitations.filter((invitation) =>
+    invitation.fullName.toLowerCase().includes(currentSearch.toLowerCase())
+  );
+
+  const handleResend = async (invitation: AdminInvitation) => {
+    try {
+      const res = await fetch(invitation.resendUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (data.error) {
+        toast.error(data.error.message || 'Failed to resend the invitation');
+        return;
+      }
+      showInvitationResult(data, `Invitation resent to ${invitation.email}`);
+      setTimeout(() => window.location.reload(), data.data?.warning ? 4000 : 1000);
+    } catch {
+      toast.error('Something went wrong while resending the invitation');
+    }
+  };
+
+  const handleRevoke = async (invitation: AdminInvitation) => {
+    try {
+      const res = await fetch(invitation.revokeUrl, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.error) {
+        toast.error(data.error.message || 'Failed to revoke the invitation');
+        return;
+      }
+      window.location.reload();
+    } catch {
+      toast.error('Something went wrong while revoking the invitation');
+    }
+  };
 
   const handleEnable2FA = async (url: string) => {
     try {
@@ -167,8 +221,8 @@ export default function AdminOverview({
                 role="dialog"
               >
                 <div className="modal">
-                  <NewAdminUserForm
-                    action={createAdminUserUrl}
+                  <InviteAdminUserForm
+                    action={inviteAdminUserUrl}
                     closeModal={() => modal.closeModal()}
                   />
                 </div>
@@ -178,7 +232,7 @@ export default function AdminOverview({
           <Card
             title="Admin users"
             actions={[
-              { name: 'Add admin user', onAction: () => modal.openModal() }
+              { name: 'Invite admin user', onAction: () => modal.openModal() }
             ]}
           >
             <Card.Session title={
@@ -230,6 +284,31 @@ export default function AdminOverview({
                 </tr>
               </thead>
               <tbody>
+                {pendingInvitations.map((invitation) => (
+                  <tr key={invitation.uuid}>
+                    <td>{invitation.fullName}</td>
+                    <td>{invitation.email}</td>
+                    <td colSpan={2}>
+                      <span className={invitation.expired ? 'text-critical' : 'text-textSubdued'}>
+                        {invitation.expired ? 'Expired' : 'Pending'}
+                      </span>
+                      {' '}
+                      <span className="text-textSubdued">
+                        (invited {new Date(invitation.createdAt).toLocaleDateString()})
+                      </span>
+                    </td>
+                    <td>
+                      <div className="flex gap-2">
+                        <Button title="Resend" onAction={() => handleResend(invitation)} />
+                        <Button
+                          title="Revoke"
+                          variant="critical"
+                          onAction={() => handleRevoke(invitation)}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
                 {users.map((user) => (
                   <tr key={user.uuid}>
                     <td>{user.fullName}</td>
@@ -256,7 +335,7 @@ export default function AdminOverview({
                 ))}
               </tbody>
             </table>
-            {users.length === 0 && (
+            {users.length === 0 && pendingInvitations.length === 0 && (
               <div className="flex w-full justify-center p-4">
                 No admin users to display.
               </div>
@@ -289,7 +368,16 @@ export const query = `
       value
     }
   }
-  createAdminUserUrl: url(routeId: "createAdminUser")
+  invitations: adminInvitations {
+    uuid
+    fullName
+    email
+    createdAt
+    expired
+    resendUrl
+    revokeUrl
+  }
+  inviteAdminUserUrl: url(routeId: "inviteAdminUser")
 }
 `;
 
