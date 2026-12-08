@@ -81,12 +81,33 @@ export function readParticipantAnswers(
   const answers: Record<string, string> = {};
   for (const definition of definitions) {
     const raw = columnUsable(definition.column) ? row[definition.column] : store[definition.code];
-    const text = storedValueText(raw);
+    const text = decodeStored(definition, storedValueText(raw));
     if (text !== '') {
       answers[definition.code] = text;
     }
   }
   return answers;
+}
+
+function decodeStored(definition: ParticipantFieldDefinition | undefined, text: string): string {
+  return text !== '' && typeof definition?.decode === 'function' ? definition.decode(text) : text;
+}
+
+/**
+ * Kept answers (a registration's extra data) as the parent typed them: each
+ * through its field's decode. Answers of unknown fields are left as they are.
+ */
+export function decodeAnswers(
+  answers: Record<string, unknown> | null | undefined,
+  definitions: ParticipantFieldDefinition[]
+): Record<string, unknown> {
+  const byCode = new Map(definitions.map((definition) => [definition.code, definition]));
+  return Object.fromEntries(
+    Object.entries(answers ?? {}).map(([code, value]) => [
+      code,
+      typeof value === 'string' ? decodeStored(byCode.get(code), value) : value
+    ])
+  );
 }
 
 async function loadParticipant(connection: unknown, participantId: number): Promise<Record<string, any> | null> {

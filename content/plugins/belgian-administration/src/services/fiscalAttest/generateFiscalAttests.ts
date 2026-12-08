@@ -3,8 +3,9 @@ import { getConnection, pool } from '../../core.js';
 import { isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
 import { buildAttests, type BuildResult, type PayerShare } from './buildAttests.js';
 import { collectAttestCandidates } from './collectAttestCandidates.js';
-import { chunkAttest, toFicheData } from './fiches.js';
+import { chunkAttest, ficheDataToStore, toFicheData } from './fiches.js';
 import { getFiscalAttestSettings, type FiscalAttestSettings } from './settings.js';
+import { readNationalNumber, sealNationalNumber } from '../../lib/nationalNumberStore.js';
 
 // Preview / generate the fiscal attests of an income year, and the admin
 // edits that feed them (manual amounts, payer splits, customer split
@@ -52,7 +53,7 @@ function toPayer(row: any): PayerShare {
   return {
     customerId: row.customer_id ?? null,
     fullName: row.full_name,
-    nationalNumber: row.national_number ?? null,
+    nationalNumber: readNationalNumber(row.national_number),
     address: typeof row.address === 'string' ? JSON.parse(row.address) : row.address ?? {},
     sharePercent: Number(row.share_percent)
   };
@@ -163,7 +164,7 @@ export async function generateFiscalAttests(year: number): Promise<{ created: nu
           customer_id: chunk.payer.customerId,
           status: 'final',
           change_type: 'original',
-          data: JSON.stringify(data),
+          data: ficheDataToStore(data),
           total_amount: data.totalAmount,
           total_days: data.totalDays
         })
@@ -233,7 +234,7 @@ export async function saveRegistrationPayers(registrationId: number, payers: Pay
           registration_id: registrationId,
           customer_id: p.customerId ?? null,
           full_name: String(p.fullName).trim(),
-          national_number: normaliseNationalNumber(p.nationalNumber) || null,
+          national_number: sealNationalNumber(p.nationalNumber),
           address: JSON.stringify(p.address ?? {}),
           share_percent: Number(p.sharePercent),
           source: 'admin',

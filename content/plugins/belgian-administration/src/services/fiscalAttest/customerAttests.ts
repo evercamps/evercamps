@@ -1,4 +1,5 @@
 import { buildUrl, pool } from '../../core.js';
+import { ficheDataFromStore } from './fiches.js';
 
 // The fiscal attests a customer can download from their account
 // (core/.docs/fiscal-attests.md, Phase 4). Only current fiches that were
@@ -42,6 +43,6 @@ export async function getCustomerAttest(customerId: number, uuid: string): Promi
     [uuid, customerId]
   );
   if (!rows[0]) return null;
-  const data = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+  const data = ficheDataFromStore(rows[0].data);
   return { ...data, sequenceNumber: rows[0].sequence_number, changeType: rows[0].change_type };
 }

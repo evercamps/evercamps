@@ -1,5 +1,6 @@
 import { pool } from '../../../core.js';
 import { askPayerNationalNumber } from '../../../services/fiscalAttest/settings.js';
+import { readNationalNumber } from '../../../lib/nationalNumberStore.js';
 
 interface CartRow {
   cartId?: number;
@@ -18,7 +19,7 @@ async function cartRow(cartId?: number) {
 
 export default {
   Cart: {
-    payerNationalNumber: async (cart: CartRow) => (await cartRow(cart.cartId))?.payer_national_number ?? null,
+    payerNationalNumber: async (cart: CartRow) => readNationalNumber((await cartRow(cart.cartId))?.payer_national_number),
     needsPayerNationalNumber: async (cart: CartRow) => {
       if (!cart.cartId || !(await askPayerNationalNumber())) {
         return false;

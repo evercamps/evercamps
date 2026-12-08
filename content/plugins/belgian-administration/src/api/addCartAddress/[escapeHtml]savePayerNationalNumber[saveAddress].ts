@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { pool } from '../../core.js';
 import { isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
+import { sealNationalNumber } from '../../lib/nationalNumberStore.js';
 
 // Extra middleware on core checkout route addCartAddress (POST
 // /api/carts/:cart_id/addresses), before core's saveAddress. The payment step
@@ -28,14 +29,14 @@ export default async (request: Request, response: Response, next: NextFunction) 
     const cartUuid = String(request.params.cart_id ?? '');
     const cartResult = await (pool as any).query(
       `UPDATE cart SET payer_national_number = $1 WHERE uuid::text = $2 RETURNING customer_id`,
-      [digits || null, cartUuid]
+      [sealNationalNumber(digits), cartUuid]
     );
 
     const req = request as any;
     const customerId = req.locals?.customer?.customer_id ?? cartResult.rows[0]?.customer_id ?? null;
     if (customerId && digits) {
       await (pool as any).query(`UPDATE customer SET national_number = $1 WHERE customer_id = $2`, [
-        digits,
+        sealNationalNumber(digits),
         customerId
       ]);
     }

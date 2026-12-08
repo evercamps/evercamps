@@ -2,6 +2,7 @@ import { buildUrl, pool } from '../../core.js';
 import { fallbackYear, resolveCarePeriod, toDateString, type PeriodOption } from '../../lib/carePeriod.js';
 import type { CandidateRegistration, EditablePeriodOption, PayerShare } from './buildAttests.js';
 import { loadExclusions } from './exclusions.js';
+import { readNationalNumber } from '../../lib/nationalNumberStore.js';
 
 // Read-only: everything buildAttests needs for one income year
 // (core/.docs/fiscal-attests.md, Phase 3). Registrations of products that
@@ -197,7 +198,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
       defaultPayer = {
         customerId: order.oir_customer_id ?? order.order_customer_id ?? null,
         fullName: order.bill_full_name || order.customer_full_name || order.customer_full_name_now || '',
-        nationalNumber: order.payer_national_number || order.customer_national_number || null,
+        nationalNumber: readNationalNumber(order.payer_national_number) || readNationalNumber(order.customer_national_number),
         address: addressOf(order, 'bill_'),
         sharePercent: 100
       };
@@ -205,7 +206,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
       defaultPayer = {
         customerId: fallback.customer_id,
         fullName: fallback.full_name ?? '',
-        nationalNumber: fallback.national_number ?? null,
+        nationalNumber: readNationalNumber(fallback.national_number),
         address: addressOf(fallback, 'addr_'),
         sharePercent: 100
       };
@@ -221,7 +222,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
       firstName: r.first_name,
       lastName: r.last_name,
       birthDate: toDateString(r.birth_date),
-      nationalNumber: r.national_number ?? null,
+      nationalNumber: readNationalNumber(r.national_number),
       productId: r.registration_product_id,
       productName: r.product_name ?? '',
       productEditUrl: r.product_uuid ? buildUrl('productEdit', { id: r.product_uuid }) : null,
@@ -243,7 +244,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
         .map((p) => ({
           customerId: p.customer_id ?? null,
           fullName: p.full_name,
-          nationalNumber: p.national_number ?? null,
+          nationalNumber: readNationalNumber(p.national_number),
           address: typeof p.address === 'string' ? JSON.parse(p.address) : p.address ?? {},
           sharePercent: Number(p.share_percent)
         })),

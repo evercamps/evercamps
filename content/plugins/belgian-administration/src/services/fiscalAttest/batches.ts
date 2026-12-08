@@ -1,8 +1,9 @@
 import { commit, insert, rollback, startTransaction } from '@evershop/postgres-query-builder';
 import { getConnection, pool } from '../../core.js';
 import { buildBelcotaxXml, type BelcotaxEnvironment } from './belcotax/xml.js';
-import type { FicheData } from './fiches.js';
+import { ficheDataFromStore, type FicheData } from './fiches.js';
 import { getFiscalAttestSettings } from './settings.js';
+import { openText, sealText } from '../../lib/nationalNumberStore.js';
 
 // Belcotax uploads (core/.docs/fiscal-attests.md, Phase 5/6). Rows of
 // fiscal_attest with batch_id NULL (status 'final' or 'cancelled') are the
@@ -45,7 +46,7 @@ export interface FicheRow {
 }
 
 function toFicheRow(row: any): FicheRow {
-  const data = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+  const data = ficheDataFromStore(row.data);
   return {
     attestId: row.fiscal_attest_id,
     uuid: row.uuid,
@@ -173,7 +174,7 @@ export async function exportBatch(
         income_year: year,
         kind: first ? 'original' : fiches.every((f) => f.changeType === 'cancellation') ? 'cancellation' : 'correction',
         status: 'exported',
-        xml_file: xml
+        xml_file: sealText(xml)
       })
       .execute(connection, false);
     await connection.query(
@@ -194,7 +195,7 @@ export async function getBatchXml(uuid: string): Promise<{ xml: string; fileName
     throw new Error('Batch not found');
   }
   return {
-    xml: rows[0].xml_file,
+    xml: openText(rows[0].xml_file)!,
     fileName: `belcotax-28186-${rows[0].income_year}-batch-${rows[0].fiscal_attest_batch_id}.xml`
   };
 }

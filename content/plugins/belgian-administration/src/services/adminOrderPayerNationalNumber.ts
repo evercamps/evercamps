@@ -5,6 +5,7 @@ import {
   isValidNationalNumber,
   normaliseNationalNumber
 } from '../lib/nationalNumber.js';
+import { readNationalNumber, sealNationalNumber } from '../lib/nationalNumberStore.js';
 
 // The payer's national number as a checkout field of an order an organiser
 // creates in the admin (core ADR-0010): asked once, optional, for camps
@@ -27,8 +28,7 @@ async function customerNumber(connection: { query: PoolClient['query'] }, custom
   const { rows } = await connection.query(`SELECT national_number FROM customer WHERE customer_id = $1`, [
     customerId
   ]);
-  const digits = normaliseNationalNumber(rows[0]?.national_number);
-  return digits || null;
+  return readNationalNumber(rows[0]?.national_number);
 }
 
 /** Value processor `adminOrderCheckoutFields` */
@@ -79,7 +79,7 @@ export async function saveAdminPayerNationalNumber(
     return;
   }
   await connection.query(`UPDATE cart SET payer_national_number = $1 WHERE cart_id = $2`, [
-    number,
+    sealNationalNumber(number),
     Number(cartId)
   ]);
 }

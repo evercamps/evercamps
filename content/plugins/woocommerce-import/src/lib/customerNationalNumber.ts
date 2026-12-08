@@ -1,5 +1,5 @@
 import type { AxiosInstance } from 'axios';
-import { isValidNationalNumber, normaliseNationalNumber } from '../belgianAdministration.js';
+import { isValidNationalNumber, normaliseNationalNumber, sealNationalNumber } from '../belgianAdministration.js';
 import { debug, pool } from '../core.js';
 import type { WooCommerceMeta, WooCommerceOrder, WooCommerceSettings } from '../types.js';
 import { fetchCustomer } from './woocommerceClient.js';
@@ -67,7 +67,7 @@ export function createCustomerNationalNumberImporter(client: AxiosInstance, sett
     const result = await (pool as any).query(
       `UPDATE customer SET national_number = $1
        WHERE customer_id = $2 AND (national_number IS NULL OR national_number = '')`,
-      [value, customerId]
+      [sealNationalNumber(value), customerId]
     );
     if (result.rowCount > 0) {
       debug(`Customer ${customerId}: national number imported from WooCommerce.`);

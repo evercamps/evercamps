@@ -23,6 +23,8 @@ import { MEMBERSHIP_NUMBER_FIELD } from '../membership.js';
 //       condition: (target) => ...,             // asked only for some camps
 //       validate: (value) => digitsOnly(value), // throw to reject
 //       neverRequired: true,                    // Not asked or Optional only
+//       encode: (value) => encrypt(value),      // how the answer is kept
+//       decode: (stored) => decrypt(stored),    // and read back
 //       sensitive: true                         // never offered in an export
 //     }
 //   ]);
@@ -77,6 +79,13 @@ export interface ParticipantFieldDefinition {
     value: string,
     context: ParticipantFieldValidationContext
   ) => string | null | undefined | Promise<string | null | undefined>;
+  // How a checked answer is kept, and read back (e.g. encrypted): encode
+  // runs after validate, wherever core keeps the answer (the cart and order
+  // registration, the participant); decode runs wherever core reads a kept
+  // answer back (the participant's answers, the cart's registrations sent to
+  // the browser). Both default to the answer as it is.
+  encode?: (value: string) => string;
+  decode?: (stored: string) => string;
   // A dedicated participant column; without it, answers go to the generic
   // JSON store (participant.field_answers), keyed by code.
   column?: string;

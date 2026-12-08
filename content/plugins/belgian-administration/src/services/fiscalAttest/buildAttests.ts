@@ -155,10 +155,11 @@ export function cents(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+// Part of the attest's stable key, which is stored readable in the snapshot:
+// never the national number (#248, ADR-0012). A payer without a customer
+// (the other parent) is known by name.
 export function payerKey(payer: PayerShare): string {
-  return payer.customerId
-    ? `c${payer.customerId}`
-    : `n${(payer.nationalNumber ?? '').replace(/\D/g, '') || payer.fullName.trim().toLowerCase()}`;
+  return payer.customerId ? `c${payer.customerId}` : `n${payer.fullName.trim().toLowerCase()}`;
 }
 
 /**
