@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createNationalNumberField, isAskedForTarget } from './nationalNumberField.js';
+import { randomBytes } from 'node:crypto';
+import { configureNationalNumberKeys, keysFromEnv } from '../lib/nationalNumberStore.js';
 
 // The child's national number as a participant field (#226). Core's part
 // (never required, empty answers skipped, storage) is tested
@@ -60,5 +62,23 @@ describe('when the national number is asked', () => {
 
   it('always on screens that are not about one camp (admin participant, account page)', () => {
     assert.equal(isAskedForTarget(null), true);
+  });
+});
+
+describe('how the national number is kept', () => {
+  configureNationalNumberKeys(
+    keysFromEnv({ NATIONAL_NUMBER_KEY_CURRENT: '1', NATIONAL_NUMBER_KEY_1: randomBytes(32).toString('base64') })
+  );
+
+  it('is encrypted by encode and read back by decode', () => {
+    const stored = field.encode('85073003328');
+    assert.match(stored, /^nn:v1:/);
+    assert.ok(!stored.includes('85073003328'));
+    assert.equal(field.decode(stored), '85073003328');
+  });
+
+  it('checks an already encrypted value as the digits it holds', () => {
+    assert.equal(validate(field.encode('85073003328')), '85073003328');
+    assert.throws(() => validate(field.encode('85073003329')), /not correct/);
   });
 });

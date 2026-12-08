@@ -44,7 +44,7 @@ import crypto from 'node:crypto';
 import { ensureSeasonVariant, isUnseasonedTwin } from './importVariants.js';
 import { campKey, parseCampProductName, seasonForDate } from './season.js';
 import { findCampProduct } from './campProducts.js';
-import { isValidNationalNumber, normaliseNationalNumber } from '../belgianAdministration.js';
+import { isValidNationalNumber, normaliseNationalNumber, sealNationalNumber } from '../belgianAdministration.js';
 import { createCustomerNationalNumberImporter } from './customerNationalNumber.js';
 import { findLineNameMap } from '../services/lineNameMap.js';
 
@@ -687,7 +687,7 @@ async function findOrCreateParticipant(
   // invalid number is left out (the participant is created without it).
   if (nationalNumberEnabled) {
     if (participant.nationalNumber && isValidNationalNumber(participant.nationalNumber)) {
-      data.national_number = participant.nationalNumber;
+      data.national_number = sealNationalNumber(participant.nationalNumber);
     } else if (participant.nationalNumber) {
       // Never log the number itself (belgian-administration ADR-0012)
       debug(
@@ -723,7 +723,7 @@ async function fillEmptyImportedFields(
     await pool.query(
       `UPDATE participant SET national_number = $2
        WHERE participant_id = $1 AND (national_number IS NULL OR national_number = '')`,
-      [participantId, participant.nationalNumber]
+      [participantId, sealNationalNumber(participant.nationalNumber)]
     );
   }
 }
@@ -831,7 +831,7 @@ async function linkRegistrationToOrderItem(
              extra_data = COALESCE(extra_data::jsonb, '{}'::jsonb) || jsonb_build_object('payer_national_number', $1::text)
          WHERE order_item_registration_id = $2
            AND (payer_national_number IS NULL OR payer_national_number = '')`,
-        [participant.payerNationalNumber, existing.order_item_registration_id]
+        [sealNationalNumber(participant.payerNationalNumber), existing.order_item_registration_id]
       );
     }
     await savePayerOnCustomer(connection, customerId, participant.payerNationalNumber);
@@ -842,11 +842,13 @@ async function linkRegistrationToOrderItem(
   if (participant.birthDate) {
     extraData.birth_date = participant.birthDate;
   }
-  if (participant.nationalNumber) {
-    extraData.national_number = participant.nationalNumber;
+  const childNumber = sealNationalNumber(participant.nationalNumber);
+  const payerNumber = sealNationalNumber(participant.payerNationalNumber);
+  if (childNumber) {
+    extraData.national_number = childNumber;
   }
-  if (participant.payerNationalNumber) {
-    extraData.payer_national_number = participant.payerNationalNumber;
+  if (payerNumber) {
+    extraData.payer_national_number = payerNumber;
   }
 
   await insert('order_item_registration')
@@ -859,9 +861,7 @@ async function linkRegistrationToOrderItem(
       extra_data: Object.keys(extraData).length > 0 ? JSON.stringify(extraData) : null,
       // Column from the belgian-administration plugin; ignored by the query
       // builder when it doesn't exist.
-      ...(hasPayerColumn && participant.payerNationalNumber
-        ? { payer_national_number: participant.payerNationalNumber }
-        : {})
+      ...(hasPayerColumn && payerNumber ? { payer_national_number: payerNumber } : {})
     })
     .execute(connection, false);
   await savePayerOnCustomer(connection, customerId, participant.payerNationalNumber);
@@ -897,7 +897,7 @@ async function savePayerOnCustomer(
   await connection.query(
     `UPDATE customer SET national_number = $1
      WHERE customer_id = $2 AND (national_number IS NULL OR national_number = '')`,
-    [payerNationalNumber, customerId]
+    [sealNationalNumber(payerNationalNumber), customerId]
   );
 }
 

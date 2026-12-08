@@ -3,6 +3,25 @@ import { buildUrl } from '../../../../../lib/router/buildUrl.js';
 import { camelCase } from '../../../../../lib/util/camelCase.js';
 import { getCartByUUID } from '../../../../../modules/checkout/services/getCartByUUID.js';
 import { memberPricesEnabled } from '../../../../../modules/camp/services/memberPricesSetting.js';
+import { getParticipantFieldDefinitions } from '../../../../../modules/camp/services/participantFields/fieldService.js';
+import { decodeAnswers } from '../../../../../modules/camp/services/participantFields/storage.js';
+
+// A registration's kept answers as the parent typed them (a field's decode,
+// e.g. an encrypted national number), as the JSON string of the GraphQL type.
+function answersJson(extraData, definitions) {
+  if (!extraData) {
+    return null;
+  }
+  let answers = extraData;
+  if (typeof answers === 'string') {
+    try {
+      answers = JSON.parse(answers);
+    } catch {
+      return extraData;
+    }
+  }
+  return answers && typeof answers === 'object' ? JSON.stringify(decodeAnswers(answers, definitions)) : null;
+}
 
 export default {
   Query: {
@@ -82,14 +101,12 @@ export default {
       .from('cart')
       .where('cart_id', '=', cartItem.cartId)
       .load(pool);
+      const definitions = registrations.length > 0 ? await getParticipantFieldDefinitions() : [];
       return registrations.map((registration) => ({
         ...camelCase(registration),
         // extra_data is a JSON column (pg returns an object) and freshly added
         // participants carry an object too; the GraphQL type is a JSON string.
-        extraData:
-          registration.extraData && typeof registration.extraData === 'object'
-            ? JSON.stringify(registration.extraData)
-            : registration.extraData ?? null,
+        extraData: answersJson(registration.extraData, definitions),
         editApi: buildUrl('updateCartItemRegistration', {
           cart_id: cartUuid,
           item_id: cartItem.uuid,

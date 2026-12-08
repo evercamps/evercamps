@@ -1,6 +1,7 @@
 import type { AttestDraft, AttestPeriodLine, PayerShare } from './buildAttests.js';
 import { cents } from './buildAttests.js';
 import type { AuthorityType, FiscalAttestSettings } from './settings.js';
+import { openNationalNumber, sealNationalNumber } from '../../lib/nationalNumberStore.js';
 
 // Pure: turns built attests into Belcotax fiches (core/.docs/fiscal-attests.md,
 // Phase 5). A 281.86 fiche holds at most 4 periods, so an attest with more is
@@ -35,6 +36,28 @@ export interface FicheData {
   totalAmount: number;
   totalDays: number;
   generatedAt: string;
+}
+
+/**
+ * The snapshot as stored in fiscal_attest.data: the child's and the payer's
+ * national numbers encrypted (#248). Everything else stays readable.
+ */
+export function ficheDataToStore(data: FicheData): string {
+  return JSON.stringify({
+    ...data,
+    child: { ...data.child, nationalNumber: sealNationalNumber(data.child?.nationalNumber) },
+    payer: { ...data.payer, nationalNumber: sealNationalNumber(data.payer?.nationalNumber) }
+  });
+}
+
+/** A stored snapshot (fiscal_attest.data) with its national numbers as digits. */
+export function ficheDataFromStore(raw: unknown): FicheData {
+  const data = (typeof raw === 'string' ? JSON.parse(raw) : raw) as FicheData;
+  return {
+    ...data,
+    child: { ...data.child, nationalNumber: openNationalNumber(data.child?.nationalNumber) || null },
+    payer: { ...data.payer, nationalNumber: openNationalNumber(data.payer?.nationalNumber) || null }
+  };
 }
 
 /** Split an attest into chunks of max 4 periods (by start date). */

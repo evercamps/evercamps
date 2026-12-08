@@ -125,6 +125,11 @@ async function checkAnswer(
   return answerText(validated);
 }
 
+/** The answer as kept: through the field's encode, if it has one. */
+function encodeAnswer(definition: ParticipantFieldDefinition, answer: string): string {
+  return answer !== '' && typeof definition.encode === 'function' ? definition.encode(answer) : answer;
+}
+
 export interface CollectOptions {
   // false on the admin participant page: an organiser may leave a required
   // field empty and complete it later.
@@ -154,7 +159,7 @@ export async function collectAnswers(
     }
     const answer = await checkAnswer(definition, asked.label, text, target, values);
     if (answer !== '') {
-      collected[asked.code] = answer;
+      collected[asked.code] = encodeAnswer(definition, answer);
     }
   }
   return collected;
@@ -232,7 +237,7 @@ export async function collectEditedAnswers(
       continue;
     }
     const answer = await checkAnswer(field, field.label, text, null, values);
-    edited[field.code] = answer === '' ? null : answer;
+    edited[field.code] = answer === '' ? null : encodeAnswer(field, answer);
   }
   return edited;
 }

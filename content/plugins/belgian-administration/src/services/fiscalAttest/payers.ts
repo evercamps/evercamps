@@ -2,6 +2,7 @@ import { commit, del, insert, rollback, select, startTransaction } from '@eversh
 import type { PoolClient } from '@evershop/postgres-query-builder';
 import { getConnection, pool } from '../../core.js';
 import { isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
+import { readNationalNumber, sealNationalNumber } from '../../lib/nationalNumberStore.js';
 
 // Splitting a child's fiscal attest between parents (core/.docs/fiscal-attests.md, 2b).
 //
@@ -168,7 +169,7 @@ export async function listChildYearSplits(customerId: number): Promise<ChildYear
         otherParent: other
           ? {
               fullName: other.full_name,
-              nationalNumber: other.national_number,
+              nationalNumber: readNationalNumber(other.national_number),
               street: address.street ?? '',
               postcode: address.postcode ?? '',
               city: address.city ?? '',
@@ -277,7 +278,7 @@ export async function saveChildYearSplit(
             registration_id: registrationId,
             customer_id: null,
             full_name: String(otherParent.fullName).trim(),
-            national_number: nationalNumber,
+            national_number: sealNationalNumber(nationalNumber),
             address: JSON.stringify({
               street: otherParent.street,
               postcode: otherParent.postcode,

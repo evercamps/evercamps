@@ -66,6 +66,16 @@ addProcessor<ParticipantFieldDefinition[]>('participantFields', (fields) => [
       return value.replace(/\D/g, '');
     }
   },
+  // A field kept encoded (as a plugin would encrypt it)
+  {
+    code: 'locker_code',
+    label: 'Locker code',
+    type: 'text',
+    column: 'locker_code',
+    validate: (value) => value.replace(/\D/g, ''),
+    encode: (value) => `enc:${value}`,
+    decode: (stored) => stored.replace(/^enc:/, '')
+  },
   // A duplicate code is ignored: the first registration wins
   { code: 'birth_date', label: 'Another birth date', type: 'text' }
 ]);
@@ -79,7 +89,7 @@ const { convertLegacyFieldSettings, normaliseFieldSettingsForSave, parseFieldSet
 const { codeFromLabel, uniqueCodeFromLabel, normaliseOrganiserFieldInput } = await import(
   '../../services/participantFields/organiserFieldInput.js'
 );
-const { readParticipantAnswers } = await import('../../services/participantFields/storage.js');
+const { readParticipantAnswers, decodeAnswers } = await import('../../services/participantFields/storage.js');
 
 const camp = { product: { product_id: 1, has_shirt: false }, variant: { product_variant_id: 10, member_price: null } };
 const shirtCamp = { product: { product_id: 2, has_shirt: true }, variant: { product_variant_id: 20, member_price: null } };
@@ -434,5 +444,23 @@ describe('a field that is never required', () => {
     expect(
       normaliseFieldSettingsForSave([{ code: 'tax_id', state: 'not_asked', position: 0 }], null, definitions)
     ).toEqual([{ code: 'tax_id', state: 'not_asked', label: null, position: 0 }]);
+  });
+});
+
+describe('a field kept encoded', () => {
+  it('keeps the checked answer through its encode', async () => {
+    setFields([{ code: 'locker_code', state: 'optional' }]);
+    expect(await collectAnswers({ locker_code: '12-34' }, camp)).toEqual({ locker_code: 'enc:1234' });
+    expect(await collectAnswers({ locker_code: '' }, camp)).toEqual({});
+    expect(await collectEditedAnswers({ locker_code: '12 34' })).toEqual({ locker_code: 'enc:1234' });
+    expect(await collectEditedAnswers({ locker_code: '' })).toEqual({ locker_code: null });
+  });
+
+  it('reads a kept answer back through its decode', async () => {
+    const definitions = await listParticipantFields();
+    expect(readParticipantAnswers({ locker_code: 'enc:1234' }, definitions)).toEqual({ locker_code: '1234' });
+    expect(
+      decodeAnswers({ locker_code: 'enc:1234', shirt_size: 'M', unknown: 'enc:x' }, definitions)
+    ).toEqual({ locker_code: '1234', shirt_size: 'M', unknown: 'enc:x' });
   });
 });

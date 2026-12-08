@@ -2,7 +2,7 @@ import { commit, insert, rollback, startTransaction } from '@evershop/postgres-q
 import { getConnection } from '../../core.js';
 import { cents, payerKey } from './buildAttests.js';
 import { listFiches, pendingFiches, type FicheRow } from './batches.js';
-import { chunkAttest, ficheFingerprint, toFicheData, type FicheData } from './fiches.js';
+import { chunkAttest, ficheDataToStore, ficheFingerprint, toFicheData, type FicheData } from './fiches.js';
 import { previewFiscalAttests } from './generateFiscalAttests.js';
 import { getFiscalAttestSettings } from './settings.js';
 
@@ -156,7 +156,7 @@ export async function commitCorrections(year: number): Promise<{ modifications: 
             status: 'cancelled',
             change_type: 'cancellation',
             replaces_attest_id: old.attestId,
-            data: JSON.stringify(data),
+            data: ficheDataToStore(data),
             total_amount: old.totalAmount,
             total_days: old.totalDays
           })
@@ -175,7 +175,7 @@ export async function commitCorrections(year: number): Promise<{ modifications: 
           status: 'final',
           change_type: line.type,
           replaces_attest_id: old?.attestId ?? null,
-          data: JSON.stringify(data),
+          data: ficheDataToStore(data),
           total_amount: data.totalAmount,
           total_days: data.totalDays
         })

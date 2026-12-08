@@ -22,6 +22,78 @@ plugin, renamed because it now holds more than the national number):
 
 ## National number
 
+### Encryption key (required)
+
+Every stored national number is encrypted (AES-256-GCM, ADR-0012) with a key that
+comes only from the environment, never from the database. While the plugin is
+enabled, the shop **does not start** without a valid key. Put it in `.env`:
+
+```
+NATIONAL_NUMBER_KEY_CURRENT=1
+NATIONAL_NUMBER_KEY_1=<32 random bytes, base64>
+```
+
+Generate a key with:
+
+```
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+- **Back the key up separately from the database.** Losing it makes every stored
+  national number unreadable; a database dump without it reveals nothing.
+- **Rotating:** add `NATIONAL_NUMBER_KEY_2=<new key>`, set
+  `NATIONAL_NUMBER_KEY_CURRENT=2` and keep `NATIONAL_NUMBER_KEY_1` set. Old values
+  keep opening with key 1; a value moves to key 2 whenever it is saved again.
+  Remove key 1 only when nothing encrypted with it is left.
+- In Docker, pass the variables to the running container (not the image build:
+  `npm run build` doesn't check the key).
+- Stored values look like `nn:v1:...`. A plain number in the database is refused
+  with an error: clear it, and type it again.
+
+All encryption is in `src/lib/nationalNumberStore.ts`; nothing else reads or writes
+a stored national number directly.
+
+### Removing all national numbers
+
+To wipe every stored national number, for example after losing the key or to clean
+a development database, run this in one transaction. It clears customers and
+participants, and also every copy: carts, registrations, attest payer rows, attest
+snapshots and the stored Belcotax XML files. The attests themselves stay, but
+without national numbers: they have to be typed again before a new export.
+
+```sql
+BEGIN;
+
+-- Customers (payers) and participants (children)
+UPDATE customer SET national_number = NULL WHERE national_number IS NOT NULL;
+UPDATE participant SET national_number = NULL WHERE national_number IS NOT NULL;
+
+-- Carts and registrations
+UPDATE cart SET payer_national_number = NULL WHERE payer_national_number IS NOT NULL;
+UPDATE cart_item_registration
+   SET extra_data = (extra_data::jsonb - 'national_number' - 'payer_national_number')::json
+ WHERE extra_data IS NOT NULL AND json_typeof(extra_data) = 'object'
+   AND (extra_data::jsonb ? 'national_number' OR extra_data::jsonb ? 'payer_national_number');
+UPDATE order_item_registration SET payer_national_number = NULL WHERE payer_national_number IS NOT NULL;
+UPDATE order_item_registration
+   SET extra_data = (extra_data::jsonb - 'national_number' - 'payer_national_number')::json
+ WHERE extra_data IS NOT NULL AND json_typeof(extra_data) = 'object'
+   AND (extra_data::jsonb ? 'national_number' OR extra_data::jsonb ? 'payer_national_number');
+
+-- Fiscal attests: payer rows, snapshots and stored Belcotax XML
+UPDATE fiscal_attest_payer SET national_number = NULL WHERE national_number IS NOT NULL;
+UPDATE fiscal_attest
+   SET data = jsonb_set(jsonb_set(data, '{child,nationalNumber}', 'null'), '{payer,nationalNumber}', 'null')
+ WHERE data ? 'child' AND data ? 'payer';
+UPDATE fiscal_attest_batch SET xml_file = NULL WHERE xml_file IS NOT NULL;
+
+COMMIT;
+```
+
+A batch without its XML file can no longer be downloaded again; generate a new
+export when needed. The first two statements alone clear customers and
+participants, but leave the copies above in place.
+
 ### Where it shows up
 
 There is no separate "registration" form in the data model — a `registration` row

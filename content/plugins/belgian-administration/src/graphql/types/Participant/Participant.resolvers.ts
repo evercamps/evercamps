@@ -1,3 +1,5 @@
+import { readNationalNumber } from '../../../lib/nationalNumberStore.js';
+
 // National numbers are GDPR special identifiers. The camp module's
 // participant queries are also reachable through the storefront GraphQL
 // endpoint, so only an admin user (admin endpoint) or the participant's own
@@ -24,6 +26,6 @@ export function canSeeParticipantFiscalData(participant: ParticipantRow, context
 export default {
   Participant: {
     nationalNumber: (participant: ParticipantRow, _: unknown, context: Context) =>
-      canSeeParticipantFiscalData(participant, context) ? participant.nationalNumber ?? null : null
+      canSeeParticipantFiscalData(participant, context) ? readNationalNumber(participant.nationalNumber) : null
   }
 };

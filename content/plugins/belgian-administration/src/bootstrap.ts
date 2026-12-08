@@ -1,6 +1,12 @@
 import { addProcessor, hookAfter, translate } from './core.js';
 import { isTruthyFlag, normaliseNationalNumber } from './lib/nationalNumber.js';
 import {
+  configureNationalNumberKeys,
+  isSealedNationalNumber,
+  keysFromEnv,
+  sealNationalNumber
+} from './lib/nationalNumberStore.js';
+import {
   addAdminPayerNationalNumberField,
   saveAdminPayerNationalNumber
 } from './services/adminOrderPayerNationalNumber.js';
@@ -10,14 +16,14 @@ import { moveFiscalDataOnMerge } from './services/participantMerge.js';
 
 // Any participant saved with a national number (admin, import, merge, also
 // while the field is Not asked and so not checked by core) keeps it as 11
-// digits, or is refused. Whether one is needed is up to the field's state
-// in Camp settings, not checked here.
+// digits, encrypted (#248), or is refused. Whether one is needed is up to the
+// field's state in Camp settings, not checked here.
 function normaliseParticipantNationalNumber(data: Record<string, any>): Record<string, any> {
   const raw = data?.national_number;
-  if (raw === undefined || raw === null || normaliseNationalNumber(raw) === '') {
+  if (raw === undefined || raw === null || isSealedNationalNumber(raw) || normaliseNationalNumber(raw) === '') {
     return data;
   }
-  return { ...data, national_number: normaliseValidNationalNumber(raw, translate) };
+  return { ...data, national_number: sealNationalNumber(normaliseValidNationalNumber(raw, translate)) };
 }
 
 // A fiscal attest is only possible for products that manage registrations:
@@ -40,7 +46,15 @@ function addNationalNumberField(fields: any[]): any[] {
   return fields.some((f) => f.code === field.code) ? fields : [...fields, field];
 }
 
-export default async (): Promise<void> => {
+export default async (context: { command?: string } = {}): Promise<void> => {
+  // National numbers are only ever stored encrypted (#248, ADR-0012): without
+  // a valid key in .env the shop doesn't start (web and cron process). The
+  // image build (`npm run build`) loads bootstraps too, without the runtime
+  // .env, so it is not checked there.
+  if (context.command !== 'build') {
+    configureNationalNumberKeys(keysFromEnv());
+  }
+
   addProcessor('participantDataBeforeCreate', normaliseParticipantNationalNumber, 20);
   addProcessor('participantDataBeforeUpdate', normaliseParticipantNationalNumber, 20);
   addProcessor('productDataBeforeCreate', enforceFiscalAttestNeedsRegistrations, 20);

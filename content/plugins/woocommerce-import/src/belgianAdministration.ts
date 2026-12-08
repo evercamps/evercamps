@@ -3,9 +3,12 @@
 // core.ts reaches the compiled root dist/, this reaches that plugin's
 // compiled dist/ (the same relative path from src/ and from dist/), so the
 // belgian-administration plugin has to be compiled first; `npm run compile`
-// compiles the plugins in alphabetical order. The module has no imports of
-// its own, so loading it never starts anything of that plugin.
+// compiles the plugins in alphabetical order. These modules import nothing
+// of the rest of that plugin, so loading them never starts anything of it.
+// Every national number this import stores goes through that plugin's store:
+// encrypted (#248, belgian-administration ADR-0012).
 export {
   isValidNationalNumber,
   normaliseNationalNumber
 } from '../../belgian-administration/dist/lib/nationalNumber.js';
+export { sealNationalNumber } from '../../belgian-administration/dist/lib/nationalNumberStore.js';

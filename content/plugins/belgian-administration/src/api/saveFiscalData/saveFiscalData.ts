@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { pool, translate } from '../../core.js';
 import { normaliseNationalNumber } from '../../lib/nationalNumber.js';
 import { normaliseValidNationalNumber } from '../../services/nationalNumberField.js';
+import { sealNationalNumber } from '../../lib/nationalNumberStore.js';
 
 // POST /api/fiscal-data  (storefront, logged-in customer)
 // Body: { nationalNumber?: string }: the customer's own (payer); empty clears
@@ -28,7 +29,7 @@ export default async (request: Request, response: Response, _next: NextFunction)
       let value: string | null = null;
       if (normaliseNationalNumber(body.nationalNumber) !== '') {
         try {
-          value = normaliseValidNationalNumber(body.nationalNumber, translate);
+          value = sealNationalNumber(normaliseValidNationalNumber(body.nationalNumber, translate));
         } catch (e) {
           fail(response, 400, (e as Error).message);
           return;

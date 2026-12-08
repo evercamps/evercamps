@@ -4,6 +4,7 @@ import {
   isTruthyFlag,
   type NationalNumberProblem
 } from '../lib/nationalNumber.js';
+import { isSealedNationalNumber, openNationalNumber, sealNationalNumber } from '../lib/nationalNumberStore.js';
 
 // The child's national number as a participant field (#226, ADR-0009): one
 // definition, drawn by this plugin (core only places the slot
@@ -81,13 +82,19 @@ export function createNationalNumberField(translate: Translate = interpolate) {
     sensitive: true,
     neverRequired: true,
     condition: isAskedForTarget,
-    // Core calls this for a non-empty value only: empty is always fine.
+    // Core calls this for a non-empty value only: empty is always fine. An
+    // already encrypted value (participant data a processor encrypted) is
+    // checked as the digits it holds.
     validate: (value: string, context: { label?: string } = {}): string => {
       try {
-        return normaliseValidNationalNumber(value, translate);
+        return normaliseValidNationalNumber(isSealedNationalNumber(value) ? openNationalNumber(value) : value, translate);
       } catch (e) {
         throw new Error(`${context.label ?? translate('National number')}: ${(e as Error).message}`);
       }
-    }
+    },
+    // Kept encrypted wherever core keeps it (cart, order, participant), and
+    // read back as digits (#248)
+    encode: (digits: string): string => sealNationalNumber(digits) ?? '',
+    decode: (stored: string): string => openNationalNumber(stored)
   };
 }
