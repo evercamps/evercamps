@@ -86,6 +86,8 @@ interface PayerRequest {
 
 interface Preview {
   year: number;
+  // a closed year (#251): nothing else is sent
+  closed?: { lockedFrom: string };
   attests: Attest[];
   registrations: RegistrationPreview[];
   issues: Issue[];
@@ -717,8 +719,10 @@ export default function FiscalAttests({
   const rows = (preview?.registrations ?? []).filter(activeFilter.test);
   const totalAmount = (preview?.attests ?? []).reduce((sum, a) => sum + a.totalAmount, 0);
   const notEligible = (preview?.issues ?? []).filter((i) => i.code === 'not_eligible');
+  const isClosed = !!preview?.closed;
   const canGenerate =
     !!preview &&
+    !isClosed &&
     preview.existingFinalCount === 0 &&
     preview.settingsComplete &&
     preview.blockingCount === 0 &&
@@ -747,13 +751,15 @@ export default function FiscalAttests({
           <a className="text-interactive hover:underline" href={settingsUrl}>
             Settings
           </a>
-          <button type="button" className="button primary" disabled={!canGenerate} onClick={generate}>
-            Generate attests for {year}
-          </button>
+          {!isClosed && (
+            <button type="button" className="button primary" disabled={!canGenerate} onClick={generate}>
+              Generate attests for {year}
+            </button>
+          )}
         </div>
       </div>
 
-      {preview && (
+      {preview && !isClosed && (
         <>
           <div className="grid grid-cols-6 gap-4 mb-6">
             {[

@@ -1,4 +1,6 @@
-import { addProcessor, hookAfter, translate } from './core.js';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { addProcessor, hookAfter, registerJob, translate } from './core.js';
 import { isTruthyFlag, normaliseNationalNumber } from './lib/nationalNumber.js';
 import {
   configureNationalNumberKeys,
@@ -81,4 +83,13 @@ export default async (context: { command?: string } = {}): Promise<void> => {
   // Merge tool (camp module): keep attests and the national number with the
   // participant that's kept. Runs inside the merge transaction.
   addProcessor('participantMergeBeforeDelete', moveFiscalDataOnMerge, 20);
+
+  // Weekly, Monday 03:00: clear national numbers of closed years and of
+  // people without a recent camp (#251, ADR-0012).
+  registerJob({
+    name: 'clearNationalNumbers',
+    schedule: '0 3 * * 1',
+    resolve: path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'jobs', 'clearNationalNumbers.js'),
+    enabled: true
+  });
 };

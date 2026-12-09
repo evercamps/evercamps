@@ -1,5 +1,6 @@
 import { buildUrl, pool } from '../../core.js';
-import { fallbackYear, resolveCarePeriod, toDateString, type PeriodOption } from '../../lib/carePeriod.js';
+import { toDateString } from '../../lib/carePeriod.js';
+import { campYearOf, loadPeriodOptions } from './campYears.js';
 import type { CandidateRegistration, EditablePeriodOption, PayerShare } from './buildAttests.js';
 import { loadExclusions } from './exclusions.js';
 import { readNationalNumber } from '../../lib/nationalNumberStore.js';
@@ -54,40 +55,11 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
   const ids = registrations.map((r) => r.registration_id);
 
   // 2. Dated period options: of the variant (rank 1) and of the product (rank 2).
-  const options = await query(
-    `SELECT r.registration_id, 1 AS source_rank, ao.option_text, ao.start_date, ao.end_date, ao.day_count
-     FROM registration r
-     JOIN variant_attribute_value vav ON vav.variant_id = r.product_variant_id
-     JOIN attribute_option ao ON ao.attribute_option_id = vav.option_id
-     WHERE r.registration_id = ANY($1) AND (ao.start_date IS NOT NULL OR ao.end_date IS NOT NULL)
-     UNION ALL
-     SELECT r.registration_id, 2, ao.option_text, ao.start_date, ao.end_date, ao.day_count
-     FROM registration r
-     JOIN product_attribute_value_index pav ON pav.product_id = r.registration_product_id
-     JOIN attribute_option ao ON ao.attribute_option_id = pav.option_id
-     WHERE r.registration_id = ANY($1) AND (ao.start_date IS NOT NULL OR ao.end_date IS NOT NULL)`,
-    [ids]
-  );
-  const optionsByRegistration = new Map<number, PeriodOption[]>();
-  for (const o of options) {
-    const list = optionsByRegistration.get(o.registration_id) ?? [];
-    list.push({
-      sourceRank: Number(o.source_rank) as 1 | 2,
-      optionText: o.option_text,
-      startDate: toDateString(o.start_date),
-      endDate: toDateString(o.end_date),
-      dayCount: o.day_count === null ? null : Number(o.day_count)
-    });
-    optionsByRegistration.set(o.registration_id, list);
-  }
+  const optionsByRegistration = await loadPeriodOptions(ids);
 
   // Keep the registrations of this year.
   const inYear = registrations.filter((r) => {
-    const resolved = resolveCarePeriod(optionsByRegistration.get(r.registration_id) ?? []);
-    const regYear = resolved.ok
-      ? parseInt(resolved.period.startDate.slice(0, 4), 10)
-      : fallbackYear(r.variant_title, r.created_at);
-    return regYear === year;
+    return campYearOf(r, optionsByRegistration.get(r.registration_id) ?? []) === year;
   });
   const notEligible = inYear
     .filter((r) => !r.fiscal_attest_eligible && optionsByRegistration.has(r.registration_id))

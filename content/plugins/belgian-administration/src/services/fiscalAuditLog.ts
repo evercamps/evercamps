@@ -208,7 +208,10 @@ function summarise(action: string, d: Record<string, any>, names: Map<number, st
         .filter(Boolean)
         .join('; ');
     case 'automatic_clearing':
-      return d.count !== undefined ? `${d.count} number(s)` : '';
+      if (d.year !== undefined) {
+        return `${d.year} closed: ${d.fiches ?? 0} attest(s), ${d.payerRows ?? 0} payer row(s), ${d.batches ?? 0} Belcotax file(s)`;
+      }
+      return d.keepFromYear !== undefined ? `No camp in ${d.keepFromYear} or later` : '';
     default:
       return '';
   }

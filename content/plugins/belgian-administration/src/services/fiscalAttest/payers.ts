@@ -3,6 +3,8 @@ import type { PoolClient } from '@evershop/postgres-query-builder';
 import { getConnection, pool } from '../../core.js';
 import { isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
 import { nationalNumberEdit, sealNationalNumber, showNationalNumber } from '../../lib/nationalNumberStore.js';
+import { isYearLocked } from '../../lib/yearLock.js';
+import { assertYearOpen } from './yearGuard.js';
 
 // Splitting a child's fiscal attest between parents (core/.docs/fiscal-attests.md, 2b).
 //
@@ -150,6 +152,10 @@ export async function listChildYearSplits(customerId: number): Promise<ChildYear
       byYear.set(year, [...(byYear.get(year) ?? []), registration]);
     }
     for (const [year, regs] of [...byYear.entries()].sort((a, b) => b[0] - a[0])) {
+      // a closed year (#251) can't be split any more
+      if (isYearLocked(year)) {
+        continue;
+      }
       const ids = new Set(regs.map((r) => r.registration_id));
       // The other parent = the row without a customer account; a pending
       // request wins over the active one so the customer sees their change.
@@ -218,6 +224,7 @@ export async function saveChildYearSplit(
   year: number,
   otherParent: OtherParentInput | null
 ): Promise<void> {
+  assertYearOpen(year);
   const participant = await select('participant_id')
     .from('participant')
     .where('uuid', '=', participantUuid)

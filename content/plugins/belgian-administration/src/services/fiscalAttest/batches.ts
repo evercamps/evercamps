@@ -4,6 +4,7 @@ import { buildBelcotaxXml, type BelcotaxEnvironment } from './belcotax/xml.js';
 import { ficheDataFromStore, type FicheData } from './fiches.js';
 import { getFiscalAttestSettings } from './settings.js';
 import { openText, sealText } from '../../lib/nationalNumberStore.js';
+import { assertYearOpen } from './yearGuard.js';
 
 // Belcotax uploads (core/.docs/fiscal-attests.md, Phase 5/6). Rows of
 // fiscal_attest with batch_id NULL (status 'final' or 'cancelled') are the
@@ -146,6 +147,7 @@ export async function exportBatch(
   year: number,
   environment: BelcotaxEnvironment
 ): Promise<{ xml: string; fileName: string; batchUuid: string | null; ficheCount: number }> {
+  assertYearOpen(year);
   const fiches = await pendingFiches(year);
   if (fiches.length === 0) {
     throw new Error(`Nothing to export for ${year}`);
@@ -195,7 +197,11 @@ export async function getBatchXml(
   uuid: string
 ): Promise<{ xml: string; fileName: string; incomeYear: number }> {
   const rows = await query(`SELECT * FROM fiscal_attest_batch WHERE uuid = $1`, [uuid]);
-  if (!rows[0] || !rows[0].xml_file) {
+  if (!rows[0]) {
+    throw new Error('Batch not found');
+  }
+  assertYearOpen(Number(rows[0].income_year));
+  if (!rows[0].xml_file) {
     throw new Error('Batch not found');
   }
   return {
@@ -250,6 +256,7 @@ export async function updateBatchStatus(uuid: string, status: BatchStatus, refer
  * again.
  */
 export async function discardPending(year: number): Promise<{ discarded: number }> {
+  assertYearOpen(year);
   const connection = await getConnection();
   await startTransaction(connection);
   try {
