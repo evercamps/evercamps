@@ -4,7 +4,7 @@ import { OptionPeriodInput } from '@components/admin/catalog/OptionPeriodInput';
 import { useModal } from '@components/modal/useModal';
 import React from 'react';
 import { toast } from 'react-toastify';
-import { FiscalAttestBelcotax, type BelcotaxApis } from '../../../components/admin/FiscalAttestBelcotax.js';
+import { FiscalAttestBelcotax, type BelcotaxApis, type FiscalDataState } from '../../../components/admin/FiscalAttestBelcotax.js';
 import { NationalNumberInput } from '../../../components/NationalNumberInput.js';
 
 // Admin "Fiscal attests" page (core/.docs/fiscal-attests.md, Phase 7):
@@ -108,6 +108,7 @@ interface Props {
   exclusionApi: string;
   settingsUrl: string;
   belcotax: BelcotaxApis;
+  fiscalDataAccess: FiscalDataState;
 }
 
 const FILTERS: { value: string; label: string; test: (r: RegistrationPreview) => boolean }[] = [
@@ -610,7 +611,8 @@ export default function FiscalAttests({
   payerRequestApi,
   exclusionApi,
   settingsUrl,
-  belcotax
+  belcotax,
+  fiscalDataAccess
 }: Props) {
   // bumped after every preview load, so the Belcotax section reloads too
   const [version, setVersion] = React.useState(0);
@@ -975,7 +977,7 @@ export default function FiscalAttests({
         </>
       )}
 
-      <FiscalAttestBelcotax year={year} apis={belcotax} version={version} />
+      <FiscalAttestBelcotax year={year} apis={belcotax} version={version} fiscalData={fiscalDataAccess} />
 
       {periodModal.state.showing && editingPeriod && (
         <div className={periodModal.className} onAnimationEnd={periodModal.onAnimationEnd}>
@@ -1014,6 +1016,10 @@ export const query = `
     payerRequestApi: url(routeId: "reviewFiscalAttestPayerRequest")
     exclusionApi: url(routeId: "saveFiscalAttestExclusion")
     settingsUrl: url(routeId: "fiscalAttestSettings")
+    fiscalDataAccess {
+      hasFiscalData
+      listEmpty
+    }
     belcotax: fiscalAttestBelcotaxApis {
       overviewApi
       exportApi

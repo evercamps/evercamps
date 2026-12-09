@@ -63,3 +63,66 @@ type FiscalAttestBelcotaxApis {
 extend type Query {
   fiscalAttestBelcotaxApis: FiscalAttestBelcotaxApis!
 }
+
+"""
+An admin user, as listed for the Fiscal data permission.
+"""
+type FiscalDataAdmin {
+  uuid: String!
+  fullName: String
+  email: String
+  active: Boolean!
+}
+
+"""
+The "Fiscal data" permission (#250): who has it, and what the current admin
+user may do. Nobody has it while the list is empty.
+"""
+type FiscalDataAccess {
+  hasFiscalData: Boolean!
+  mayChangeList: Boolean!
+  listEmpty: Boolean!
+  members: [FiscalDataAdmin!]!
+  admins: [FiscalDataAdmin!]!
+}
+
+extend type Query {
+  fiscalDataAccess: FiscalDataAccess!
+}
+
+type FiscalAuditLogRow {
+  id: Int!
+  createdAt: String!
+  actor: String!
+  adminName: String
+  action: String!
+  actionLabel: String!
+  customerName: String
+  participantName: String
+  summary: String!
+}
+
+type FiscalAuditAction {
+  value: String!
+  label: String!
+}
+
+"""
+The audit log of national numbers, newest first. Only for admin users with
+Fiscal data (null otherwise).
+"""
+type FiscalAuditLog {
+  rows: [FiscalAuditLogRow!]!
+  total: Int!
+  page: Int!
+  limit: Int!
+  "The filters applied"
+  action: String
+  year: Int
+  actions: [FiscalAuditAction!]!
+}
+
+extend type Query {
+  fiscalAuditLog(action: String, year: Int, page: Int): FiscalAuditLog
+  fiscalDataSettingName: String!
+}

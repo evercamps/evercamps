@@ -6,6 +6,8 @@ import { collectAttestCandidates } from './collectAttestCandidates.js';
 import { chunkAttest, ficheDataToStore, toFicheData } from './fiches.js';
 import { getFiscalAttestSettings, type FiscalAttestSettings } from './settings.js';
 import { nationalNumberEdit, readNationalNumber, sealNationalNumber } from '../../lib/nationalNumberStore.js';
+import { nationalNumberChange } from '../../lib/fiscalData.js';
+import { type AuditActor, writeAuditEntry } from '../fiscalAuditLog.js';
 
 // Preview / generate the fiscal attests of an income year, and the admin
 // edits that feed them (manual amounts, payer splits, customer split
@@ -206,7 +208,8 @@ export async function saveAmountOverride(
  */
 export async function saveRegistrationPayers(
   registrationId: number,
-  payers: PayerShare[] | null
+  payers: PayerShare[] | null,
+  actor?: AuditActor
 ): Promise<void> {
   const list = payers ?? [];
   if (list.length > 0) {
@@ -236,13 +239,34 @@ export async function saveRegistrationPayers(
       `DELETE FROM fiscal_attest_payer WHERE registration_id = $1 AND status = 'active'`,
       [registrationId]
     );
+    const { rows: registration } = await connection.query(
+      `SELECT registration_participant_id FROM registration WHERE registration_id = $1`,
+      [registrationId]
+    );
     for (const p of list) {
+      const stored = await storedPayerNumber(connection, p, previous);
+      // An edited or cleared number is logged in this transaction (#250);
+      // the masked number sent back keeps the one it had: no change
+      const kept = await storedPayerNumber(connection, { ...p, nationalNumber: undefined as any }, previous);
+      const change = nationalNumberChange(readNationalNumber(kept), readNationalNumber(stored));
+      if (change && actor) {
+        await writeAuditEntry(
+          actor,
+          {
+            action: change,
+            customerId: p.customerId ?? null,
+            participantId: registration[0]?.registration_participant_id ?? null,
+            details: { via: 'attest_payer', registrationId }
+          },
+          connection
+        );
+      }
       await insert('fiscal_attest_payer')
         .given({
           registration_id: registrationId,
           customer_id: p.customerId ?? null,
           full_name: String(p.fullName).trim(),
-          national_number: await storedPayerNumber(connection, p, previous),
+          national_number: stored,
           address: JSON.stringify(p.address ?? {}),
           share_percent: Number(p.sharePercent),
           source: 'admin',

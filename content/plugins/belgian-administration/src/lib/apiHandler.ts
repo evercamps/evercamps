@@ -1,5 +1,20 @@
 import type { NextFunction, Request, Response } from 'express';
 
+/** An error with its own HTTP status, e.g. 403 when Fiscal data is missing. */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+/** The HTTP status for a thrown error: its own, else the given default. */
+export function errorStatusOf(e: unknown, fallback: number): number {
+  return e instanceof HttpError ? e.status : fallback;
+}
+
 // Small wrapper for this plugin's JSON API handlers: { data } on success,
 // { error: { status, message } } on failure.
 export function apiHandler(
@@ -12,9 +27,10 @@ export function apiHandler(
       response.status(200);
       response.json({ data: data ?? { success: true } });
     } catch (e) {
-      response.status(errorStatus);
+      const status = errorStatusOf(e, errorStatus);
+      response.status(status);
       response.json({
-        error: { status: errorStatus, message: e instanceof Error ? e.message : String(e) }
+        error: { status, message: e instanceof Error ? e.message : String(e) }
       });
     }
   };
