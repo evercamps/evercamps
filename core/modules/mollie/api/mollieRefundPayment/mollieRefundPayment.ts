@@ -14,6 +14,11 @@ import {
   INTERNAL_SERVER_ERROR
 } from '../../../../lib/util/httpStatus.js';
 import { getMollieApiKey } from '../../services/getMollieApiKey.js';
+import {
+  RefundError,
+  updateRefundStatus,
+  validateRefund
+} from '../../../oms/services/refunds.js';
 import { createMollieClient } from '@mollie/api-client';
 import type { EvercampsRequest } from '../../../../types/request.js';
 import type { EvercampsResponse } from '../../../../types/response.js';
@@ -24,12 +29,15 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
   try {
     await startTransaction(connection);
 
-    const { order_id, amount } = request.body as { order_id: number; amount: number };
+    const { order_id, amount: amountInput } = request.body as {
+      order_id: number;
+      amount: string | number;
+    };
 
     const order = await select()
       .from('order')
       .where('order_id', '=', order_id)
-      .load(connection);
+      .load(connection, false);
 
     if (!order || order.payment_method !== 'mollie') {
       response.status(INVALID_PAYLOAD);
@@ -49,7 +57,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
       // The Mollie payment itself, not an earlier refund of it: refunds are
       // stored on the same order with their own re_... id
       .and('payment_action', '=', 'capture')
-      .load(connection);
+      .load(connection, false);
 
     if (!paymentTransaction) {
       response.status(INVALID_PAYLOAD);
@@ -70,6 +78,25 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
         error: {
           status: INVALID_PAYLOAD,
           message: 'Invalid apikey'
+        }
+      });
+      await rollback(connection);
+      return;
+    }
+
+    let amount: number;
+    try {
+      // Paid, and at most the net paid (ADR-0013)
+      amount = await validateRefund(order, amountInput, connection);
+    } catch (e) {
+      if (!(e instanceof RefundError)) {
+        throw e;
+      }
+      response.status(INVALID_PAYLOAD);
+      response.json({
+        error: {
+          status: INVALID_PAYLOAD,
+          message: e.message
         }
       });
       await rollback(connection);
@@ -115,7 +142,10 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
         order_activity_order_id: order.order_id,
         comment: `Refund request ${refund.amount.value} ${refund.amount.currency} with mollie refund-id ${refund.id}`
       })
-      .execute(connection);
+      .execute(connection, false);
+    // A refund counts from the moment it is requested; the webhook drops it
+    // again if Mollie fails it (ADR-0013)
+    await updateRefundStatus(order.order_id, connection);
     await commit(connection);
     response.status(OK);
     response.json({

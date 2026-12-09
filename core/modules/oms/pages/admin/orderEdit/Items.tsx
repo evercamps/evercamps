@@ -18,6 +18,11 @@ interface Registration {
   participant?: {
     editUrl?: string;
   };
+  registration?: {
+    status?: string | null;
+    takeOffApi: string;
+    takeOffPreviewApi: string;
+  } | null;
 }
 
 interface OrderItem {
@@ -170,6 +175,11 @@ export const query = `
           lastName
           participant {
             editUrl
+          }
+          registration {
+            status
+            takeOffApi
+            takeOffPreviewApi
           }
         }
         productName

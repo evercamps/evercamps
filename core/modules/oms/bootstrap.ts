@@ -219,6 +219,20 @@ export default (): void => {
           badge: 'critical',
           progress: 'complete',
           isCancelable: true
+        },
+        // Refunds (ADR-0013): a paid order is never cancelled, so neither is
+        // a (partially) refunded one; its registrations are.
+        partial_refunded: {
+          name: 'Partially refunded',
+          badge: 'attention',
+          progress: 'complete',
+          isCancelable: false
+        },
+        refunded: {
+          name: 'Refunded',
+          badge: 'critical',
+          progress: 'complete',
+          isCancelable: false
         }
       },
       status: {
@@ -262,7 +276,12 @@ export default (): void => {
         'pending:not_required': 'new',
         'paid:not_required': 'completed',
         'canceled:*': 'processing',
-        'canceled:canceled': 'canceled'
+        'canceled:canceled': 'canceled',
+        // The order status keeps following the payment (ADR-0013)
+        'partial_refunded:*': 'processing',
+        'partial_refunded:delivered': 'completed',
+        'partial_refunded:not_required': 'completed',
+        'refunded:*': 'closed'
       },
       reStockAfterCancellation: true
     },

@@ -15,4 +15,8 @@ type PaymentTransaction {
 
 extend type Order {
   paymentTransactions: [PaymentTransaction]
+  """Everything refunded on the order (GLOSSARY: Refund)"""
+  refundedAmount: Price!
+  """What the customer paid minus everything refunded (GLOSSARY: Net paid); 0 for an unpaid order"""
+  netPaid: Price!
 }

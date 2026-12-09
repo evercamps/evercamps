@@ -5,7 +5,12 @@ import React from 'react';
 // It always goes through the take-off preview first, so the confirmation
 // names every registration that is cancelled with it.
 
-export type TakeOffMode = 'take_off' | 'cancel_order' | 'order_not_cancellable' | 'delete';
+export type TakeOffMode =
+  | 'take_off'
+  | 'cancel_registration'
+  | 'cancel_order'
+  | 'order_not_cancellable'
+  | 'delete';
 
 export interface TakeOffPlan {
   mode: TakeOffMode;
@@ -27,6 +32,11 @@ export function confirmationText(plans: TakeOffPlan[]): string {
     } else if (plan.mode === 'take_off') {
       lines.push(
         `Cancel on open order #${plan.order?.orderNumber} (its seat is released and the order total is lowered):\n  ${plan.cancelledRegistrations.join('\n  ')}`
+      );
+    } else if (plan.mode === 'cancel_registration') {
+      // A paid order (ADR-0013): the order and what was paid stay
+      lines.push(
+        `Cancel on paid order #${plan.order?.orderNumber} (its seat is released; the order total stays what was paid and nothing is refunded; refund separately on the order page):\n  ${plan.cancelledRegistrations.join('\n  ')}`
       );
     } else if (plan.mode === 'cancel_order') {
       lines.push(
@@ -76,8 +86,9 @@ export async function cancelRegistration(api: string): Promise<{
 }
 
 /**
- * A paid order can't be cancelled from here: refunds stay a deliberate step
- * on the order page.
+ * An order whose statuses don't allow a cancellation (e.g. delivered). A paid
+ * order is not one of them: its registrations are cancelled one by one
+ * (ADR-0013).
  */
 export function NotCancellableNotice({
   orders,
@@ -93,8 +104,7 @@ export function NotCancellableNotice({
     <div className="border border-critical rounded p-4 mb-4">
       {orders.map((order) => (
         <p key={order.orderNumber} className="mb-2">
-          Order #{order.orderNumber} is paid, so its registrations can&apos;t be cancelled from here.
-          Cancel it on the order page, where a refund can be handled:{' '}
+          Order #{order.orderNumber} can&apos;t be cancelled at its current status:{' '}
           {order.editUrl ? (
             <a href={order.editUrl} className="text-interactive hover:underline">
               open order #{order.orderNumber}

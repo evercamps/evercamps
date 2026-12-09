@@ -34,6 +34,7 @@ export default {
     "**/core/modules/camp/tests/unit/**/*.test.[jt]s",
     "**/core/modules/checkout/tests/unit/**/*.test.[jt]s",
     "**/core/modules/setting/tests/unit/**/*.test.[jt]s",
+    "**/core/modules/oms/tests/unit/**/*.test.[jt]s",
     "**/includes/lib/webpack/tests/unit/**/*.test.[jt]s",
     "**/includes/lib/log/tests/unit/**/*.test.[jt]s",
     // Need a Postgres from .env; skipped unless RUN_DB_TESTS=1.

@@ -19,24 +19,13 @@ export default async (): Promise<void> => {
           name: 'Failed',
           badge: 'critical',
           progress: 'failed'
-        },
-        refunded: {
-          name: 'Refunded',
-          badge: 'critical',
-          progress: 'complete'
-        },
-        partial_refunded: {
-          name: 'Partial Refunded',
-          badge: 'critical',
-          progress: 'incomplete'
         }
+        // refunded and partial_refunded are order payment statuses of the
+        // oms module (ADR-0013)
       },
       psoMapping: {
         'authorized:*': 'processing',
-        'failed:*': 'new',
-        'refunded:*': 'closed',
-        'partial_refunded:*': 'processing',
-        'partial_refunded:delivered': 'completed'
+        'failed:*': 'new'
       }
     }
   };

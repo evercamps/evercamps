@@ -10,6 +10,7 @@ import { emit } from '../../../../lib/event/emitter.js';
 import { debug, error } from '../../../../lib/log/logger.js';
 import { getConnection } from '../../../../lib/postgres/connection.js';
 import { updatePaymentStatus } from '../../../oms/services/updatePaymentStatus.js';
+import { updateRefundStatus } from '../../../oms/services/refunds.js';
 import { getMollieApiKey } from '../../services/getMollieApiKey.js';
 import { createMollieClient } from '@mollie/api-client';
 import { INVALID_PAYLOAD } from '../../../../lib/util/httpStatus.js';
@@ -26,6 +27,62 @@ type MollieRefundsResponse = {
     }>;
   };
 };
+
+type MollieRefund = MollieRefundsResponse['_embedded']['refunds'][number];
+
+/**
+ * Brings the order's refund transactions in line with the refunds Mollie
+ * knows: a refund that failed or was cancelled no longer counts, and a refund
+ * made in the Mollie dashboard is added.
+ */
+async function syncMollieRefunds(
+  order: Record<string, any>,
+  paymentId: string,
+  refunds: MollieRefund[],
+  connection: PoolClient
+): Promise<void> {
+  for (const refund of refunds) {
+    const { rows } = await connection.query(
+      `SELECT payment_transaction_id FROM payment_transaction
+       WHERE payment_transaction_order_id = $1 AND transaction_id = $2`,
+      [order.order_id, refund.id]
+    );
+    const known = rows.length > 0;
+    if (refund.status === 'failed' || refund.status === 'canceled') {
+      if (known) {
+        await connection.query(
+          `DELETE FROM payment_transaction WHERE payment_transaction_id = $1`,
+          [rows[0].payment_transaction_id]
+        );
+        await insert('order_activity')
+          .given({
+            order_activity_order_id: order.order_id,
+            comment: `Mollie refund ${refund.id} of ${refund.amount.value} ${refund.amount.currency} ${refund.status === 'failed' ? 'failed' : 'was cancelled'}; it no longer counts as refunded.`
+          })
+          .execute(connection, false);
+      }
+    } else if (!known) {
+      await insert('payment_transaction')
+        .given({
+          payment_transaction_order_id: order.order_id,
+          transaction_id: refund.id,
+          parent_transaction_id: paymentId,
+          amount: Number(refund.amount.value),
+          currency: refund.amount.currency,
+          payment_action: 'refund',
+          transaction_type: 'online',
+          additional_information: JSON.stringify(refund)
+        })
+        .execute(connection, false);
+      await insert('order_activity')
+        .given({
+          order_activity_order_id: order.order_id,
+          comment: `Refund made at Mollie: ${refund.amount.value} ${refund.amount.currency} (refund-id ${refund.id})`
+        })
+        .execute(connection, false);
+    }
+  }
+}
 
 export default async (request: EvercampsRequest, response: EvercampsResponse, next: ENext) => {
   const paymentId = (request.body as { id: string }).id;
@@ -90,40 +147,28 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
           order.payment_status === 'refunded' ||
           order.payment_status === 'partial_refunded'
         ) {
-          debug(`${JSON.stringify(payment.amountRefunded)}`);
-          if (payment.amountRefunded && Number(payment.amountRefunded.value) > 0) {
-            const amountRemaining = payment.amountRemaining;
-            const status =
-              !amountRemaining || Number(amountRemaining.value) <= 0
-                ? 'refunded'
-                : 'partial_refunded';
-            await updatePaymentStatus(order.order_id, status, connection);
-
-            const refundsResponse = await fetch(
-              `https://api.mollie.com/v2/payments/${paymentId}/refunds`,
-              {
-                headers: {
-                  method: 'GET',
-                  Authorization: `Bearer ${apiKey}`
-                }
+          // A refund changed at Mollie: bring the order's refund
+          // transactions in line, then the payment status (ADR-0013)
+          const refundsResponse = await fetch(
+            `https://api.mollie.com/v2/payments/${paymentId}/refunds`,
+            {
+              method: 'GET',
+              headers: {
+                Authorization: `Bearer ${apiKey}`
               }
-            );
-            const refunds = (await refundsResponse.json()) as MollieRefundsResponse;
-
-            let comment = '';
-            for (const refund of refunds._embedded.refunds) {
-              comment += `Refund with id ${refund.id} - amount: ${refund.amount.value} ${refund.amount.currency} - status: ${refund.status}\n`;
             }
-
-            await insert('order_activity')
-              .given({
-                order_activity_order_id: order.order_id,
-                comment
-              })
-              .execute(connection);
-          } else {
-            debug(`nothing happened ${JSON.stringify(payment.amountRefunded)}`);
+          );
+          if (!refundsResponse.ok) {
+            throw new Error(`Mollie refunds could not be loaded (${refundsResponse.status})`);
           }
+          const refunds = (await refundsResponse.json()) as MollieRefundsResponse;
+          await syncMollieRefunds(
+            order,
+            paymentId,
+            refunds._embedded?.refunds ?? [],
+            connection
+          );
+          await updateRefundStatus(order.order_id, connection);
         } else {
           await updatePaymentStatus(order.order_id, 'paid', connection);
 

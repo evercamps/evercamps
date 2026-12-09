@@ -61,6 +61,17 @@ export const routes: RouteDefinition[] = [
   },
 
   {
+    routeId: 'recordOfflineRefund',
+    region: 'api',
+    path: '/orders/:id/offline-refunds',
+    methods: ['POST'],
+    middleware: [
+      { id: 'bodyParser', after: ['context'], before: ['auth'] },
+      { id: 'recordOfflineRefund', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
     routeId: 'salestatistic',
     region: 'api',
     path: '/salestatistic',

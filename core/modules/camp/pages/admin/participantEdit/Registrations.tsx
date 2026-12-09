@@ -108,8 +108,8 @@ export default function Registrations({
   }, [page]);
 
   // The bin (ADR-0010): preview, confirmation naming every registration that
-  // is cancelled with it, then cancel. A paid order is not cancelled here:
-  // the organiser is sent to the order page.
+  // is cancelled with it, then cancel. On a paid order only this registration
+  // is cancelled; a refund is a separate step on the order page (ADR-0013).
   const removeRegistration = async (previewApi: string, api: string, uuid: string) => {
     let plan: TakeOffPlan;
     try {

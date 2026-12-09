@@ -4,6 +4,7 @@ import { Shipping } from '@components/admin/oms/orderEdit/payment/Shipping';
 import { SubTotal } from '@components/admin/oms/orderEdit/payment/SubTotal';
 import { Tax } from '@components/admin/oms/orderEdit/payment/Tax';
 import { Total } from '@components/admin/oms/orderEdit/payment/Total';
+import { NetPaid, Refunded } from '@components/admin/oms/orderEdit/payment/Refunds';
 import Area from '@components/Area';
 import { Circle, type CircleVariant } from '@components/Circle';
 import React from 'react';
@@ -11,6 +12,10 @@ import './Payment.scss';
 
 interface Money {
   text: string;
+}
+
+interface Amount extends Money {
+  value: number;
 }
 
 interface PaymentStatus {
@@ -33,6 +38,8 @@ interface Order {
   shippingFeeInclTax: Money;
   currency: string;
   paymentStatus: PaymentStatus;
+  refundedAmount: Amount;
+  netPaid: Amount;
 }
 
 interface OrderSummaryProps {
@@ -52,9 +59,27 @@ export default function OrderSummary({
     subTotal,
     shippingFeeInclTax,
     currency,
-    paymentStatus
+    paymentStatus,
+    refundedAmount,
+    netPaid
   }
 }: OrderSummaryProps) {
+  // Refunded and Net paid only once something was refunded (ADR-0013)
+  const refundRows =
+    refundedAmount.value > 0
+      ? [
+          {
+            component: { default: Refunded },
+            props: { amount: refundedAmount.text },
+            sortOrder: 40
+          },
+          {
+            component: { default: NetPaid },
+            props: { amount: netPaid.text },
+            sortOrder: 50
+          }
+        ]
+      : [];
   return (
     <Card
       title={
@@ -117,7 +142,8 @@ export default function OrderSummary({
                 total: grandTotal.text
               },
               sortOrder: 30
-            }
+            },
+            ...refundRows
           ]}
         />
       </Card.Session>
@@ -157,6 +183,14 @@ export const query = `
         text(currency: getContextValue("orderCurrency"))
       }
       currency
+      refundedAmount {
+        value
+        text(currency: getContextValue("orderCurrency"))
+      }
+      netPaid {
+        value
+        text(currency: getContextValue("orderCurrency"))
+      }
       paymentStatus {
         code
         badge

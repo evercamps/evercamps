@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import React from 'react';
+import { CancelRegistrationLink } from '@components/admin/camp/registration/CancelRegistrationLink';
 
 export function Name({ name, productSku, productUrl, variantTitle, registrations = [] }) {
   return (
@@ -41,7 +42,18 @@ export function Name({ name, productSku, productUrl, variantTitle, registrations
                       {reg.firstName} {reg.lastName}
                     </span>
                   )}
-                </div>              
+                </div>
+                {reg.registration?.status === 'canceled' && (
+                  <div className="text-critical font-semibold">Cancelled</div>
+                )}
+                {reg.registration && reg.registration.status !== 'canceled' && (
+                  <div>
+                    <CancelRegistrationLink
+                      takeOffApi={reg.registration.takeOffApi}
+                      takeOffPreviewApi={reg.registration.takeOffPreviewApi}
+                    />
+                  </div>
+                )}
               </div>
             ))}
           </div>

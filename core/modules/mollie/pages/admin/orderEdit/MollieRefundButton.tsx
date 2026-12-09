@@ -17,7 +17,7 @@ interface RefundOrder {
   paymentStatus: MolliePaymentStatus;
   orderId: string;
   paymentMethod: string;
-  grandTotal: GrandTotal;
+  netPaid: GrandTotal;
 }
 
 interface MollieRefundButtonProps {
@@ -27,14 +27,16 @@ interface MollieRefundButtonProps {
 
 export default function MollieRefundButton({
   refundAPI,
-  order: { paymentStatus, orderId, paymentMethod, grandTotal }
+  order: { paymentStatus, orderId, paymentMethod, netPaid }
 }: MollieRefundButtonProps) {
   const { openAlert, closeAlert, dispatchAlert } = useAlertContext();
+  // At most the net paid can be refunded (ADR-0013)
   return (
     <RenderIfTrue
       condition={
         paymentMethod === 'mollie' &&
-        ['paid', 'partial_refunded'].includes(paymentStatus.code)
+        ['paid', 'partial_refunded'].includes(paymentStatus.code) &&
+        netPaid.value > 0
       }
     >
       <Card.Session>
@@ -78,9 +80,10 @@ export default function MollieRefundButton({
                           name="amount"
                           label="Refund amount"
                           placeholder="Refund amount"
-                          value={grandTotal.value}
+                          inputMode="decimal"
+                          value={netPaid.value.toFixed(2)}
                           validationRules={['notEmpty']}
-                          suffix={grandTotal.currency}
+                          suffix={netPaid.currency}
                         />
                       </div>
                       <input type="hidden" name="order_id" value={orderId} />
@@ -127,7 +130,7 @@ export const query = `
     refundAPI: url(routeId: "mollieRefundPayment")
     order(uuid: getContextValue("orderId")) {
       orderId
-      grandTotal {
+      netPaid {
         value
         currency
       }

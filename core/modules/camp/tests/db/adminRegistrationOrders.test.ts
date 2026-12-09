@@ -632,29 +632,143 @@ describeDb('admin registration orders (#227)', () => {
     expect(order.status).toBe('canceled');
   });
 
-  it("doesn't cancel a paid order: it is refused and points to the order", async () => {
+  it('cancels only the registration on a paid order: the order, its total and payment stay (ADR-0013)', async () => {
     const camp = await createCamp();
     const parent = await createCustomer();
     const emma = await createParticipant('Emma', parent.customerId);
     const result = await addRegistrationAsOrder(
-      { participantId: emma, productId: camp.productId, variantId: camp.week1, paymentState: 'paid_offline' },
+      { participantId: emma, productId: camp.productId, variantId: camp.week2, paymentState: 'paid_offline' },
       opts
     );
-    const registration = await one(`SELECT uuid FROM registration WHERE registration_participant_id = $1`, [emma]);
+    const before = await orderRow(result.order.orderId);
+    const registration = await one(
+      `SELECT uuid, registration_id FROM registration WHERE registration_participant_id = $1`,
+      [emma]
+    );
 
     const { previewTakeRegistrationOff } = await import('../../services/adminRegistrationOrders/index.js');
-    const plan = await previewTakeRegistrationOff(registration.uuid, opts);
-    expect(plan.mode).toBe('order_not_cancellable');
-    expect(plan.order?.orderNumber).toBe(result.order.orderNumber);
+    const preview = await previewTakeRegistrationOff(registration.uuid, opts);
+    expect(preview.mode).toBe('cancel_registration');
+    expect(preview.order?.orderNumber).toBe(result.order.orderNumber);
+    expect(preview.cancelledRegistrations).toHaveLength(1);
 
-    await client.query('SAVEPOINT paid');
-    await expectRefused(takeRegistrationOff(registration.uuid, opts), 'ORDER_NOT_CANCELLABLE');
-    await client.query('ROLLBACK TO SAVEPOINT paid');
+    const plan = await takeRegistrationOff(registration.uuid, opts);
+
+    expect(plan.mode).toBe('cancel_registration');
+    const status = await one(`SELECT status FROM registration WHERE uuid = $1`, [registration.uuid]);
+    expect(status.status).toBe('canceled');
+    expect(await seatsHeld(camp.week2Item)).toBe(0);
     const order = await orderRow(result.order.orderId);
     expect(order.payment_status).toBe('paid');
-    expect(order.status).not.toBe('canceled');
-    const status = await one(`SELECT status FROM registration WHERE uuid = $1`, [registration.uuid]);
-    expect(status.status).toBe('active');
+    expect(order.status).toBe(before.status);
+    expect(Number(order.grand_total)).toBe(Number(before.grand_total));
+    const refunds = await one(
+      `SELECT COUNT(*)::int AS n FROM payment_transaction
+       WHERE payment_transaction_order_id = $1 AND payment_action = 'refund'`,
+      [result.order.orderId]
+    );
+    expect(refunds.n).toBe(0);
+  });
+
+  it('cancels one registration of a paid order with two, leaving the other active', async () => {
+    const camp = await createCamp();
+    const parent = await createCustomer();
+    const emma = await createParticipant('Emma', parent.customerId);
+    const lou = await createParticipant('Lou', parent.customerId);
+    const first = await addRegistrationAsOrder(
+      { participantId: emma, productId: camp.productId, variantId: camp.week1, paymentState: 'unpaid' },
+      opts
+    );
+    await addRegistrationAsOrder(
+      {
+        participantId: lou,
+        productId: camp.productId,
+        variantId: camp.week2,
+        target: { type: 'open', orderId: first.order.orderId },
+        paymentState: 'paid_offline'
+      },
+      opts
+    );
+    const lou1 = await one(`SELECT uuid FROM registration WHERE registration_participant_id = $1`, [lou]);
+    const paidTotal = Number((await orderRow(first.order.orderId)).grand_total);
+
+    const plan = await takeRegistrationOff(lou1.uuid, opts);
+
+    expect(plan.mode).toBe('cancel_registration');
+    expect(plan.cancelledRegistrations).toHaveLength(1);
+    expect(await seatsHeld(camp.week2Item)).toBe(0);
+    const emmaStatus = await one(`SELECT status FROM registration WHERE registration_participant_id = $1`, [emma]);
+    expect(emmaStatus.status).toBe('active');
+    expect(Number((await orderRow(first.order.orderId)).grand_total)).toBe(paidTotal);
+  });
+
+  it('records offline refunds: partially refunded, then refunded and closed, never more than the net paid (ADR-0013)', async () => {
+    const { recordOfflineRefund, getNetPaid, RefundError } = await import('../../../oms/services/refunds.js');
+    const camp = await createCamp();
+    const parent = await createCustomer();
+    const emma = await createParticipant('Emma', parent.customerId);
+    const result = await addRegistrationAsOrder(
+      { participantId: emma, productId: camp.productId, variantId: camp.week2, price: 180, paymentState: 'paid_offline' },
+      opts
+    );
+    const orderId = result.order.orderId;
+    const registration = await one(`SELECT uuid FROM registration WHERE registration_participant_id = $1`, [emma]);
+    await takeRegistrationOff(registration.uuid, opts);
+
+    // Everything but a €20 administrative fee, typed with a decimal comma
+    expect(await recordOfflineRefund(orderId, '160,00', 'bank transfer', connection)).toBe(160);
+    let order = await orderRow(orderId);
+    expect(order.payment_status).toBe('partial_refunded');
+    expect(order.status).toBe('completed');
+    expect(Number(order.grand_total)).toBe(180);
+    expect(await getNetPaid(order, connection)).toBe(20);
+    const activity = await one(
+      `SELECT comment FROM order_activity WHERE order_activity_order_id = $1 ORDER BY order_activity_id DESC LIMIT 1`,
+      [orderId]
+    );
+    expect(activity.comment).toContain('160.00');
+
+    await client.query('SAVEPOINT too_much');
+    await expect(recordOfflineRefund(orderId, '20.01', undefined, connection)).rejects.toBeInstanceOf(RefundError);
+    await client.query('ROLLBACK TO SAVEPOINT too_much');
+
+    await recordOfflineRefund(orderId, 20, undefined, connection);
+    order = await orderRow(orderId);
+    expect(order.payment_status).toBe('refunded');
+    expect(order.status).toBe('closed');
+    expect(await getNetPaid(order, connection)).toBe(0);
+  });
+
+  it('refuses a refund on an unpaid order or of nothing', async () => {
+    const { recordOfflineRefund, RefundError } = await import('../../../oms/services/refunds.js');
+    const camp = await createCamp();
+    const parent = await createCustomer();
+    const emma = await createParticipant('Emma', parent.customerId);
+    const unpaid = await addRegistrationAsOrder(
+      { participantId: emma, productId: camp.productId, variantId: camp.week1, paymentState: 'unpaid' },
+      opts
+    );
+    await client.query('SAVEPOINT refused');
+    await expect(recordOfflineRefund(unpaid.order.orderId, 10, undefined, connection)).rejects.toBeInstanceOf(
+      RefundError
+    );
+    await client.query('ROLLBACK TO SAVEPOINT refused');
+    await addRegistrationAsOrder(
+      {
+        participantId: emma,
+        productId: camp.productId,
+        variantId: camp.week2,
+        target: { type: 'open', orderId: unpaid.order.orderId },
+        paymentState: 'paid_offline'
+      },
+      opts
+    );
+    await client.query('SAVEPOINT refused');
+    await expect(recordOfflineRefund(unpaid.order.orderId, '0', undefined, connection)).rejects.toBeInstanceOf(
+      RefundError
+    );
+    await client.query('ROLLBACK TO SAVEPOINT refused');
+    expect((await orderRow(unpaid.order.orderId)).payment_status).toBe('paid');
   });
 
   it('cancels the whole open order when its last registration is taken off', async () => {

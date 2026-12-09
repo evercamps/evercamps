@@ -82,12 +82,20 @@ A participant's place on one variant, such as a specific camp week. Every regist
 _Avoid_: Booking, enrolment, inscription
 
 **Cancelled registration**:
-A registration that no longer holds a place, because the order it came from was cancelled, or because the organiser took it off an open order. It is kept, together with its participant, so the order still shows who it was for. Cancelling an order cancels exactly that order's registrations and never removes the participant.
+A registration that no longer holds a place, because the order it came from was cancelled, or because the organiser cancelled it on its order. On a paid order that leaves the order and what was paid unchanged; any money paid back is a separate refund. It is kept, together with its participant, so the order still shows who it was for. Cancelling an order cancels exactly that order's registrations and never removes the participant.
 _Avoid_: Deleted registration, removed registration
 
 **Open order**:
 An order the organiser created in the admin that is not paid yet. The organiser can still add registrations for the same customer to it, or take one off, which changes what is owed. Once it is paid or cancelled it is no longer open.
 _Avoid_: Draft order, pending order, admin cart
+
+**Refund**:
+Money the organiser pays back to the customer on a paid order, all or part of what was paid, for example everything but an administrative fee. A refund does not cancel registrations, and cancelling a registration does not refund anything. Paid online, it goes back through the payment provider; paid offline, the organiser pays it back and records it.
+_Avoid_: Reimbursement, credit, cancellation
+
+**Net paid**:
+What the customer paid for an order minus everything refunded on it.
+_Avoid_: Balance, remaining amount
 
 **Membership**:
 A participant's membership of the organiser's club for one calendar year, shown by the membership number the customer enters when registering the participant. The organiser checks it.

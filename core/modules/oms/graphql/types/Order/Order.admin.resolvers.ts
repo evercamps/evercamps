@@ -46,6 +46,9 @@ export default {
     cancelApi: ({ uuid }: OrderParent): string =>
       buildUrl('cancelOrder', { id: uuid }),
 
+    offlineRefundApi: ({ uuid }: OrderParent): string =>
+      buildUrl('recordOfflineRefund', { id: uuid }),
+
     customerUrl: async (
       { customerId }: OrderParent,
       _: unknown,

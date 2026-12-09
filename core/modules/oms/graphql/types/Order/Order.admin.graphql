@@ -3,6 +3,8 @@ extend type Order {
   editUrl: String!
   createShipmentApi: String!
   cancelApi: String!
+  """Records a refund the organiser paid back themselves, for an order paid offline (ADR-0013)"""
+  offlineRefundApi: String!
   shipment: Shipment
 }
 

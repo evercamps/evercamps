@@ -1,0 +1,4 @@
+extend type OrderItemRegistration {
+  """The registration on the order line, also when it is cancelled"""
+  registration: Registration
+}
