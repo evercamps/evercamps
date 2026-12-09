@@ -601,8 +601,14 @@ function extractParticipants(
       );
 
       if (!firstNameMatch || !lastNameMatch) {
+        // Not the ticket text: it holds national numbers, and this message
+        // is logged and stored on the order map (ADR-0012, #252)
+        const missing = [!firstNameMatch && 'first name', !lastNameMatch && 'last name']
+          .filter(Boolean)
+          .join(' and ');
         throw new Error(
-          `Could not parse participant from WooCommerce metadata: ${value}`
+          `Could not parse participant (${missing} missing) on ${meta.display_key} ` +
+            `of WooCommerce line item ${lineItem.id}.`
         );
       }
 
