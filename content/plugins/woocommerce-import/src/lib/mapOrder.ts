@@ -50,7 +50,6 @@ function mapAddress(address: WooCommerceOrderAddress | undefined): OrderAddressI
 }
 
 function mapLineItem(item: WooCommerceOrderLineItem): OrderItemImportData {
-  debug(JSON.stringify(item));
   if (!item.product_id) {
     item.product_id = 0;
     // throw new Error(`Order line item "${item.name}" has no WooCommerce product reference.`);
@@ -120,8 +119,6 @@ function mapLineItem(item: WooCommerceOrderLineItem): OrderItemImportData {
 }
 
 export function mapOrder(wcOrder: WooCommerceOrder): OrderImportData {
-  debug("order");
-  debug(JSON.stringify(wcOrder));
   const statusMapping = STATUS_MAP[wcOrder.status];
   if (!statusMapping) {
     throw new Error(`WooCommerce order ${wcOrder.id} has unsupported status "${wcOrder.status}".`);
