@@ -5,7 +5,10 @@ import {
   isValidNationalNumber,
   normaliseNationalNumber
 } from '../lib/nationalNumber.js';
-import { sealNationalNumber, showNationalNumber } from '../lib/nationalNumberStore.js';
+import { adminRequestContext } from '../lib/adminRequestContext.js';
+import { nationalNumberChange } from '../lib/fiscalData.js';
+import { readNationalNumber, sealNationalNumber, showNationalNumber } from '../lib/nationalNumberStore.js';
+import { writeAuditEntry } from './fiscalAuditLog.js';
 
 // The payer's national number as a checkout field of an order an organiser
 // creates in the admin (core ADR-0010): asked once, optional, for camps
@@ -60,7 +63,7 @@ export async function saveAdminPayerNationalNumber(
   _result: unknown,
   cartId: number,
   answers: Record<string, string>,
-  _context: { customerId?: number | null },
+  context: { customerId?: number | null },
   connection: PoolClient
 ): Promise<void> {
   const typed = normaliseNationalNumber(answers?.[FIELD]);
@@ -76,4 +79,22 @@ export async function saveAdminPayerNationalNumber(
     sealNationalNumber(typed),
     Number(cartId)
   ]);
+
+  // It reaches the customer after saveOrderItems (copyPayerNationalNumbers),
+  // in this transaction: logged here, where the admin user is known (#250)
+  const admin = adminRequestContext.getStore();
+  const customerId = context?.customerId ?? null;
+  if (admin && customerId) {
+    const { rows } = await connection.query(`SELECT national_number FROM customer WHERE customer_id = $1`, [
+      customerId
+    ]);
+    const change = nationalNumberChange(readNationalNumber(rows[0]?.national_number), typed);
+    if (change) {
+      await writeAuditEntry(
+        { actor: 'admin', adminUserId: admin.adminUserId },
+        { action: change, customerId, details: { via: 'order' } },
+        connection as any
+      );
+    }
+  }
 }

@@ -38,6 +38,7 @@ export interface FicheRow {
   changeType: FicheData['changeType'];
   batchId: number | null;
   replacesAttestId: number | null;
+  participantId: number | null;
   customerId: number | null;
   totalAmount: number;
   totalDays: number;
@@ -55,6 +56,7 @@ function toFicheRow(row: any): FicheRow {
     changeType: row.change_type,
     batchId: row.batch_id,
     replacesAttestId: row.replaces_attest_id,
+    participantId: row.participant_id ?? null,
     customerId: row.customer_id,
     totalAmount: Number(row.total_amount),
     totalDays: Number(row.total_days),
@@ -189,14 +191,17 @@ export async function exportBatch(
   }
 }
 
-export async function getBatchXml(uuid: string): Promise<{ xml: string; fileName: string }> {
+export async function getBatchXml(
+  uuid: string
+): Promise<{ xml: string; fileName: string; incomeYear: number }> {
   const rows = await query(`SELECT * FROM fiscal_attest_batch WHERE uuid = $1`, [uuid]);
   if (!rows[0] || !rows[0].xml_file) {
     throw new Error('Batch not found');
   }
   return {
     xml: openText(rows[0].xml_file)!,
-    fileName: `belcotax-28186-${rows[0].income_year}-batch-${rows[0].fiscal_attest_batch_id}.xml`
+    fileName: `belcotax-28186-${rows[0].income_year}-batch-${rows[0].fiscal_attest_batch_id}.xml`,
+    incomeYear: Number(rows[0].income_year)
   };
 }
 

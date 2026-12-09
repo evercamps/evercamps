@@ -114,8 +114,16 @@ _Avoid_: Sick note, cancellation, RSVP
 ### Admin
 
 **Admin user**:
-An organiser's login to the admin. Every admin user can do everything in the admin.
+An organiser's login to the admin. Every admin user can do everything in the admin, except what needs Fiscal data.
 _Avoid_: Staff account, backend user
+
+**Fiscal data**:
+The permission to produce full national numbers: export the Belcotax file, download attest PDFs, create corrections and read the audit log. Only the admin users on its list have it, and only they can change the list; while nobody is on it, nobody has it and any admin user can add the first person.
+_Avoid_: Fiscal role, attest permission, GDPR role
+
+**Audit log**:
+The record of who exported, downloaded, edited or cleared national numbers, when, and whose they were, never the number itself. Only admin users and the system are logged, not customers changing their own. Only admin users with Fiscal data can read it, and it is cleared together with the people it is about.
+_Avoid_: History, activity log, access log
 
 **Admin invitation**:
 An email inviting someone to become an admin user, with a link to set their own password. The link works once and expires after 7 days; an admin can resend it (a new link, valid 7 more days) or revoke it. The admin user only exists once the invitation is accepted.

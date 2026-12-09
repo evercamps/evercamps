@@ -12,3 +12,4 @@ export { setContextValue } from '../../../../dist/modules/graphql/services/conte
 export { debug, error } from '../../../../dist/lib/log/logger.js';
 export { normalizeOptionPeriod } from '../../../../dist/modules/catalog/services/attribute/optionPeriod.js';
 export { translate } from '../../../../dist/lib/locale/translate/translate.js';
+export { getDelegate } from '../../../../dist/lib/middleware/delegate.js';

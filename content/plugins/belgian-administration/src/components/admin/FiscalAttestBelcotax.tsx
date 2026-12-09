@@ -67,6 +67,47 @@ interface CorrectionPreview {
   lines: CorrectionLine[];
 }
 
+export interface FiscalDataState {
+  hasFiscalData: boolean;
+  listEmpty: boolean;
+}
+
+// Without Fiscal data (#250) the actions that hand out full national numbers
+// stay visible but disabled, with this as explanation.
+const NO_FISCAL_DATA = 'Requires the Fiscal data permission (see the fiscal attest settings)';
+
+/** A download link, or its disabled look without Fiscal data. */
+function FiscalDataLink({
+  allowed,
+  href,
+  children,
+  className = '',
+  newTab = false
+}: {
+  allowed: boolean;
+  href: string;
+  children: React.ReactNode;
+  className?: string;
+  newTab?: boolean;
+}) {
+  if (!allowed) {
+    return (
+      <span className={`text-textSubdued cursor-not-allowed ${className}`} title={NO_FISCAL_DATA}>
+        {children}
+      </span>
+    );
+  }
+  return (
+    <a
+      className={`text-interactive hover:underline ${className}`}
+      href={href}
+      {...(newTab ? { target: '_blank', rel: 'noreferrer' } : {})}
+    >
+      {children}
+    </a>
+  );
+}
+
 const euro = (value: number | null | undefined) =>
   value === null || value === undefined ? '–' : `€ ${Number(value).toFixed(2)}`;
 
@@ -115,7 +156,17 @@ function saveFile(content: string, fileName: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-function BatchRow({ batch, apis, onSaved }: { batch: Batch; apis: BelcotaxApis; onSaved: () => void }) {
+function BatchRow({
+  batch,
+  apis,
+  onSaved,
+  allowed
+}: {
+  batch: Batch;
+  apis: BelcotaxApis;
+  onSaved: () => void;
+  allowed: boolean;
+}) {
   const [status, setStatus] = React.useState(batch.status);
   const [reference, setReference] = React.useState(batch.belcotaxReference ?? '');
   const [saving, setSaving] = React.useState(false);
@@ -169,9 +220,9 @@ function BatchRow({ batch, apis, onSaved }: { batch: Batch; apis: BelcotaxApis; 
         />
       </td>
       <td className="whitespace-nowrap">
-        <a className="text-interactive hover:underline mr-3" href={apis.batchXmlApi.replace(UUID_PLACEHOLDER, batch.uuid)}>
+        <FiscalDataLink allowed={allowed} className="mr-3" href={apis.batchXmlApi.replace(UUID_PLACEHOLDER, batch.uuid)}>
           XML
-        </a>
+        </FiscalDataLink>
         {changed && (
           <button type="button" className="button primary" disabled={saving} onClick={save}>
             Save
@@ -182,7 +233,18 @@ function BatchRow({ batch, apis, onSaved }: { batch: Batch; apis: BelcotaxApis; 
   );
 }
 
-export function FiscalAttestBelcotax({ year, apis, version }: { year: number; apis: BelcotaxApis; version: number }) {
+export function FiscalAttestBelcotax({
+  year,
+  apis,
+  version,
+  fiscalData
+}: {
+  year: number;
+  apis: BelcotaxApis;
+  version: number;
+  fiscalData: FiscalDataState;
+}) {
+  const allowed = fiscalData.hasFiscalData;
   const [overview, setOverview] = React.useState<Overview | null>(null);
   const [corrections, setCorrections] = React.useState<CorrectionPreview | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -266,9 +328,9 @@ export function FiscalAttestBelcotax({ year, apis, version }: { year: number; ap
             <span>
               {current.length} current fiche(s), {overview.pendingCount} not exported yet
             </span>
-            <a className="text-interactive hover:underline" href={withYear(apis.pdfApi, year)} target="_blank" rel="noreferrer">
+            <FiscalDataLink allowed={allowed} href={withYear(apis.pdfApi, year)} newTab>
               All PDFs ({year})
-            </a>
+            </FiscalDataLink>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={showReplaced} onChange={(e) => setShowReplaced(e.target.checked)} />
               Show replaced fiches
@@ -305,14 +367,13 @@ export function FiscalAttestBelcotax({ year, apis, version }: { year: number; ap
                   </td>
                   <td>
                     {f.status !== 'cancelled' && (
-                      <a
-                        className="text-interactive hover:underline"
+                      <FiscalDataLink
+                        allowed={allowed}
                         href={`${apis.pdfApi}?uuid=${encodeURIComponent(f.uuid)}`}
-                        target="_blank"
-                        rel="noreferrer"
+                        newTab
                       >
                         PDF
-                      </a>
+                      </FiscalDataLink>
                     )}
                   </td>
                 </tr>
@@ -329,11 +390,19 @@ export function FiscalAttestBelcotax({ year, apis, version }: { year: number; ap
             (deadline usually 1 March). Try the test file in the Belcotax test environment first. The first
             upload of a year is an original; every later upload is a correction.
           </p>
+          {!allowed && (
+            <div className="text-textSubdued mb-4">
+              {fiscalData.listEmpty
+                ? 'Nobody has Fiscal data yet: add yourself in the fiscal attest settings to export and download attests.'
+                : `${NO_FISCAL_DATA}.`}
+            </div>
+          )}
           <div className="flex flex-wrap gap-4 mb-4">
             <button
               type="button"
               className="button secondary"
-              disabled={busy || overview.pendingCount === 0}
+              title={allowed ? undefined : NO_FISCAL_DATA}
+              disabled={busy || !allowed || overview.pendingCount === 0}
               onClick={() => exportXml('test')}
             >
               Test file (BELCOTST)
@@ -341,7 +410,8 @@ export function FiscalAttestBelcotax({ year, apis, version }: { year: number; ap
             <button
               type="button"
               className="button primary"
-              disabled={busy || overview.pendingCount === 0}
+              title={allowed ? undefined : NO_FISCAL_DATA}
+              disabled={busy || !allowed || overview.pendingCount === 0}
               onClick={() => exportXml('production')}
             >
               Export {overview.pendingCount} fiche(s) for Belcotax
@@ -367,7 +437,13 @@ export function FiscalAttestBelcotax({ year, apis, version }: { year: number; ap
               </thead>
               <tbody>
                 {overview.batches.map((b) => (
-                  <BatchRow key={`${b.uuid}-${b.status}-${b.belcotaxReference}`} batch={b} apis={apis} onSaved={load} />
+                  <BatchRow
+                    key={`${b.uuid}-${b.status}-${b.belcotaxReference}`}
+                    batch={b}
+                    apis={apis}
+                    onSaved={load}
+                    allowed={allowed}
+                  />
                 ))}
               </tbody>
             </table>
@@ -429,7 +505,13 @@ export function FiscalAttestBelcotax({ year, apis, version }: { year: number; ap
                     ))}
                   </tbody>
                 </table>
-                <button type="button" className="button primary" disabled={busy} onClick={commitCorrections}>
+                <button
+                  type="button"
+                  className="button primary"
+                  title={allowed ? undefined : NO_FISCAL_DATA}
+                  disabled={busy || !allowed}
+                  onClick={commitCorrections}
+                >
                   Create {corrections.lines.length} correction(s)
                 </button>
               </>

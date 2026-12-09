@@ -1,6 +1,7 @@
 import { Card } from '@components/admin/cms/Card';
 import SettingMenu from '@components/admin/setting/SettingMenu';
 import { Field } from '@components/form/Field';
+import { Checkbox } from '@components/form/fields/Checkbox';
 import { Toggle } from '@components/form/fields/Toggle';
 import { Form } from '@components/form/Form';
 import { validator } from '@components/form/validator';
@@ -40,9 +41,113 @@ interface FiscalAttestSettingsData {
   authorityTypes: { value: string; label: string }[];
 }
 
+interface FiscalDataAdmin {
+  uuid: string;
+  fullName: string | null;
+  email: string | null;
+  active: boolean;
+}
+
+interface FiscalDataAccess {
+  hasFiscalData: boolean;
+  mayChangeList: boolean;
+  listEmpty: boolean;
+  members: FiscalDataAdmin[];
+  admins: FiscalDataAdmin[];
+}
+
 interface Props {
   saveSettingApi: string;
   fiscalAttestSettings: FiscalAttestSettingsData;
+  fiscalDataAccess: FiscalDataAccess;
+  fiscalDataSettingName: string;
+}
+
+const adminName = (a: FiscalDataAdmin) =>
+  `${a.fullName || a.email}${a.fullName && a.email ? ` (${a.email})` : ''}${a.active ? '' : ' – inactive'}`;
+
+// Who has Fiscal data (#250): may export the Belcotax XML, download attest
+// PDFs, create corrections and read the audit log. Saved on its own, and
+// only by the admin users who have it (anyone while nobody does); everyone
+// else sees who to ask.
+function FiscalDataList({
+  access,
+  saveSettingApi,
+  settingName
+}: {
+  access: FiscalDataAccess;
+  saveSettingApi: string;
+  settingName: string;
+}) {
+  const [selected, setSelected] = React.useState<string[]>(access.members.map((m) => m.uuid));
+  const [saving, setSaving] = React.useState(false);
+  // inactive members stay listed, so they can be removed
+  const choices = access.admins.filter((a) => a.active || selected.includes(a.uuid));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const response = await fetch(saveSettingApi, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ [settingName]: selected })
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || json.error) {
+        throw new Error(json.error?.message || 'Something went wrong');
+      }
+      toast.success('Fiscal data saved');
+      window.location.reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card title="Fiscal data">
+      <Card.Session>
+        <div className="text-textSubdued mb-4">
+          Only these admin users can export the Belcotax XML, download attest PDFs, create corrections and read
+          the audit log. Every change is written to the audit log.
+        </div>
+        {!access.mayChangeList && (
+          <>
+            <ul className="mb-2">
+              {access.members.map((m) => (
+                <li key={m.uuid}>{adminName(m)}</li>
+              ))}
+            </ul>
+            <div className="text-textSubdued">Ask one of them to give you Fiscal data.</div>
+          </>
+        )}
+        {access.mayChangeList && (
+          <>
+            {access.listEmpty && (
+              <div className="mb-4">Nobody has Fiscal data yet: any admin user can add the first person.</div>
+            )}
+            {choices.map((a) => (
+              <Checkbox
+                key={a.uuid}
+                id={`fiscalData-${a.uuid}`}
+                label={adminName(a)}
+                isChecked={selected.includes(a.uuid)}
+                onChange={(e) =>
+                  setSelected(
+                    e.target.checked ? [...selected, a.uuid] : selected.filter((uuid) => uuid !== a.uuid)
+                  )
+                }
+              />
+            ))}
+            <button type="button" className="button primary mt-4" disabled={saving} onClick={save}>
+              Save Fiscal data
+            </button>
+          </>
+        )}
+      </Card.Session>
+    </Card>
+  );
 }
 
 // Removing every ceiling row posts no fiscalAttestMaxDailyRates field at all;
@@ -114,7 +219,12 @@ function MaxDailyRates({ initial }: { initial: MaxDailyRate[] }) {
   );
 }
 
-export default function FiscalAttestSettings({ saveSettingApi, fiscalAttestSettings: s }: Props) {
+export default function FiscalAttestSettings({
+  saveSettingApi,
+  fiscalAttestSettings: s,
+  fiscalDataAccess,
+  fiscalDataSettingName
+}: Props) {
   React.useEffect(() => {
     validator.addRule(
       'companyNumber',
@@ -270,6 +380,13 @@ export default function FiscalAttestSettings({ saveSettingApi, fiscalAttestSetti
               </Card.Session>
             </Card>
           </Form>
+          <div className="mt-6">
+            <FiscalDataList
+              access={fiscalDataAccess}
+              saveSettingApi={saveSettingApi}
+              settingName={fiscalDataSettingName}
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -284,6 +401,24 @@ export const layout = {
 export const query = `
   query Query {
     saveSettingApi: url(routeId: "saveSetting")
+    fiscalDataSettingName
+    fiscalDataAccess {
+      hasFiscalData
+      mayChangeList
+      listEmpty
+      members {
+        uuid
+        fullName
+        email
+        active
+      }
+      admins {
+        uuid
+        fullName
+        email
+        active
+      }
+    }
     fiscalAttestSettings {
       companyNumber
       legalName
