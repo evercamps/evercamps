@@ -329,7 +329,7 @@ async function addRegistrationAsOrderFunc(
       participant.first_name,
       participant.last_name,
       regRows[0]?.product_name,
-      variant.title
+      variant.variant_label
     )}${warnings.includes('VARIANT_FULL') ? ' - booked over capacity' : ''}`,
     notify
   );

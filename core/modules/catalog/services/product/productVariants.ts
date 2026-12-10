@@ -17,7 +17,6 @@ import { buildVariantOptionHash, type VariantOptionPair } from '../variantLookup
 
 export interface ProductVariantInput {
   sku?: string;
-  title?: string | null;
   price?: number | string;
   // Price for a registration with a membership number (ADR-0006); empty or
   // null = no member price
@@ -122,6 +121,27 @@ async function assertVariantAttributeAllowed(productId: number, attributeId: num
   }
 }
 
+// A variant is named by its options (GLOSSARY "Variant"), so once a product has
+// more than one variant, a variant without options can't be told apart from
+// the others. A product's only variant may have none.
+async function assertHasOptions(
+  productId: number,
+  options: NonNullable<ProductVariantInput['options']>,
+  connection: PoolClient
+) {
+  if (options.length > 0) {
+    return;
+  }
+  const count = await select()
+    .from('product_variant')
+    .select('COUNT(product_variant_id)', 'total')
+    .where('product_id', '=', productId)
+    .load(connection, false);
+  if (parseInt(count?.total ?? 0, 10) > 1) {
+    throw new Error("Choose the variant's options: they tell it apart from the product's other variants");
+  }
+}
+
 // Validates the options (each option belongs to its attribute, one option per
 // attribute) and writes them + the lookup hash. The hash is unique per
 // product, so two variants can't have the same option combination.
@@ -202,7 +222,6 @@ async function createProductVariantFunc(productUuid: string, data: ProductVarian
         sku,
         price: toPrice(data.price ?? 0),
         member_price: toMemberPrice(data.member_price),
-        title: data.title ? String(data.title).trim() : null,
         is_default: false,
         status: data.status === undefined ? true : toBool(data.status)
       })
@@ -212,6 +231,7 @@ async function createProductVariantFunc(productUuid: string, data: ProductVarian
     await insert('inventory_item')
       .given({ variant_id: variantId, total_seats: toInt(data.total_seats ?? 0, 'Seats') })
       .execute(connection, false);
+    await assertHasOptions(product.product_id, data.options ?? [], connection);
     await writeOptions(product.product_id, variantId, data.options ?? [], connection);
     if (toBool(data.is_default)) {
       await setOnlyDefault(product.product_id, variantId, connection);
@@ -239,9 +259,6 @@ async function updateProductVariantFunc(variantUuid: string, data: ProductVarian
       await assertSkuFree(sku, connection, variant.product_variant_id);
       given.sku = sku;
     }
-    if (data.title !== undefined) {
-      given.title = data.title ? String(data.title).trim() : null;
-    }
     if (data.price !== undefined) {
       given.price = toPrice(data.price);
     }
@@ -264,6 +281,7 @@ async function updateProductVariantFunc(variantUuid: string, data: ProductVarian
         .execute(connection, false);
     }
     if (data.options !== undefined) {
+      await assertHasOptions(variant.product_id, data.options, connection);
       await writeOptions(variant.product_id, variant.product_variant_id, data.options, connection);
     }
     if (data.is_default !== undefined) {

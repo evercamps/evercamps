@@ -28,7 +28,7 @@ const RegistrationsQuery = `
         name
         sku
         registrationId
-        variantTitle
+        variantLabel
         editUrl
         image
         orderNumber
@@ -272,8 +272,8 @@ export default function Registrations({
                           </a>
                           <div>
                             {p?.sku}
-                            {p?.variantTitle && (
-                              <span> — {p.variantTitle}</span>
+                            {p?.variantLabel && (
+                              <span> — {p.variantLabel}</span>
                             )}
                           </div>
                           <div>{p?.price?.regular?.text}</div>

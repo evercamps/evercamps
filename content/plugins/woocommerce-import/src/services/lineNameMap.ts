@@ -1,5 +1,5 @@
 import { commit, getConnection, rollback, select, startTransaction } from '@evershop/postgres-query-builder';
-import { pool } from '../core.js';
+import { pool, variantLabelSql } from '../core.js';
 import { ensureSeasonVariant } from '../lib/importVariants.js';
 import { suggestVariant, yearOfLineName, type GuessableVariant } from '../lib/lineNameGuess.js';
 import { seasonForDate } from '../lib/season.js';
@@ -79,7 +79,7 @@ export async function loadVariants(productIds: number[]): Promise<Record<number,
     return result;
   }
   const rows = await query(
-    `SELECT pv.product_variant_id, pv.product_id, pv.sku, pv.title, pv.price,
+    `SELECT pv.product_variant_id, pv.product_id, pv.sku, pv.price,
             COALESCE(string_agg(
               ao.option_text || COALESCE(' (' || ao.start_date::text || ')', ''),
               ', ' ORDER BY a.attribute_name
@@ -90,7 +90,7 @@ export async function loadVariants(productIds: number[]): Promise<Record<number,
      LEFT JOIN attribute a ON a.attribute_id = vav.attribute_id
      WHERE pv.product_id = ANY($1)
      GROUP BY pv.product_variant_id
-     ORDER BY pv.title NULLS LAST, pv.sku`,
+     ORDER BY options = '', options, pv.sku`,
     [productIds]
   );
   for (const row of rows) {
@@ -98,7 +98,6 @@ export async function loadVariants(productIds: number[]): Promise<Record<number,
       variantId: row.product_variant_id,
       productId: row.product_id,
       sku: row.sku,
-      title: row.title,
       price: row.price === null ? null : Number(row.price),
       options: row.options
     });
@@ -154,7 +153,8 @@ export async function getLineMappingOverview(): Promise<LineMappingOverview> {
 
   const mappedRows = await query(
     `SELECT lm.product_name, lm.product_id, lm.product_variant_id, lm.updated_at,
-            pd.name AS product_label, pv.title AS variant_title, pv.sku AS variant_sku,
+            pd.name AS product_label, ${variantLabelSql('lm.product_variant_id')} AS variant_label,
+            pv.sku AS variant_sku,
             (SELECT COUNT(*) FROM order_item oi
               WHERE oi.product_name = lm.product_name
                 AND oi.product_variant_id = lm.product_variant_id)::int AS line_count
@@ -207,7 +207,7 @@ export async function getLineMappingOverview(): Promise<LineMappingOverview> {
     productName: m.product_name,
     product: { productId: m.product_id, name: m.product_label ?? `#${m.product_id}` },
     variantId: m.product_variant_id,
-    variantLabel: m.variant_title || m.variant_sku || `#${m.product_variant_id}`,
+    variantLabel: m.variant_label || m.variant_sku || `#${m.product_variant_id}`,
     lineCount: m.line_count,
     updatedAt: toIso(m.updated_at)
   }));

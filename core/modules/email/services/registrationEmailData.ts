@@ -1,4 +1,5 @@
 import { pool } from '../../../lib/postgres/connection.js';
+import { variantLabelSql } from '../../catalog/services/product/variantLabel.js';
 import { getShopLanguage } from './emailSettings.js';
 import { formatDate, safeAbsoluteUrl } from './orderEmailData.js';
 
@@ -22,13 +23,12 @@ export async function loadRegistrationEmailData(
             p.first_name, p.last_name,
             c.email AS customer_email, c.full_name AS customer_name,
             pd.name AS product_name,
-            v.title AS variant_title,
+            ${variantLabelSql('r.product_variant_id')} AS variant_label,
             r.product_variant_id, r.registration_product_id
      FROM "registration" r
      JOIN "participant" p ON p.participant_id = r.registration_participant_id
      LEFT JOIN "customer" c ON c.customer_id = p.customer_id
      LEFT JOIN "product_description" pd ON pd.product_description_product_id = r.registration_product_id
-     LEFT JOIN "product_variant" v ON v.product_variant_id = r.product_variant_id
      WHERE r.registration_id = $1
      LIMIT 1`,
     [registrationId]
@@ -77,7 +77,8 @@ export async function loadRegistrationEmailData(
       customer: { name: row.customer_name || '' },
       participant: { name: `${row.first_name || ''} ${row.last_name || ''}`.trim() },
       product: { name: row.product_name || '' },
-      variant: { title: row.variant_title || '' },
+      // The variant's name (its options); empty for a variant without options
+      variant: { name: row.variant_label || '' },
       period,
       accountUrl: safeAbsoluteUrl('account')
     }

@@ -10,10 +10,10 @@ import {
 } from './lineNameGuess.js';
 
 const variants: GuessableVariant[] = [
-  { variantId: 1, title: 'Week 1 zomer 2022', options: 'Week 1 zomer 2022 (2022-07-04)' },
-  { variantId: 2, title: 'Week 10 zomer 2022', options: 'Week 10 zomer 2022' },
-  { variantId: 3, title: 'Week 1 zomer 2023', options: 'Week 1 zomer 2023' },
-  { variantId: 4, title: 'Week 2 zomer 2022', options: 'Week 2 zomer 2022' }
+  { variantId: 1, options: 'Week 1 zomer 2022 (2022-07-04)' },
+  { variantId: 2, options: 'Week 10 zomer 2022' },
+  { variantId: 3, options: 'Week 1 zomer 2023' },
+  { variantId: 4, options: 'Week 2 zomer 2022' }
 ];
 
 describe('yearOfLineName', () => {
@@ -47,9 +47,9 @@ describe('suggestVariant', () => {
 
 describe('suggestVariant with real WooCommerce names', () => {
   const kleuter: GuessableVariant[] = [
-    { variantId: 11, title: 'Zomer 1 2020', options: 'Zomer 1 2020 (2020-07-06)' },
-    { variantId: 12, title: 'Zomer 2 2020', options: 'Zomer 2 2020' },
-    { variantId: 13, title: 'Zomer 1 2021', options: 'Zomer 1 2021' }
+    { variantId: 11, options: 'Zomer 1 2020 (2020-07-06)' },
+    { variantId: 12, options: 'Zomer 2 2020' },
+    { variantId: 13, options: 'Zomer 1 2021' }
   ];
 
   it('uses the season of the orders when the name has no year', () => {
@@ -89,8 +89,8 @@ describe('new option from a line name', () => {
 describe('suggestVariant and options without a year', () => {
   it('does not suggest a pre-season option for a known year', () => {
     const options: GuessableVariant[] = [
-      { variantId: 1, title: 'Zomer 1', options: '' },
-      { variantId: 2, title: 'Zomer 1 2021', options: '' }
+      { variantId: 1, options: 'Zomer 1' },
+      { variantId: 2, options: 'Zomer 1 2021' }
     ];
     assert.equal(suggestVariant('Zomer 1 2020', options, 2020), null);
     assert.equal(suggestVariant('Zomer 1 2021', options, 2021), 2);

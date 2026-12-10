@@ -37,6 +37,8 @@ export default {
         .innerJoin('attribute_option')
         .on('attribute_option.attribute_option_id', '=', 'variant_attribute_value.option_id');
       query.where('variant_attribute_value.variant_id', '=', variant.productVariantId);
+      // In attribute order, the order the variant's name lists them in.
+      query.orderBy('variant_attribute_value.attribute_id', 'ASC');
       const rows = await query.execute(pool);
       return rows.map((row) => ({
         attributeId: row.attribute_id,

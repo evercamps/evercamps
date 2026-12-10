@@ -21,8 +21,8 @@ Something that can be booked, usually a camp. It holds what all its variants hav
 _Avoid_: Configurable product, parent product
 
 **Variant**:
-One bookable option of a product, such as a camp week, with its own price and seats. Every product has at least one. A new variant starts with its product's values; after that it keeps its own.
-_Avoid_: Variant group, child product, sibling product, configurable product
+One bookable option of a product, such as a camp week, with its own price and seats. Every product has at least one. A new variant starts with its product's values; after that it keeps its own. A variant is named by its variant attribute values, such as "Week 1 – zomer 2027"; it has no name of its own. When a product has more than one variant, each one has variant attribute values that set it apart from the others. A product's only variant may have none, and is then shown by the product's name alone.
+_Avoid_: Variant group, child product, sibling product, configurable product, variant title
 
 **Attribute group**:
 A kind of product, such as "Day camp", "Overnight camp" or "Merchandise". It decides which product attributes and variant attributes a product of that kind can have. Every product belongs to exactly one.

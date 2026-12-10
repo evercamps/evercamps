@@ -30,8 +30,8 @@ function Items({ items = [], priceIncludingTax = false }) {
                   <div>
                     <span className="font-semibold">{item.productName}</span>
                   </div>
-                  {item.variantTitle && (
-                    <div className="text-textSubdued">{item.variantTitle}</div>
+                  {item.variantLabel && (
+                    <div className="text-textSubdued">{item.variantLabel}</div>
                   )}
                 </div>
               </td>

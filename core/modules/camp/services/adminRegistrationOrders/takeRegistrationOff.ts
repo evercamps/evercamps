@@ -5,6 +5,7 @@ import { isOpenOrder } from '../../../checkout/services/manualPayment.js';
 import cancelOrder from '../../../oms/services/cancelOrder.js';
 import { recalculateOrderTotals } from '../../../oms/services/recalculateOrderTotals.js';
 import { releaseOrderLineSeats } from '../../../oms/services/releaseOrderLineSeats.js';
+import { variantLabelSql } from '../../../catalog/services/product/variantLabel.js';
 import { AdminRegistrationOrderError } from './errors.js';
 import {
   addOrderActivity,
@@ -75,18 +76,18 @@ async function activeRegistrationsOf(
   orderId: number
 ): Promise<{ registrationId: number; description: string }[]> {
   const { rows } = await connection.query(
-    `SELECT r.registration_id, oir.first_name, oir.last_name, oi.product_name, pv.title AS variant_title
+    `SELECT r.registration_id, oir.first_name, oir.last_name, oi.product_name,
+            ${variantLabelSql('oi.product_variant_id')} AS variant_label
      FROM order_item oi
      JOIN order_item_registration oir ON oir.order_item_id = oi.order_item_id
      JOIN registration r ON r.registration_id = oir.registration_id
-     LEFT JOIN product_variant pv ON pv.product_variant_id = oi.product_variant_id
      WHERE oi.order_item_order_id = $1 AND r.status <> 'canceled'
      ORDER BY oi.order_item_id`,
     [orderId]
   );
   return rows.map((r: any) => ({
     registrationId: r.registration_id,
-    description: describeRegistration(r.first_name, r.last_name, r.product_name, r.variant_title)
+    description: describeRegistration(r.first_name, r.last_name, r.product_name, r.variant_label)
   }));
 }
 

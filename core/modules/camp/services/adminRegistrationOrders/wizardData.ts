@@ -1,5 +1,6 @@
 import type { PoolClient } from '@evershop/postgres-query-builder';
 import { MANUAL_PAYMENT_METHOD } from '../../../checkout/services/manualPayment.js';
+import { variantLabelSql } from '../../../catalog/services/product/variantLabel.js';
 import { memberPricesEnabled } from '../memberPricesSetting.js';
 import { AdminCheckoutField, getAdminCheckoutFields } from './checkoutFields.js';
 import { findCustomerByEmail, participantCustomerOf } from './customer.js';
@@ -39,11 +40,11 @@ export async function findOpenOrders(
     const result: OpenOrderSummary[] = [];
     for (const o of rows) {
       const { rows: regs } = await connection.query(
-        `SELECT oir.first_name, oir.last_name, oi.product_name, pv.title AS variant_title
+        `SELECT oir.first_name, oir.last_name, oi.product_name,
+                ${variantLabelSql('oi.product_variant_id')} AS variant_label
          FROM order_item oi
          JOIN order_item_registration oir ON oir.order_item_id = oi.order_item_id
          JOIN registration r ON r.registration_id = oir.registration_id
-         LEFT JOIN product_variant pv ON pv.product_variant_id = oi.product_variant_id
          WHERE oi.order_item_order_id = $1 AND r.status <> 'canceled'
          ORDER BY oi.order_item_id`,
         [o.order_id]
@@ -56,7 +57,7 @@ export async function findOpenOrders(
         currency: o.currency,
         createdAt: o.created_at instanceof Date ? o.created_at.toISOString() : String(o.created_at),
         registrations: regs.map((r: any) =>
-          describeRegistration(r.first_name, r.last_name, r.product_name, r.variant_title)
+          describeRegistration(r.first_name, r.last_name, r.product_name, r.variant_label)
         )
       });
     }
@@ -82,7 +83,8 @@ export interface RegistrationOrderDraft {
   variant: {
     productVariantId: number;
     productId: number;
-    title: string | null;
+    /** The variant's name (its options); null when it has none */
+    label: string | null;
     sku: string;
     price: number;
     /** Only while member prices are switched on */
@@ -145,7 +147,7 @@ export async function getRegistrationOrderDraft(
       variant = {
         productVariantId: variantRow.product_variant_id,
         productId: variantRow.product_id,
-        title: variantRow.title,
+        label: variantRow.variant_label,
         sku: variantRow.sku,
         price: Number(variantRow.price),
         memberPrice:

@@ -1,6 +1,7 @@
-import { commit, del, insert, rollback, select, startTransaction } from '@evershop/postgres-query-builder';
+import { commit, del, insert, rollback, select, sql, startTransaction } from '@evershop/postgres-query-builder';
 import type { PoolClient } from '@evershop/postgres-query-builder';
-import { getConnection, pool } from '../../core.js';
+import { getConnection, pool, productAndVariant, variantLabelSql } from '../../core.js';
+import { fallbackYear } from '../../lib/carePeriod.js';
 import { isValidNationalNumber, normaliseNationalNumber } from '../../lib/nationalNumber.js';
 import { nationalNumberEdit, sealNationalNumber, showNationalNumber } from '../../lib/nationalNumberStore.js';
 import { isYearLocked } from '../../lib/yearLock.js';
@@ -13,8 +14,6 @@ import { assertYearOpen } from './yearGuard.js';
 // other parent's share. Customers change it per child per income year from
 // their account. Once that year's attests are final, a change is stored as
 // status 'requested' for the admin to approve (Stage 8/9).
-
-const YEAR_SUFFIX = /\s(\d{4})$/;
 
 export interface OtherParentInput {
   fullName: string;
@@ -44,13 +43,14 @@ interface RegistrationRow {
   registration_participant_id: number;
   created_at: Date | string;
   product_name: string | null;
-  variant_title: string | null;
+  // The variant's name (its options); null when it has none
+  variant_label: string | null;
 }
 
 /**
  * Income year of a registration: start date of its dated option, else the
- * year at the end of its variant title ("Week 1 zomer 2027"), else the year
- * it was created.
+ * last year in its variant's name ("Week 1 – zomer 2027"), else the year it
+ * was created.
  */
 async function registrationYears(rows: RegistrationRow[]): Promise<Map<number, number>> {
   const years = new Map<number, number>();
@@ -75,11 +75,7 @@ async function registrationYears(rows: RegistrationRow[]): Promise<Map<number, n
     if (years.has(row.registration_id)) {
       continue;
     }
-    const match = String(row.variant_title ?? '').match(YEAR_SUFFIX);
-    years.set(
-      row.registration_id,
-      match ? parseInt(match[1], 10) : new Date(row.created_at).getFullYear()
-    );
+    years.set(row.registration_id, fallbackYear(row.variant_label, row.created_at));
   }
   return years;
 }
@@ -89,18 +85,15 @@ async function customerRegistrations(customerId: number, participantId?: number)
     'registration.registration_id',
     'registration.registration_participant_id',
     'registration.created_at',
-    'product_description.name',
-    'product_variant.title'
+    'product_description.name'
   ).from('registration');
+  query.select(sql(variantLabelSql('registration.product_variant_id')), 'variant_label');
   query
     .innerJoin('participant')
     .on('participant.participant_id', '=', 'registration.registration_participant_id');
   query
     .leftJoin('product_description')
     .on('product_description.product_description_product_id', '=', 'registration.registration_product_id');
-  query
-    .leftJoin('product_variant')
-    .on('product_variant.product_variant_id', '=', 'registration.product_variant_id');
   const where = query
     .where('participant.customer_id', '=', customerId)
     .and('registration.status', '=', 'active');
@@ -113,7 +106,7 @@ async function customerRegistrations(customerId: number, participantId?: number)
     registration_participant_id: row.registration_participant_id,
     created_at: row.created_at,
     product_name: row.name,
-    variant_title: row.title
+    variant_label: row.variant_label
   }));
 }
 
@@ -170,7 +163,7 @@ export async function listChildYearSplits(customerId: number): Promise<ChildYear
         year,
         registrations: regs.map((r) => ({
           registrationId: r.registration_id,
-          label: [r.product_name, r.variant_title].filter(Boolean).join(' – ')
+          label: productAndVariant(r.product_name, r.variant_label)
         })),
         locked: await isYearFinal(participant.participant_id, year),
         otherParent: other

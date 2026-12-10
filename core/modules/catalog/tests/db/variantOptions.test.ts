@@ -100,6 +100,32 @@ describeDb('variant options', () => {
     expect(variant.sku).toMatch(suffix);
   });
 
+  // A variant is named by its options (GLOSSARY "Variant"): next to another
+  // variant, one without options couldn't be told apart.
+  it('rejects a second variant without options', async () => {
+    await expect(
+      createProductVariant(productUuid, { sku: nextSku(), price: 100, options: [] })
+    ).rejects.toThrow(/Choose the variant's options/);
+  });
+
+  it("rejects clearing the options of a product's variant when it has others", async () => {
+    const { updateProductVariant } = await import('../../services/product/productVariants.js');
+    const existing = await one<{ uuid: string }>(
+      `SELECT pv.uuid FROM product_variant pv JOIN product p ON p.product_id = pv.product_id
+       WHERE p.uuid = $1 LIMIT 1`,
+      [productUuid]
+    );
+    // A second variant, so the product has more than one
+    await client.query(
+      `INSERT INTO product_variant (product_id, sku, price, is_default)
+       SELECT product_id, $2, 100, false FROM product WHERE uuid = $1`,
+      [productUuid, nextSku()]
+    );
+    await expect(updateProductVariant(existing.uuid, { options: [] })).rejects.toThrow(
+      /Choose the variant's options/
+    );
+  });
+
   it('rejects a product attribute as a variant option', async () => {
     await expect(
       createProductVariant(productUuid, {

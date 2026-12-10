@@ -43,7 +43,11 @@ type OrderItem {
   total: Price! # Deprecated, this field is equivalent to lineTotalInclTax
   productCustomOptions: String
   productUrl: String
-  variantTitle: String
+  """
+  The variant's name (its options, "Week 1 – zomer 2027"), read live from the
+  options; null when it has none
+  """
+  variantLabel: String
   registrations: [OrderItemRegistration!]
 }
 

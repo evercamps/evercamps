@@ -38,9 +38,24 @@ describe('clearing national numbers (#251)', { skip: !RUN && 'set RUN_DB_TESTS=1
   async function variantFor(year: number): Promise<number> {
     if (!variants.has(year)) {
       const row = await one(
-        `INSERT INTO product_variant (product_id, sku, price, is_default, status, title)
-         VALUES ($1, $2, 100, FALSE, TRUE, $3) RETURNING product_variant_id`,
-        [productId, unique('week'), `Week 1 ${year}`]
+        `INSERT INTO product_variant (product_id, sku, price, is_default, status)
+         VALUES ($1, $2, 100, FALSE, TRUE) RETURNING product_variant_id`,
+        [productId, unique('week')]
+      );
+      // Named by its option (no dates), so the camp year comes from its name
+      const attribute = await one(
+        `INSERT INTO attribute (attribute_code, attribute_name, type, is_required, display_on_frontend, role)
+         VALUES ($1, 'Week', 'select', false, true, 'variant') RETURNING attribute_id`,
+        [unique('week').replace(/-/g, '_')]
+      );
+      const option = await one(
+        `INSERT INTO attribute_option (attribute_id, attribute_code, option_text) VALUES ($1, 'week', $2)
+         RETURNING attribute_option_id`,
+        [attribute.attribute_id, `Week 1 ${year}`]
+      );
+      await client.query(
+        `INSERT INTO variant_attribute_value (variant_id, attribute_id, option_id) VALUES ($1, $2, $3)`,
+        [row.product_variant_id, attribute.attribute_id, option.attribute_option_id]
       );
       await client.query(`INSERT INTO inventory_item (variant_id, total_seats) VALUES ($1, 100)`, [
         row.product_variant_id

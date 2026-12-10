@@ -25,7 +25,8 @@ interface Props {
 interface ProductVariant {
   productVariantId: number;
   sku: string;
-  title: string | null;
+  // The variant's name (its options), or its sku when it has none
+  label: string;
   isDefault: boolean;
   price: { text: string };
 }
@@ -67,7 +68,8 @@ interface Draft {
   variant: {
     productVariantId: number;
     productId: number;
-    title: string | null;
+    // The variant's name (its options); null when it has none
+    label: string | null;
     sku: string;
     price: number;
     memberPrice: number | null;
@@ -96,7 +98,7 @@ const VariantsQuery = `
       variants {
         productVariantId
         sku
-        title
+        label
         isDefault
         price {
           text
@@ -523,7 +525,7 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
           {variants.map((variant) => (
             <div key={variant.productVariantId} className="grid grid-cols-8 gap-8 py-4 border-divider items-center">
               <div className="col-span-6">
-                <h4>{variant.title || variant.sku}</h4>
+                <h4>{variant.label}</h4>
                 <p className="text-textSubdued">
                   {variant.sku} · {variant.price?.text}
                 </p>
@@ -550,7 +552,7 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
       <WizardCard title="This variant is full" step={1} onBack={() => setStep(variants.length > 1 ? 'variant' : 'product')} onClose={closeModal}>
         <p className="mb-4">
           {product.name}
-          {draft.variant.title ? ` - ${draft.variant.title}` : ''} has no free seats
+          {draft.variant.label ? `: ${draft.variant.label}` : ''} has no free seats
           {draft.variant.freeSeats !== null && draft.variant.freeSeats < 0
             ? ` (already ${-draft.variant.freeSeats} over capacity)`
             : ''}

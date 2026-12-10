@@ -2,7 +2,7 @@
 // `npm test -w content/plugins/belgian-administration` (node:test on dist/).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ageOn, resolveCarePeriod, weekdaysBetween } from '../../lib/carePeriod.js';
+import { ageOn, fallbackYear, resolveCarePeriod, weekdaysBetween } from '../../lib/carePeriod.js';
 import { buildAttests, splitAmount, type CandidateRegistration, type PayerShare } from './buildAttests.js';
 
 const MOM: PayerShare = {
@@ -23,7 +23,7 @@ function candidate(overrides: Partial<CandidateRegistration> = {}): CandidateReg
     nationalNumber: '16050100178',
     productId: 100,
     productName: 'Omnisport',
-    variantTitle: 'Week 1 zomer 2026',
+    variantLabel: 'Week 1 zomer 2026',
     suggestedPrice: 150,
     periodOptions: [
       { sourceRank: 1, optionText: 'Week 1 zomer 2026', startDate: '2026-07-06', endDate: '2026-07-10', dayCount: null }
@@ -43,6 +43,12 @@ describe('carePeriod', () => {
     assert.equal(weekdaysBetween('2026-07-06', '2026-07-10'), 5); // Mon-Fri
     assert.equal(weekdaysBetween('2026-07-06', '2026-07-12'), 5); // incl. weekend
     assert.equal(weekdaysBetween('2026-07-10', '2026-07-06'), 0);
+  });
+
+  it("falls back to the last year in the variant's name, else the creation year", () => {
+    assert.equal(fallbackYear('Week 1 – zomer 2027', '2026-03-01'), 2027);
+    assert.equal(fallbackYear('zomer 2027 – Week 1', '2026-03-01'), 2027);
+    assert.equal(fallbackYear(null, '2026-03-01T10:00:00Z'), 2026);
   });
 
   it('prefers the variant option over the product option', () => {

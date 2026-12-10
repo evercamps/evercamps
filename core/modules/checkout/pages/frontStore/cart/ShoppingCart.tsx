@@ -99,7 +99,7 @@ export const query = `
         qty
         productName
         productSku
-        variantTitle
+        variantLabel
         hasMemberPrice
         memberPriceApplied
         participantFields {

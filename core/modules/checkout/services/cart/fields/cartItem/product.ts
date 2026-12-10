@@ -24,7 +24,7 @@ export const productFields: ItemField[] = [
   {
     // The variant's sku when there is one, so two weeks (variants) of the same
     // camp are separate cart lines. product_name stays the product's name; the
-    // variant title is shown separately (OrderItem/Registration.variantTitle).
+    // variant's name is shown separately (OrderItem/Registration.variantLabel).
     key: 'product_sku',
     resolvers: [
       async function(this: ItemContext) {
