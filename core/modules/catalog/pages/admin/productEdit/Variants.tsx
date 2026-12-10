@@ -53,7 +53,6 @@ interface Variant {
   productVariantId: number;
   uuid: string;
   sku: string;
-  title: string | null;
   price: { value: number; text: string };
   memberPrice: { value: number; text: string } | null;
   isDefault: boolean;
@@ -67,7 +66,6 @@ interface Variant {
 
 interface Draft {
   sku: string;
-  title: string;
   price: string;
   // '' = no member price
   memberPrice: string;
@@ -119,7 +117,6 @@ const VariantsQuery = `
         productVariantId
         uuid
         sku
-        title
         price {
           value
           text
@@ -148,7 +145,6 @@ const VariantsQuery = `
 function emptyDraft(): Draft {
   return {
     sku: '',
-    title: '',
     price: '',
     memberPrice: '',
     totalSeats: '0',
@@ -161,7 +157,6 @@ function emptyDraft(): Draft {
 function draftFromVariant(variant: Variant): Draft {
   return {
     sku: variant.sku,
-    title: variant.title ?? '',
     price: String(variant.price?.value ?? ''),
     memberPrice:
       variant.memberPrice?.value === undefined || variant.memberPrice?.value === null
@@ -177,7 +172,6 @@ function draftFromVariant(variant: Variant): Draft {
 function payloadFromDraft(draft: Draft) {
   return {
     sku: draft.sku,
-    title: draft.title || null,
     price: draft.price === '' ? 0 : draft.price,
     member_price: draft.memberPrice.trim() === '' ? null : draft.memberPrice,
     total_seats: draft.totalSeats === '' ? 0 : draft.totalSeats,
@@ -207,22 +201,24 @@ async function callApi(url: string, method: string, body?: unknown): Promise<boo
   return true;
 }
 
-// A variant with neither a title nor options can't be told apart in the shop,
-// e.g. the old default variant of a product that just became configurable.
-function needsName(variant: Variant): boolean {
-  return !variant.title && variant.options.length === 0;
+// A variant is named by its options (see variantLabel.ts on the server, which
+// joins them the same way). A variant without options can't be told apart from
+// the others, e.g. the old default variant of a product that just became
+// configurable: it has to get its options before another variant can be added.
+function needsOptions(variant: Variant): boolean {
+  return variant.options.length === 0;
 }
 
 function variantLabel(variant: Variant): string {
-  return variant.title || variant.options.map((o) => o.optionText).join(' / ') || 'Default';
+  return variant.options.map((o) => o.optionText).join(' – ') || variant.sku;
 }
 
 function optionPeriod(option: Option): string {
   return option.startDate && option.endDate ? ` (${option.startDate} – ${option.endDate})` : '';
 }
 
-// Title of a new variant, from its chosen options (in attribute order).
-function autoTitle(draft: Draft, attributes: VariantAttribute[]): string {
+// Name of a new variant, from its chosen options (in attribute order).
+function draftLabel(draft: Draft, attributes: VariantAttribute[]): string {
   return attributes
     .map(
       (attribute) =>
@@ -231,12 +227,12 @@ function autoTitle(draft: Draft, attributes: VariantAttribute[]): string {
         )?.optionText
     )
     .filter(Boolean)
-    .join(' / ');
+    .join(' – ');
 }
 
-// SKU of a new variant: product SKU + slug of the variant title.
-function autoSku(productSku: string, title: string): string {
-  const slug = slugify(title);
+// SKU of a new variant: product SKU + slug of the variant's name.
+function autoSku(productSku: string, label: string): string {
+  const slug = slugify(label);
   if (!slug) return '';
   return productSku ? `${productSku}-${slug}` : slug;
 }
@@ -272,26 +268,17 @@ function VariantForm({
   saving: boolean;
   // Member prices switched on in Camp settings (#210)
   showMemberPrice: boolean;
-  // Set when adding a variant: the title is filled in from the chosen options
-  // until the user types in it (clearing the field turns it back on), and the
-  // SKU is always product SKU + slug of the title. The SKU is never editable
-  // here; an existing variant keeps its SKU.
+  // Set when adding a variant: the SKU is always product SKU + slug of the
+  // variant's name (its options). The SKU is never editable here; an existing
+  // variant keeps its SKU.
   autofill?: { productSku: string } | null;
 }) {
-  const titleTouched = React.useRef(false);
-  const update = (next: Draft, titleChanged = false) => {
+  const update = (next: Draft) => {
     if (!autofill) {
       setDraft(next);
       return;
     }
-    if (titleChanged) {
-      titleTouched.current = next.title !== '';
-    }
-    let result = next;
-    if (!titleTouched.current) {
-      result = { ...result, title: autoTitle(result, attributes) };
-    }
-    setDraft({ ...result, sku: autoSku(autofill.productSku, result.title) });
+    setDraft({ ...next, sku: autoSku(autofill.productSku, draftLabel(next, attributes)) });
   };
 
   const [optionFilter, setOptionFilter] = React.useState<OptionFilter>('active');
@@ -367,16 +354,6 @@ function VariantForm({
                 )
               )}
               {cell(
-                'title',
-                <Input
-                  label="Title"
-                  value={draft.title}
-                  placeholder="e.g. Week 1 zomer 2027"
-                  instruction={autofill ? 'Filled in from the options' : undefined}
-                  onChange={(e) => update({ ...draft, title: e.target.value }, true)}
-                />
-              )}
-              {cell(
                 'sku',
                 <Input
                   label="SKU"
@@ -384,8 +361,8 @@ function VariantForm({
                   instruction={
                     autofill
                       ? draft.sku
-                        ? 'Product SKU + variant title'
-                        : 'Choose an option or enter a title'
+                        ? 'Product SKU + options'
+                        : 'Choose an option'
                       : undefined
                   }
                   value={draft.sku}
@@ -564,7 +541,7 @@ export default function Variants({ product }: VariantsProps) {
 
   const remove = (variant: Variant) => {
     openAlert({
-      heading: `Delete variant ${variant.title || variant.sku}`,
+      heading: `Delete variant ${variantLabel(variant)}`,
       content: <div>Can&apos;t be undone</div>,
       primaryAction: {
         title: 'Cancel',
@@ -689,9 +666,9 @@ export default function Variants({ product }: VariantsProps) {
                           default
                         </span>
                       )}
-                      {needsName(variant) && variants.length > 1 && (
+                      {needsOptions(variant) && variants.length > 1 && (
                         <span className="ml-2 text-xs border border-critical text-critical rounded px-1">
-                          give this variant a name or option
+                          choose this variant&apos;s options
                         </span>
                       )}
                       {variant.status === false && (

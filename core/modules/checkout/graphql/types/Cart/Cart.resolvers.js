@@ -2,6 +2,7 @@ import { select } from '@evershop/postgres-query-builder';
 import { buildUrl } from '../../../../../lib/router/buildUrl.js';
 import { camelCase } from '../../../../../lib/util/camelCase.js';
 import { getCartByUUID } from '../../../../../modules/checkout/services/getCartByUUID.js';
+import { getVariantLabel } from '../../../../../modules/catalog/services/product/variantLabel.js';
 import { memberPricesEnabled } from '../../../../../modules/camp/services/memberPricesSetting.js';
 import { getParticipantFieldDefinitions } from '../../../../../modules/camp/services/participantFields/fieldService.js';
 import { displayAnswers } from '../../../../../modules/camp/services/participantFields/storage.js';
@@ -74,16 +75,8 @@ export default {
     addNoteApi: (cart) => buildUrl('addShippingNote', { cart_id: cart.uuid })
   },
   CartItem: {
-    variantTitle: async (cartItem, _, { pool }) => {
-      if (!cartItem.productVariantId) {
-        return null;
-      }
-      const variant = await select('title')
-        .from('product_variant')
-        .where('product_variant_id', '=', cartItem.productVariantId)
-        .load(pool);
-      return variant?.title ?? null;
-    },
+    variantLabel: (cartItem, _, { pool }) =>
+      getVariantLabel(pool, cartItem.productVariantId),
     hasMemberPrice: async (cartItem, _, { pool }) => {
       // Member prices switched off in Camp settings (#210): never ask
       if (!cartItem.productVariantId || !(await memberPricesEnabled())) {

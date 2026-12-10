@@ -2,6 +2,7 @@ import { select } from '@evershop/postgres-query-builder';
 import { warning } from '../../../lib/log/logger.js';
 import { pool } from '../../../lib/postgres/connection.js';
 import { buildAbsoluteUrl } from '../../../lib/router/buildAbsoluteUrl.js';
+import { getVariantLabels, productAndVariant } from '../../catalog/services/product/variantLabel.js';
 import { getShopLanguage } from './emailSettings.js';
 import { escapeHtml } from './escapeHtml.js';
 
@@ -96,23 +97,22 @@ export async function loadOrderEmailData(orderId: number, language = getShopLang
         .execute(pool)
     : [];
 
-  const variantIds = items.map((i) => i.product_variant_id).filter((id): id is number => Boolean(id));
-  const variants = variantIds.length
-    ? await select('product_variant_id', 'title')
-        .from('product_variant')
-        .where('product_variant_id', 'IN', variantIds)
-        .execute(pool)
-    : [];
+  const variantLabels = await getVariantLabels(
+    pool,
+    items.map((i) => i.product_variant_id)
+  );
 
   const l = labels(language);
   const cell = 'padding:8px 4px;border-bottom:1px solid #e5e7eb;vertical-align:top;';
   const rows = items
     .map((item) => {
-      const variant = variants.find((v: any) => v.product_variant_id === item.product_variant_id);
       const names = registrations
         .filter((r: any) => r.order_item_id === item.order_item_id)
         .map((r: any) => `${r.first_name} ${r.last_name}`.trim());
-      const title = variant?.title ? `${item.product_name} – ${variant.title}` : item.product_name;
+      const title = productAndVariant(
+        item.product_name,
+        variantLabels.get(Number(item.product_variant_id)) ?? null
+      );
       const qty = item.qty > 1 ? `${item.qty} × ` : '';
       return `<tr>
 <td style="${cell}">${escapeHtml(qty + title)}${

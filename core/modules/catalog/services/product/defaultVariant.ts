@@ -67,7 +67,6 @@ export async function ensureDefaultVariant(
       sku: await resolveVariantSku(String(source.sku), productId, connection),
       price: source.price ?? 0,
       member_price: source.member_price ?? null,
-      title: null,
       is_default: true
     })
     .execute(connection, false);

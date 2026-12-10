@@ -29,7 +29,6 @@ export default {
         'product_variant.sku',
         'product_variant.price',
         'product_variant.member_price',
-        'product_variant.title',
         'product_variant.is_default',
         'product_variant.status',
         'inventory_item.total_seats'
@@ -61,7 +60,6 @@ export default {
         'product_variant.sku',
         'product_variant.price',
         'product_variant.member_price',
-        'product_variant.title',
         'product_variant.is_default',
         'inventory_item.inventory_item_id',
         'inventory_item.total_seats'
@@ -81,6 +79,7 @@ export default {
 
       const optionQuery = select(
         'variant_attribute_value.variant_id',
+        'variant_attribute_value.attribute_id',
         'attribute_option.option_text',
         'attribute_option.start_date',
         'attribute_option.end_date'
@@ -89,7 +88,8 @@ export default {
         .innerJoin('attribute_option')
         .on('attribute_option.attribute_option_id', '=', 'variant_attribute_value.option_id');
       optionQuery.where('variant_attribute_value.variant_id', 'IN', variantIds);
-      const options = await optionQuery.execute(pool);
+      // In attribute order, the order a variant's name lists its options in.
+      const options = (await optionQuery.execute(pool)).sort((a, b) => a.attribute_id - b.attribute_id);
 
       const reservedQuery = select('inventory_item_id')
         .from('inventory_reservation')
@@ -112,7 +112,9 @@ export default {
           const dated = own.find((o) => o.start_date);
           const startDate = dated ? formatOptionDate(dated.start_date) : null;
           const endDate = dated ? formatOptionDate(dated.end_date) : null;
-          const label = variantLabel(variant.title, own.map((o) => o.option_text), variant.sku);
+          // Only one bookable variant can lack options (GLOSSARY "Variant"), and
+          // then the shop shows no picker; the sku keeps the label non-empty.
+          const label = variantLabel(own.map((o) => o.option_text)) ?? variant.sku;
 
           // Not bookable any more: the period has ended, or - without dates -
           // an option of an earlier year ("Week 1 zomer 2025").
@@ -148,7 +150,7 @@ export default {
     }
   },
   ProductVariant: {
-    label: (variant: { productVariantId: number }, _: unknown, { pool }: Context) =>
-      getVariantLabel(pool, variant.productVariantId)
+    label: async (variant: { productVariantId: number; sku: string }, _: unknown, { pool }: Context) =>
+      (await getVariantLabel(pool, variant.productVariantId)) ?? variant.sku
   }
 };

@@ -113,7 +113,7 @@ export const query = `
         productName
         productSku
         qty
-        variantTitle
+        variantLabel
         memberPriceApplied
         regularPrice {
           value

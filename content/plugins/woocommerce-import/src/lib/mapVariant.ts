@@ -22,7 +22,6 @@ export interface VariantImportInput {
 export interface VariantImportData {
   sku: string;
   price: number;
-  title: string | null;
   total_seats: number;
   attributes: VariantAttributeSelection[];
 }
@@ -87,15 +86,9 @@ export function mapVariant(
     throw new Error(`WooCommerce variation ${input.external_variation_id} has an invalid price.`);
   }
 
-  const title =
-    input.attributes.length > 0
-      ? input.attributes.map((attribute) => attribute.option_text).join(' / ')
-      : null;
-
   return {
     sku,
     price,
-    title,
     total_seats: resolveSeats(input.manage_stock, input.stock_quantity, parent),
     attributes: input.attributes
   };

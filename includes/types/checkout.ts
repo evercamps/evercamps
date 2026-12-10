@@ -19,8 +19,8 @@ export interface CartItem {
   qty: number;
   productName: string;
   productSku: string;
-  // Title of the chosen product variant (e.g. a camp week)
-  variantTitle?: string | null;
+  // Name of the chosen product variant, its options (e.g. "Week 1 – zomer 2027")
+  variantLabel?: string | null;
   // The participant fields asked for this item's variant (#225)
   participantFields?: AskedParticipantField[];
   // The variant has a member price: ask for a membership number (ADR-0006)

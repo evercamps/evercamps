@@ -3,7 +3,7 @@ import { OK } from '../../core.js';
 import { createVariantForLine } from '../../services/lineVariantCreator.js';
 
 // POST /api/wc-import/line-mapping/create-variant  (admin)
-// { productId, lineName?, sku, title, price, totalSeats, bookable,
+// { productId, lineName?, sku, price, totalSeats, bookable,
 //   options: [{ attributeId, optionId } | { attributeId, newOption: { text, startDate, endDate, dayCount } }] }
 // Creates the (period) option when new, the variant, and maps the line name.
 // The 3rd (unused) `next` param is required - see importProducts.ts for why.

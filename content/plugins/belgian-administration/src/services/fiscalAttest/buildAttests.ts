@@ -44,7 +44,8 @@ export interface CandidateRegistration {
   productId: number;
   productName: string;
   productEditUrl?: string | null;
-  variantTitle: string | null;
+  // The variant's name (its options); null when it has none
+  variantLabel: string | null;
   suggestedPrice: number | null;
   periodOptions: PeriodOption[];
   editableOptions?: EditablePeriodOption[];
@@ -380,7 +381,7 @@ function preview(
     participantName: name,
     productName: c.productName,
     productEditUrl: c.productEditUrl ?? null,
-    label: period?.label ?? c.variantTitle ?? c.productName,
+    label: period?.label ?? c.variantLabel ?? c.productName,
     period,
     editableOptions: c.editableOptions ?? [],
     amount,

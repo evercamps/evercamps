@@ -1,4 +1,5 @@
-import { select, SelectQuery} from '@evershop/postgres-query-builder';
+import { select, SelectQuery, sql } from '@evershop/postgres-query-builder';
+import { variantLabelSql } from '../../catalog/services/product/variantLabel.js';
 
 export const getRegistrationsBaseQuery = (): SelectQuery => {
   const query = select(
@@ -33,11 +34,9 @@ export const getRegistrationsBaseQuery = (): SelectQuery => {
       'product_variant.product_variant_id'
     );
 
-  // Aliased so camelCase() returns variantTitle / variantSku / variantPrice.
-  query.select(
-    'product_variant.title',
-    'variant_title'
-  );
+  // Aliased so camelCase() returns variantLabel / variantSku / variantPrice.
+  // The label is the variant's name: its options (GLOSSARY "Variant").
+  query.select(sql(variantLabelSql('registration.product_variant_id')), 'variant_label');
   query.select('product_variant.sku', 'variant_sku');
   query.select('product_variant.price', 'variant_price');
 

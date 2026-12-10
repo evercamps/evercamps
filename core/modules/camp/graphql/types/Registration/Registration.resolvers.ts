@@ -52,14 +52,19 @@ export default {
         .load(pool);
       return row ? camelCase(row) : null;
     },
-    variantTitle: async (
+    variantLabel: async (
       registration: {
         productVariantId?: number | null;
         registrationId: number;
+        variantLabel?: string | null;
       },
       _: unknown,
       { pool }: { pool: any }
     ) => {
+      // Already there when the row came from getRegistrationsBaseQuery
+      if (registration.variantLabel !== undefined) {
+        return registration.variantLabel;
+      }
       let productVariantId = registration.productVariantId;
       
       if (!productVariantId) {
@@ -80,8 +85,6 @@ export default {
         return null;
       }
 
-      // Title, or the option texts ("Week 1 zomer 2027"), or the sku: a
-      // variant without a title showed as "—"
       return getVariantLabel(pool, productVariantId);
     },
     deleteApi: (registration: { uuid: string }) => buildUrl('deleteRegistration', { id: registration.uuid }),

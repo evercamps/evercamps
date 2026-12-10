@@ -1,4 +1,4 @@
-import { buildUrl, pool } from '../../core.js';
+import { buildUrl, pool, variantLabelSql } from '../../core.js';
 import { toDateString } from '../../lib/carePeriod.js';
 import { campYearOf, loadPeriodOptions } from './campYears.js';
 import type { CandidateRegistration, EditablePeriodOption, PayerShare } from './buildAttests.js';
@@ -41,7 +41,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
             p.participant_id, p.first_name, p.last_name, p.birth_date, p.customer_id AS participant_customer_id,
             p.national_number,
             pr.fiscal_attest_eligible, pr.uuid AS product_uuid, pd.name AS product_name,
-            pv.title AS variant_title, pv.price AS variant_price
+            ${variantLabelSql('r.product_variant_id')} AS variant_label, pv.price AS variant_price
      FROM registration r
      JOIN participant p ON p.participant_id = r.registration_participant_id
      JOIN product pr ON pr.product_id = r.registration_product_id AND pr.manage_registrations
@@ -200,7 +200,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
       productId: r.registration_product_id,
       productName: r.product_name ?? '',
       productEditUrl: r.product_uuid ? buildUrl('productEdit', { id: r.product_uuid }) : null,
-      variantTitle: r.variant_title ?? null,
+      variantLabel: r.variant_label ?? null,
       suggestedPrice: r.variant_price === null || r.variant_price === undefined ? null : Number(r.variant_price),
       periodOptions: optionsByRegistration.get(r.registration_id) ?? [],
       editableOptions: editableByRegistration.get(r.registration_id) ?? [],

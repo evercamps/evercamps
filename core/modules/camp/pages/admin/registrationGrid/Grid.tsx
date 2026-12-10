@@ -25,7 +25,8 @@ export const query = `
       uuid
       name
       registrationId
-      variantTitle
+      variantLabel
+      variantSku
       participant {
         firstName
         lastName
@@ -64,7 +65,8 @@ interface Registration {
   uuid: string;
   name: string;
   registrationId: number;
-  variantTitle: string | null;
+  variantLabel: string | null;
+  variantSku: string | null;
   participant: {
     firstName: string;
     lastName: string;
@@ -347,7 +349,7 @@ export default function RegistrationGrid({
             />
             <SortableHeader
               title="Variant"
-              name="variantTitle"
+              name="variantLabel"
               currentFilters={currentFilters}
             />
             {showMembershipNumber && <th>Membership number</th>}
@@ -374,7 +376,8 @@ export default function RegistrationGrid({
               <td>{r.participant.firstName}</td>
               <td>{r.participant.lastName}</td>
               <td>{r.name}</td>
-              <td>{r.variantTitle || '—'}</td>
+              {/* A variant without options has no name: the admin shows its sku */}
+              <td>{r.variantLabel || r.variantSku || '—'}</td>
               {showMembershipNumber && <td>{r.participant.membershipNumber || '—'}</td>}
             </tr>
           ))}

@@ -4,7 +4,6 @@
 
 export interface GuessableVariant {
   variantId: number;
-  title: string | null;
   // attribute options of the variant, e.g. "Week 1 zomer 2022 (2022-07-04)"
   options: string;
 }
@@ -34,7 +33,7 @@ function tokens(text: string): string[] {
 /**
  * Best guess of the variant a line name refers to. The part after " - " is
  * the WooCommerce variation ("Week 1 zomer"); its words (dates left out) are matched against
- * the variant's title and options. Every number in it must match (week 1 is
+ * the variant's options. Every number in it must match (week 1 is
  * not week 10). When the line's year is known, a variant of another year -
  * or without a year (a pre-season "Zomer 1") - is ruled out. Only a single
  * best match is suggested.
@@ -59,7 +58,7 @@ export function suggestVariant(
   let bestScore = 0;
   let tie = false;
   for (const variant of variants) {
-    const text = `${variant.title ?? ''} ${variant.options}`;
+    const text = variant.options;
     const variantTokens = new Set(tokens(text));
     if (lineNumbers.some((n) => !variantTokens.has(n))) {
       continue;

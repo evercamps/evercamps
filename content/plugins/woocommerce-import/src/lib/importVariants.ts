@@ -281,7 +281,6 @@ async function syncSingleVariant(
     const given: Record<string, any> = {
       sku: await uniqueSku(data.sku, variantId, variantId),
       price: data.price,
-      title: data.title,
       updated_at: new Date()
     };
     if (isSimpleProduct) {
@@ -298,7 +297,6 @@ async function syncSingleVariant(
         product_id: productId,
         sku: data.sku,
         price: data.price,
-        title: data.title,
         is_default: defaultCandidate && !(await hasOtherDefaultVariant(productId))
       })
       .execute(pool);
@@ -378,12 +376,6 @@ export async function ensureSeasonVariant(
 
   const base = await select().from('product_variant').where('product_variant_id', '=', baseVariantId).load(pool);
   const baseSeats = await select('total_seats').from('inventory_item').where('variant_id', '=', baseVariantId).load(pool);
-  const title = base.title
-    ? base.title.includes(seasonRow.option_text)
-      ? base.title.replace(seasonRow.option_text, seasonText)
-      : `${base.title} ${season}`
-    : seasonText;
-
   let sku = `${stripSkuSeason(base.sku)}-${season}`;
   if (await skuExists(sku)) {
     sku = `${sku}-${baseVariantId}`;
@@ -393,7 +385,6 @@ export async function ensureSeasonVariant(
       product_id: productId,
       sku,
       price: base.price,
-      title,
       is_default: false
     })
     .execute(pool);
@@ -403,7 +394,7 @@ export async function ensureSeasonVariant(
     .given({ variant_id: variantId, total_seats: baseSeats?.total_seats ?? 0 })
     .execute(pool);
   await writeVariantOptions(productId, variantId, pairs, optionHash);
-  debug(`Created season variant ${variantId} "${title}" for variant ${baseVariantId}.`);
+  debug(`Created season variant ${variantId} "${seasonText}" for variant ${baseVariantId}.`);
   return variantId;
 }
 

@@ -2,7 +2,6 @@ import { countries } from '../../../../lib/locale/countries.js';
 import { pool } from '../../../../lib/postgres/connection.js';
 import { formatDateText } from '../../../../lib/util/dateText.js';
 import { getConfig } from '../../../../lib/util/getConfig.js';
-import { getVariantLabel } from '../../../catalog/services/product/variantLabel.js';
 import { getRegistrationsBaseQuery } from '../getRegistrationsBaseQuery.js';
 import { memberPricesEnabled } from '../memberPricesSetting.js';
 import { listParticipantFields } from '../participantFields/fieldService.js';
@@ -80,6 +79,9 @@ interface RegistrationRow {
   registration_participant_id: number | null;
   product_variant_id: number | null;
   name: string | null;
+  // The variant's name (its options); null when it has none
+  variant_label: string | null;
+  variant_sku: string | null;
 }
 
 async function loadRegistrations(connection: unknown, request: ExportRowsRequest): Promise<RegistrationRow[]> {
@@ -240,12 +242,6 @@ export async function getExportRows(connection: unknown, request: ExportRowsRequ
     ? await loadCustomers(connection, participantIds)
     : new Map<number, CustomerRow>();
   const orders = groups.has('order') ? await loadOrders(connection, registrationIds) : new Map<number, OrderRow>();
-  const variantLabels = new Map<number, string | null>();
-  if (keys.has('registration.variant')) {
-    for (const id of unique(registrations.map((r) => r.product_variant_id))) {
-      variantLabels.set(id, await getVariantLabel(connection, id));
-    }
-  }
   const fieldByCode = new Map(fields.map((field) => [field.code, field]));
   const chosenFields = columns
     .map((column) => fieldCodeOf(column.key))
@@ -273,8 +269,9 @@ export async function getExportRows(connection: unknown, request: ExportRowsRequ
         case 'registration.product':
           return text(registration.name);
         case 'registration.variant':
+          // A variant without options has no name: the admin shows its sku
           return registration.product_variant_id
-            ? text(variantLabels.get(Number(registration.product_variant_id)))
+            ? text(registration.variant_label ?? registration.variant_sku)
             : null;
         case 'participant.first_name':
           return text(participant?.first_name);

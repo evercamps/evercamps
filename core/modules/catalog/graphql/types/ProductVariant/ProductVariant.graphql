@@ -11,9 +11,9 @@ type ProductVariant {
   Price for a registration with a membership number; null = no member price
   """
   memberPrice: Price
-  title: String
   """
-  Title, or the option texts joined ("Week 1 zomer 2027"), or the sku.
+  The variant's name: its option texts joined in attribute order ("Week 1 –
+  zomer 2027"), or the sku when it has no options.
   """
   label: String!
   isDefault: Boolean!
@@ -31,7 +31,8 @@ type BookableVariant {
   productVariantId: Int!
   sku: String!
   """
-  Title, or the option texts joined ("Week 1 zomer 2027").
+  The variant's name: its option texts joined in attribute order ("Week 1 –
+  zomer 2027"), or the sku when it has no options.
   """
   label: String!
   price: Price!

@@ -10,7 +10,10 @@ type Registration {
   sku: String
   image: String
   manageRegistrations: Int
-  variantTitle: String
+  """
+  The variant's name (its options, "Week 1 – zomer 2027"); null when it has none
+  """
+  variantLabel: String
   productVariantId: Int
   variantSku: String
   variantPrice: Price

@@ -103,12 +103,12 @@ export function ageOn(birthDate: string, onDate: string): number | null {
 
 /**
  * Income year of a registration without a usable period, to still list it
- * (as an issue) in a year: the year at the end of its variant title
- * ("Week 1 zomer 2027"), else the year it was created.
+ * (as an issue) in a year: the last year in its variant's name, which is its
+ * options ("Week 1 – zomer 2027"), else the year it was created.
  */
-export function fallbackYear(variantTitle: string | null | undefined, createdAt: string | Date): number {
-  const match = String(variantTitle ?? '').match(/\s(\d{4})$/);
-  return match ? parseInt(match[1], 10) : new Date(createdAt).getFullYear();
+export function fallbackYear(variantLabel: string | null | undefined, createdAt: string | Date): number {
+  const years = String(variantLabel ?? '').match(/\b\d{4}\b/g);
+  return years ? parseInt(years[years.length - 1], 10) : new Date(createdAt).getFullYear();
 }
 
 /** Date column value (pg Date at local midnight, or string) -> YYYY-MM-DD. */

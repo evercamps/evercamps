@@ -99,12 +99,29 @@ async function createCamp(): Promise<Camp> {
     `INSERT INTO product_description (product_description_product_id, name, url_key) VALUES ($1, $2, $3)`,
     [product.product_id, name, sku]
   );
-  const variant = async (title: string) =>
-    one<{ product_variant_id: number; uuid: string }>(
-      `INSERT INTO product_variant (product_id, sku, title, price, is_default, status)
-       VALUES ($1, $2, $3, 230, FALSE, TRUE) RETURNING product_variant_id, uuid`,
-      [product.product_id, unique('week'), title]
+  // A variant is named by its options (GLOSSARY "Variant")
+  const attribute = await one<{ attribute_id: number }>(
+    `INSERT INTO attribute (attribute_code, attribute_name, type, is_required, display_on_frontend, role)
+     VALUES ($1, 'Week', 'select', false, true, 'variant') RETURNING attribute_id`,
+    [unique('week').replace(/-/g, '_')]
+  );
+  const variant = async (optionText: string) => {
+    const created = await one<{ product_variant_id: number; uuid: string }>(
+      `INSERT INTO product_variant (product_id, sku, price, is_default, status)
+       VALUES ($1, $2, 230, FALSE, TRUE) RETURNING product_variant_id, uuid`,
+      [product.product_id, unique('week')]
     );
+    const option = await one<{ attribute_option_id: number }>(
+      `INSERT INTO attribute_option (attribute_id, attribute_code, option_text) VALUES ($1, 'week', $2)
+       RETURNING attribute_option_id`,
+      [attribute.attribute_id, optionText]
+    );
+    await client.query(
+      `INSERT INTO variant_attribute_value (variant_id, attribute_id, option_id) VALUES ($1, $2, $3)`,
+      [created.product_variant_id, attribute.attribute_id, option.attribute_option_id]
+    );
+    return created;
+  };
   const week1 = await variant('Week 1');
   const week2 = await variant('Week 2');
   return {

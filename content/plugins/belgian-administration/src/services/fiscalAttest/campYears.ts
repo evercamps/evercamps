@@ -1,9 +1,9 @@
-import { pool } from '../../core.js';
+import { pool, variantLabelSql } from '../../core.js';
 import { fallbackYear, resolveCarePeriod, toDateString, type PeriodOption } from '../../lib/carePeriod.js';
 
 // The camp year of a registration, the way the attests count it: the start
-// year of its care period (lib/carePeriod.ts), else the year at the end of
-// its variant title, else the year it was created.
+// year of its care period (lib/carePeriod.ts), else the last year in its
+// variant's name (its options), else the year it was created.
 
 export interface Queryable {
   query: (text: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount?: number | null }>;
@@ -48,13 +48,13 @@ export async function loadPeriodOptions(
 
 /** The camp year of one registration from its period options. */
 export function campYearOf(
-  registration: { variant_title?: string | null; created_at: string | Date },
+  registration: { variant_label?: string | null; created_at: string | Date },
   options: PeriodOption[]
 ): number {
   const resolved = resolveCarePeriod(options);
   return resolved.ok
     ? parseInt(resolved.period.startDate.slice(0, 4), 10)
-    : fallbackYear(registration.variant_title, registration.created_at);
+    : fallbackYear(registration.variant_label, registration.created_at);
 }
 
 export interface RegistrationYear {
@@ -78,7 +78,8 @@ export async function registrationYears(
 ): Promise<RegistrationYear[]> {
   const { rows } = await db.query(
     `SELECT r.registration_id, r.registration_participant_id, r.created_at, r.status,
-            p.customer_id AS participant_customer_id, pv.title AS variant_title,
+            p.customer_id AS participant_customer_id,
+            ${variantLabelSql('r.product_variant_id')} AS variant_label,
             (SELECT COALESCE(oir.customer_id, o.customer_id)
              FROM order_item_registration oir
              JOIN order_item oi ON oi.order_item_id = oir.order_item_id

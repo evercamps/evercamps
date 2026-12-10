@@ -53,11 +53,12 @@ interface ShoppingCartItem {
   lineTotalWithDiscountInclTax: Price!
   lineTotalInclTax: Price!
   """
-  The chosen product variant (e.g. a camp week) and its title, so two weeks of
-  the same camp can be told apart in the cart.
+  The chosen product variant (e.g. a camp week) and its name (its options,
+  "Week 1 – zomer 2027"), so two weeks of the same camp can be told apart in the
+  cart. Null for a variant without options: the product name says it all.
   """
   productVariantId: Int
-  variantTitle: String
+  variantLabel: String
   productCustomOptions: String
   productUrl: String!
 }
@@ -122,7 +123,10 @@ type CartItem implements ShoppingCartItem {
   lineTotalInclTax: Price!
   total: Price! # Deprecated, this field is equivalent to lineTotalInclTax
   productVariantId: Int
-  variantTitle: String
+  """
+  The variant's name (its options), null when it has none
+  """
+  variantLabel: String
   """
   Whether the item's variant has a member price: the registration form then
   asks for a membership number (ADR-0006)

@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import React from 'react';
 
-export function Name({ name, productSku, productUrl, variantTitle, registrations = [] }) {
+export function Name({ name, productSku, productUrl, variantLabel, registrations = [] }) {
   return (
     <td>
       <div className="product-column">
@@ -15,10 +15,10 @@ export function Name({ name, productSku, productUrl, variantTitle, registrations
           <span>{productSku}</span>
         </div>
 
-        {variantTitle && (
+        {variantLabel && (
           <div className="text-gray-500">
             <span className="font-semibold">Variant: </span>
-            <span>{variantTitle}</span>
+            <span>{variantLabel}</span>
           </div>
         )}
 
@@ -55,5 +55,5 @@ Name.propTypes = {
   name: PropTypes.string.isRequired,
   productSku: PropTypes.string.isRequired,
   productUrl: PropTypes.string.isRequired,
-  variantTitle: PropTypes.string
+  variantLabel: PropTypes.string
 };

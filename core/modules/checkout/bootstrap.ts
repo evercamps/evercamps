@@ -57,7 +57,6 @@ export default (): void => {
         'product_variant.sku',
         'product_variant.price',
         'product_variant.member_price',
-        'product_variant.title',
         'product_variant.is_default',
         'product_variant.status',
         'inventory_item.inventory_item_id',

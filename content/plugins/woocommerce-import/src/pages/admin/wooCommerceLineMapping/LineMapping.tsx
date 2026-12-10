@@ -21,8 +21,8 @@ interface VariantChoice {
   variantId: number;
   productId: number;
   sku: string;
-  title: string | null;
   price: number | null;
+  // the variant's options, which name it
   options: string;
 }
 
@@ -101,8 +101,7 @@ function formatDay(value: string | null) {
 }
 
 function variantLabel(v: VariantChoice) {
-  const name = v.title || v.sku;
-  return v.options && !name.includes(v.options) ? `${name} — ${v.options}` : name;
+  return v.options || v.sku;
 }
 
 const ProductNameQuery = `
@@ -289,7 +288,6 @@ function NewVariantModal({
   // the attributes the variant gets options of
   const [attributeIds, setAttributeIds] = React.useState<number[]>([]);
   const [choices, setChoices] = React.useState<Record<number, OptionChoice>>({});
-  const [title, setTitle] = React.useState<string | null>(null); // null = follow the option
   const [sku, setSku] = React.useState<string | null>(null);
   const [price, setPrice] = React.useState('');
   const [seats, setSeats] = React.useState('0');
@@ -345,11 +343,10 @@ function NewVariantModal({
     if (choice.mode === 'new') return choice.text;
     return attributeById.get(attributeId)?.options.find((o) => o.optionId === choice.optionId)?.text ?? '';
   };
-  // Title / sku follow the period option (else the first attribute) until edited.
+  // The sku follows the period option (else the first attribute) until edited.
   const mainAttributeId =
     attributeIds.find((id) => attributeById.get(id)?.type === 'period') ?? attributeIds[0] ?? null;
   const mainText = mainAttributeId ? choiceText(mainAttributeId) : '';
-  const shownTitle = title ?? mainText;
   const shownSku = sku ?? [slug(form.product.sku || form.product.name), slug(mainText)].filter(Boolean).join('-');
   const singleChoice = attributeIds.length === 1 ? choices[attributeIds[0]] : null;
   const usedChoice =
@@ -364,7 +361,6 @@ function NewVariantModal({
         productId: product.productId,
         lineName,
         sku: shownSku,
-        title: shownTitle,
         price,
         totalSeats: seats,
         bookable,
@@ -490,10 +486,6 @@ function NewVariantModal({
         )}
         <div className="grid grid-cols-2 gap-4">
           <label className="block">
-            <span className="text-sm">Variant title</span>
-            <input className="form-field w-full" value={shownTitle} onChange={(e) => setTitle(e.target.value)} />
-          </label>
-          <label className="block">
             <span className="text-sm">SKU</span>
             <input className="form-field w-full" value={shownSku} onChange={(e) => setSku(e.target.value)} />
           </label>
@@ -584,7 +576,7 @@ function MappingEditor({
   const selected = variants?.find((v) => v.variantId === variantId) ?? null;
   // The chosen week is of another (or no) season than the line's year.
   const seasonDiffers =
-    !!selected && year !== null && !`${selected.title ?? ''} ${selected.options}`.includes(String(year));
+    !!selected && year !== null && !selected.options.includes(String(year));
 
   const save = async () => {
     if (!product || !variantId) return;

@@ -6,12 +6,14 @@ import {
 } from '@evershop/postgres-query-builder';
 import type { PoolClient } from '@evershop/postgres-query-builder';
 import { getConnection } from '../../../../lib/postgres/connection.js';
+import { productAndVariant, variantLabelSql } from '../../../catalog/services/product/variantLabel.js';
 import { AdminRegistrationOrderError } from './errors.js';
 
 export interface VariantInfo {
   product_variant_id: number;
   product_id: number;
-  title: string | null;
+  /** The variant's name (its options); null when it has none */
+  variant_label: string | null;
   sku: string;
   price: string | number;
   member_price: string | number | null;
@@ -38,7 +40,8 @@ export async function loadVariant(
     where = 'pv.product_id = $1 AND pv.product_variant_id = $2';
   }
   const { rows } = await connection.query(
-    `SELECT pv.product_variant_id, pv.product_id, pv.title, pv.sku, pv.price, pv.member_price,
+    `SELECT pv.product_variant_id, pv.product_id, ${variantLabelSql('pv.product_variant_id')} AS variant_label,
+            pv.sku, pv.price, pv.member_price,
             pv.status, ii.inventory_item_id, ii.total_seats, pi.manage_stock,
             COALESCE((
               SELECT SUM(ir.seats_held) FROM inventory_reservation ir
@@ -200,14 +203,14 @@ export async function loadOrderWithLines(
   };
 }
 
-/** "Emma Peeters (Surf camp - Week 1)" */
+/** "Emma Peeters (Surf camp: Week 1 – zomer 2027)" */
 export function describeRegistration(
   firstName: string | null,
   lastName: string | null,
   productName: string | null,
-  variantTitle?: string | null
+  variantLabel?: string | null
 ): string {
   const who = [firstName, lastName].filter(Boolean).join(' ');
-  const what = [productName, variantTitle].filter(Boolean).join(' - ');
+  const what = productAndVariant(productName, variantLabel);
   return what ? `${who} (${what})` : who;
 }

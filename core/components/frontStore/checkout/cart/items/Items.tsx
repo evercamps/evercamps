@@ -119,8 +119,8 @@ export default function Items({ items, setting: { priceIncludingTax } }: Props) 
                     <a href={item.productUrl} className="name font-semibold hover:underline">
                       {item.productName}
                     </a>
-                    {item.variantTitle && (
-                      <div className="text-textSubdued">{item.variantTitle}</div>
+                    {item.variantLabel && (
+                      <div className="text-textSubdued">{item.variantLabel}</div>
                     )}
                     {item.errors.map((e, i) => (
                       <div className="text-critical" key={i}>{e}</div>

@@ -139,7 +139,7 @@ export async function getVariantForm(
     period && newOptionText
       ? suggestVariant(
           newOptionText,
-          period.options.map((o) => ({ variantId: o.optionId, title: o.text, options: '' })),
+          period.options.map((o) => ({ variantId: o.optionId, options: o.text })),
           year
         )
       : null;
@@ -166,7 +166,6 @@ export interface CreateVariantInput {
   // map this line name to the new variant right away
   lineName?: string | null;
   sku: string;
-  title?: string | null;
   price: number | string;
   totalSeats?: number | string;
   // bookable in the shop (status); old seasons usually not
@@ -252,7 +251,6 @@ export async function createVariantForLine(input: CreateVariantInput): Promise<{
 
     const variant = await createProductVariant(product.uuid, {
       sku: input.sku,
-      title: input.title ?? null,
       price: input.price,
       total_seats: input.totalSeats ?? 0,
       status: input.bookable ?? false,

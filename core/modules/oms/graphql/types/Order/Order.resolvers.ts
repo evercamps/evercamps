@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { buildUrl } from '../../../../../lib/router/buildUrl.js';
 import { camelCase } from '../../../../../lib/util/camelCase.js';
 import { getConfig } from '../../../../../lib/util/getConfig.js';
+import { getVariantLabel } from '../../../../catalog/services/product/variantLabel.js';
 import { getOrdersBaseQuery } from '../../../services/getOrdersBaseQuery.js';
 
 interface Context {
@@ -226,26 +227,8 @@ export default {
         : null;
     },
     
-    variantTitle: async (
-      { productVariantId }: OrderItem,
-      _: unknown,
-      { pool }: Context
-    ) => {
-      if (!productVariantId) {
-        return null;
-      }
-
-      const variant = await select('title')
-        .from('product_variant')
-        .where(
-          'product_variant_id',
-          '=',
-          productVariantId
-        )
-        .load(pool);
-
-      return variant?.title ?? null;
-    },
+    variantLabel: ({ productVariantId }: OrderItem, _: unknown, { pool }: Context) =>
+      getVariantLabel(pool, productVariantId),
 
     total: ({ lineTotalInclTax }: OrderItem) => lineTotalInclTax,
 

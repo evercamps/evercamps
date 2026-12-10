@@ -109,7 +109,7 @@ export const query = `
         thumbnail
         productSku
         qty
-        variantTitle
+        variantLabel
         lineTotalInclTax {
           value
           text

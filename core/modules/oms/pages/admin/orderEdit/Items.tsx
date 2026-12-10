@@ -32,7 +32,7 @@ interface OrderItem {
   finalPrice?: PriceValue;
   total?: PriceValue;
   lineTotal: PriceValue;
-  variantTitle?: string | null;
+  variantLabel?: string | null;
 }
 
 interface ShipmentStatus {
@@ -100,7 +100,7 @@ export default function Items({
                         name: i.productName,
                         productSku: i.productSku,
                         productUrl: i.productUrl,
-                        variantTitle: i.variantTitle,
+                        variantLabel: i.variantLabel,
                         registrations: i.registrations
                       },
                       sortOrder: 20,
@@ -176,7 +176,7 @@ export const query = `
         productSku
         productUrl
         thumbnail
-        variantTitle
+        variantLabel
         productPrice {
           value
           text
