@@ -12,7 +12,7 @@ Because the options are now the only thing that tells variants apart, a product 
 
 ## Consequences
 
-- The `product_variant.title` column is gone (catalog migration 1.1.9). `variantTitle` in GraphQL is now `variantLabel` on cart items, order items and registrations; `ProductVariant.title` is removed.
+- The `product_variant.title` column is gone (catalog migration 1.2.0). `variantTitle` in GraphQL is now `variantLabel` on cart items, order items and registrations; `ProductVariant.title` is removed.
 - The registration email placeholder `{{ variant.title }}` is now `{{ variant.name }}`.
 - An existing product that already has a variant without options next to other variants keeps working. The admin marks that variant, and saving it is refused until it gets its options.
 - The fiscal attests fall back to the last year in the variant's name, now its options, when a registration has no dated period.
