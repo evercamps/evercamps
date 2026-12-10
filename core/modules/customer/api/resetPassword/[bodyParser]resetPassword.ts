@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { insert, select } from '@evershop/postgres-query-builder';
+import { insert } from '@evershop/postgres-query-builder';
 import type { NextFunction, Request, Response } from 'express';
 
 import { error } from '../../../../lib/log/logger.js';
@@ -33,11 +33,14 @@ export default async (
       .update(token)
       .digest('hex');
 
-    // Check if email exists
-    const existingCustomer = (await select()
-      .from('customer')
-      .where('email', '=', email)
-      .load(pool)) as Customer | null;
+    // Check if email exists, compared trimmed and case-insensitive like
+    // createCustomer (emails are stored lowercased; older ones may not be)
+    const { rows } = await pool.query(
+      `SELECT * FROM customer WHERE lower(btrim(email)) = lower(btrim($1))
+       ORDER BY customer_id LIMIT 1`,
+      [typeof email === 'string' ? email : '']
+    );
+    const existingCustomer = (rows[0] ?? null) as Customer | null;
 
     if (existingCustomer) {
       // Insert token into reset_password_token table

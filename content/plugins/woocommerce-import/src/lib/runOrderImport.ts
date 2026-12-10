@@ -221,13 +221,21 @@ async function findOrCreateCustomer(
     return null;
   }
 
-  const existingCustomer = await select('customer_id')
-    .from('customer')
-    .where('email', '=', email)
-    .load(pool);
+  // Compared trimmed and case-insensitive, like createCustomer's duplicate
+  // check (#222): "Jan@X.be" is the customer "jan@x.be", and the order is
+  // linked to them instead of failing on "an account with this email exists".
+  const findExisting = async (): Promise<number | null> => {
+    const { rows } = await pool.query(
+      `SELECT customer_id FROM customer WHERE lower(btrim(email)) = lower(btrim($1))
+       ORDER BY customer_id LIMIT 1`,
+      [email]
+    );
+    return rows[0]?.customer_id ?? null;
+  };
 
-  if (existingCustomer) {
-    return existingCustomer.customer_id;
+  const existingCustomerId = await findExisting();
+  if (existingCustomerId) {
+    return existingCustomerId;
   }
 
   const fullName = [firstName, lastName]
@@ -239,14 +247,23 @@ async function findOrCreateCustomer(
     return null;
   }
 
-  // skipEvents: no customer_registered event, so no welcome email per imported customer
-  const customer = await createCustomer({
-    email,
-    password: crypto.randomUUID(),
-    full_name: fullName
-  }, { skipEvents: true });
-
-  return customer.customer_id;
+  try {
+    // skipEvents: no customer_registered event, so no welcome email per imported customer
+    const customer = await createCustomer({
+      email,
+      password: crypto.randomUUID(),
+      full_name: fullName
+    }, { skipEvents: true });
+    return customer.customer_id;
+  } catch (e) {
+    // Created in the meantime (or matched by createCustomer's own check):
+    // link the order to that customer rather than losing the order.
+    const createdMeanwhile = await findExisting();
+    if (createdMeanwhile) {
+      return createdMeanwhile;
+    }
+    throw e;
+  }
 }
 
 async function insertAddress(
