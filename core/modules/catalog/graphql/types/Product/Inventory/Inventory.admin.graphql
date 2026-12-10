@@ -1,3 +1,8 @@
 extend type Inventory {
   qty: Int!
+  """
+  How many more of the product's variants can still be sold; null when the
+  product does not manage its stock. See Stock in GLOSSARY.md.
+  """
+  stock: Int
 }

@@ -33,7 +33,8 @@ interface Product {
   sku?: string;
   status?: number;
   inventory?: {
-    qty?: number;
+    // null: the product does not manage its stock
+    stock?: number | null;
   };
   price?: {
     regular?: {
@@ -548,7 +549,7 @@ export default function ProductGrid({
                   {
                     component: {
                       default: () => (
-                        <QtyRow qty={p.inventory?.qty} />
+                        <QtyRow qty={p.inventory?.stock} />
                       )
                     },
                     sortOrder: 25
@@ -604,7 +605,7 @@ export const query = `
         sku
         status
         inventory {
-          qty
+          stock
         }
         price {
           regular {

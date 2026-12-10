@@ -2,6 +2,7 @@ import { SelectQuery } from '@evershop/postgres-query-builder';
 import uniqid from 'uniqid';
 import { OPERATION_MAP } from '../../../lib/util/filterOperationMap.js';
 import { getValueSync } from '../../../lib/util/registry.js';
+import { PRODUCT_STOCK } from './product/productStock.js';
 
 interface CurrentFilter {
   key: string;
@@ -271,7 +272,8 @@ export default async function registerDefaultProductCollectionFilters(
               query.orderBy('product_description.name'),
 
             qty: (query) =>
-              query.orderBy('product_inventory.qty'),
+              // Stock (#242), not the legacy product counter
+              query.orderBy(PRODUCT_STOCK),
 
             status: (query) =>
               query.orderBy('product.status')
