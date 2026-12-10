@@ -13,6 +13,7 @@ import {
   debug,
   pool,
   resolveOrderStatus,
+  cancelOrderRegistrations,
   createCustomer,
   createParticipant,
   createRegistration,
@@ -466,6 +467,7 @@ export async function runOrderImport(): Promise<ImportBatchSummary> {
               orderItemIds,
               connection
             );
+            await cancelRegistrationsOfCancelledOrder(mapped, existing.order_id, connection);
 
             const status = resolveOrderStatus(
               mapped.paymentStatus,
@@ -547,6 +549,7 @@ export async function runOrderImport(): Promise<ImportBatchSummary> {
             created.orderItemIds,
             connection
           );
+          await cancelRegistrationsOfCancelledOrder(mapped, created.orderId, connection);
           await commit(connection);
 
           await recordOrderCreated(
@@ -751,25 +754,47 @@ async function fillEmptyImportedFields(
   }
 }
 
+/**
+ * A WooCommerce order that is cancelled, refunded or failed (payment status
+ * 'canceled', see mapOrder.ts) holds no places: its registrations are
+ * cancelled the way core cancels an order's registrations (only those linked
+ * to its lines; nothing is deleted, GLOSSARY "Cancelled registration").
+ */
+async function cancelRegistrationsOfCancelledOrder(
+  mapped: OrderImportData,
+  orderId: number,
+  connection: PoolClient
+): Promise<void> {
+  if (mapped.paymentStatus === 'canceled') {
+    await cancelOrderRegistrations(orderId, connection);
+  }
+}
+
 async function createOrUpdateRegistration(
   participantId: number,
   productId: number,
   productVariantId: number | null,
+  // the order lines of the order being imported
+  orderItemIds: number[],
   connection: PoolClient
 ): Promise<number> {
-  const registrations = await select('*')
-    .from('registration')
-    .where(
-      'registration_participant_id',
-      '=',
-      participantId
-    )
-    .and(
-      'registration_product_id',
-      '=',
-      productId
-    )
-    .execute(connection);
+  // A registration comes from one order (GLOSSARY "Registration"). Only reuse
+  // one that is already linked to this order (an earlier run), or one linked
+  // to no order at all that still holds its place. A registration of another
+  // order is never reused: cancelling that order would cancel this one too.
+  const { rows: registrations } = await connection.query(
+    `SELECT r.*, oi.order_item_id AS linked_order_item_id
+     FROM registration r
+     LEFT JOIN order_item_registration oir ON oir.registration_id = r.registration_id
+     LEFT JOIN order_item oi ON oi.order_item_id = oir.order_item_id
+     WHERE r.registration_participant_id = $1 AND r.registration_product_id = $2
+       AND (
+         oi.order_item_id = ANY($3::int[])
+         OR (oir.order_item_registration_id IS NULL AND r.status <> 'canceled')
+       )
+     ORDER BY (oi.order_item_id IS NULL), r.registration_id`,
+    [participantId, productId, orderItemIds]
+  );
 
   // The exact participant/product/variant registration already exists.
   const exactRegistration = registrations.find(
@@ -1022,6 +1047,7 @@ async function importParticipantsForOrder(
         participantId,
         productId,
         productVariantId,
+        [...orderItemIds.values()],
         connection
       );
 
