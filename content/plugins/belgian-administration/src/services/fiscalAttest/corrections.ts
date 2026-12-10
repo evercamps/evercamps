@@ -5,6 +5,8 @@ import { listFiches, pendingFiches, type FicheRow } from './batches.js';
 import { chunkAttest, ficheDataToStore, ficheFingerprint, toFicheData, type FicheData } from './fiches.js';
 import { previewFiscalAttests } from './generateFiscalAttests.js';
 import { getFiscalAttestSettings } from './settings.js';
+import { assertYearOpen } from './yearGuard.js';
+import { isYearLocked, lockedYearMessage } from '../../lib/yearLock.js';
 
 // Corrections after the year's fiches were uploaded (core/.docs/fiscal-attests.md,
 // Phase 6). The current build is compared with the current ('final') fiches
@@ -50,6 +52,9 @@ interface Diff {
 
 async function diff(year: number): Promise<{ preview: CorrectionPreview; diffs: Diff[] }> {
   const blocked = (reason: string) => ({ preview: { year, canCorrect: false, reason, lines: [] }, diffs: [] });
+  if (isYearLocked(year)) {
+    return blocked(lockedYearMessage(year));
+  }
   const fiches = await listFiches(year);
   const current = fiches.filter((f) => f.status === 'final');
   if (current.length === 0) {
@@ -121,6 +126,7 @@ export async function previewCorrections(year: number): Promise<CorrectionPrevie
 }
 
 export async function commitCorrections(year: number): Promise<{ modifications: number; additions: number; cancellations: number }> {
+  assertYearOpen(year);
   const { preview, diffs } = await diff(year);
   if (!preview.canCorrect) {
     throw new Error(preview.reason ?? 'Corrections are not possible now');

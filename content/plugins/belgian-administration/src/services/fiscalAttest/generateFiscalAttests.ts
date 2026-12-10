@@ -8,6 +8,7 @@ import { getFiscalAttestSettings, type FiscalAttestSettings } from './settings.j
 import { nationalNumberEdit, readNationalNumber, sealNationalNumber } from '../../lib/nationalNumberStore.js';
 import { nationalNumberChange } from '../../lib/fiscalData.js';
 import { type AuditActor, writeAuditEntry } from '../fiscalAuditLog.js';
+import { assertRegistrationsOpen, assertYearOpen } from './yearGuard.js';
 
 // Preview / generate the fiscal attests of an income year, and the admin
 // edits that feed them (manual amounts, payer splits, customer split
@@ -130,6 +131,7 @@ export async function previewFiscalAttests(year: number): Promise<FiscalAttestPr
  * are incomplete, or while there are blocking issues.
  */
 export async function generateFiscalAttests(year: number): Promise<{ created: number }> {
+  assertYearOpen(year);
   const preview = await previewFiscalAttests(year);
   if (preview.existingFinalCount > 0) {
     throw new Error(`The attests for ${year} were already generated; use corrections to change them`);
@@ -187,6 +189,7 @@ export async function saveAmountOverride(
   amount: number | null,
   note: string | null
 ): Promise<void> {
+  await assertRegistrationsOpen([registrationId]);
   if (amount === null) {
     await query(`DELETE FROM fiscal_attest_amount_override WHERE registration_id = $1`, [registrationId]);
     return;
@@ -211,6 +214,7 @@ export async function saveRegistrationPayers(
   payers: PayerShare[] | null,
   actor?: AuditActor
 ): Promise<void> {
+  await assertRegistrationsOpen([registrationId]);
   const list = payers ?? [];
   if (list.length > 0) {
     const total = Math.round(list.reduce((sum, p) => sum + Number(p.sharePercent), 0) * 100) / 100;
@@ -321,6 +325,7 @@ async function storedPayerNumber(
  * then need a correction (Stage 9, Phase 6).
  */
 export async function reviewPayerRequest(registrationId: number, approve: boolean): Promise<void> {
+  await assertRegistrationsOpen([registrationId]);
   const connection = await getConnection();
   await startTransaction(connection);
   try {

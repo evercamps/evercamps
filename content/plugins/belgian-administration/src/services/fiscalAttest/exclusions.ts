@@ -1,4 +1,5 @@
 import { pool } from '../../core.js';
+import { assertOrderOpen, assertRegistrationsOpen } from './yearGuard.js';
 
 // "Don't generate a fiscal attest" for an order (all its registrations) or for
 // a single registration without an order. core/.docs/fiscal-attests.md.
@@ -72,6 +73,11 @@ export async function setExclusion(input: {
   const registrationId = !orderId && input.registrationId ? Number(input.registrationId) : null;
   if (!orderId && !registrationId) {
     throw new Error('An order or a registration is required');
+  }
+  if (orderId) {
+    await assertOrderOpen(orderId);
+  } else {
+    await assertRegistrationsOpen([registrationId!]);
   }
   const column = orderId ? 'order_id' : 'registration_id';
   const id = orderId ?? registrationId;

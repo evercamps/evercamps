@@ -8,7 +8,7 @@ A national number is a sensitive identifier that the belgian-administration plug
 - **Who can produce attests.** A "Fiscal data" admin permission is needed to generate and download the Belcotax XML and attest PDFs and to read the audit log.
 - **Audit log.** Who did what and when (attest export, PDF download, edit, automatic clearing), and whose number, never the number itself.
 - **Leak paths.** Never in URLs; the logger redacts it; error messages never repeat it; emails never contain it.
-- **Clearing.** On 31 December of the year an attest for a camp is given out, the numbers of that participant and payer are cleared, unless they have a registration or order for a camp in a later year. The number on the attest payer row is cleared at the same moment. Keeping the attest itself is the parent's responsibility, not the organiser's.
+- **Clearing.** The attests of income year Y are given out in Y+1. From 1 January of Y+2 (Brussels time) year Y is closed: its attests can no longer be generated, corrected, exported or downloaded (admin and storefront), and the admin page shows only a summary. A weekly job (Monday 03:00) then clears, once per closed year, the numbers on its attest payer rows and attest snapshots and drops its stored Belcotax XML. The same job clears the number of every participant without a registration, and of every customer without an order (or child with a registration), for a camp in the previous year or later, so in year C a number is only kept with a camp in C-1 or later; a number saved without any camp is cleared too. Carts not touched since before 1 January of C-1 lose their payer number. Each clearing is in the audit log as a system action. Keeping the attest itself is the parent's responsibility, not the organiser's.
 
 ## Considered Options
 
@@ -21,5 +21,6 @@ A national number is a sensitive identifier that the belgian-administration plug
 - Admins can't read a number back to a parent over the phone; the parent has to retype it.
 - Losing the encryption key makes every stored number unreadable; the key must be backed up separately from the database.
 - Old plain-text copies (registration answers, order lines) are removed by a migration, and existing values are encrypted.
-- An attest corrected after the year it was given out needs the national numbers typed again.
+- A closed year can't be corrected any more; a correction for it has to be made by hand in Belcotax-on-web.
+- A parent who saves a national number without booking a camp loses it at the next weekly run.
 - When a customer or participant is anonymised (ADR 0011), the plugin clears their national numbers too.
