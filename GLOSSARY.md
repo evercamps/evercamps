@@ -24,6 +24,10 @@ _Avoid_: Configurable product, parent product
 One bookable option of a product, such as a camp week, with its own price and seats. Every product has at least one. A new variant starts with its product's values; after that it keeps its own.
 _Avoid_: Variant group, child product, sibling product, configurable product
 
+**Stock**:
+How many more of a product's variants can still be sold. For a camp each unit is a seat, which one registration takes; for anything else, such as merchandise, each unit is one item. Only variants that are enabled and not yet past count. A product that does not manage its stock has no stock: it can be sold without limit.
+_Avoid_: Inventory, qty, capacity
+
 **Attribute group**:
 A kind of product, such as "Day camp", "Overnight camp" or "Merchandise". It decides which product attributes and variant attributes a product of that kind can have. Every product belongs to exactly one.
 _Avoid_: Attribute set, product type, variant group

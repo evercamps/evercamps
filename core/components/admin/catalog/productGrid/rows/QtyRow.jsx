@@ -6,12 +6,17 @@ export default function QtyRow({ qty }) {
   return (
     <td>
       <div>
-        <span>{qty}</span>
+        {/* No stock: the product does not manage its stock */}
+        <span>{qty ?? '—'}</span>
       </div>
     </td>
   );
 }
 
+QtyRow.defaultProps = {
+  qty: null
+};
+
 QtyRow.propTypes = {
-  qty: PropTypes.number.isRequired
+  qty: PropTypes.number
 };
