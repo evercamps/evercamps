@@ -224,6 +224,20 @@ export interface VariantSyncOptions {
 // in place. Without one, a mapped variant that still holds registrations/order
 // lines of another season (or of before seasons existed) is kept as that
 // season's variant and the WC variation is mapped to a current-season variant.
+/**
+ * Like core createProductVariant: a product with more than one variant is
+ * configurable, otherwise the admin treats it as simple and hides its
+ * variants. Never switched back to simple automatically.
+ */
+async function markConfigurableWhenVariants(productId: number): Promise<void> {
+  await pool.query(
+    `UPDATE product SET type = 'configurable'
+     WHERE product_id = $1 AND type = 'simple'
+       AND (SELECT COUNT(*) FROM product_variant WHERE product_id = $1) > 1`,
+    [productId]
+  );
+}
+
 async function syncSingleVariant(
   productId: number,
   input: VariantImportInput,
@@ -301,6 +315,7 @@ async function syncSingleVariant(
       })
       .execute(pool);
     variantId = created.insertId as number;
+    await markConfigurableWhenVariants(productId);
   }
 
   if (existingMap) {
@@ -389,6 +404,7 @@ export async function ensureSeasonVariant(
     })
     .execute(pool);
   const variantId = created.insertId as number;
+  await markConfigurableWhenVariants(productId);
 
   await insert('inventory_item')
     .given({ variant_id: variantId, total_seats: baseSeats?.total_seats ?? 0 })
@@ -536,6 +552,8 @@ export async function syncProductVariants(
   }
 
   await deleteStaleVariants(product.product_id, wcProduct.id, processedExternalIds);
+  // Also repairs products imported before the import did this
+  await markConfigurableWhenVariants(product.product_id);
 
   // Surfacing failures here lets the caller's per-product try/catch (in
   // runImport.ts) mark the whole product as failed for this batch, the same
