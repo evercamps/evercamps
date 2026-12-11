@@ -151,6 +151,7 @@ export const query = `
           firstName
           lastName
           extraData
+          savedParticipant
           editApi
           removeApi
         }

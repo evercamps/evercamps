@@ -14,7 +14,11 @@ import {
 import { createNewCart } from '../../services/createNewCart.js';
 import { getCartByUUID } from '../../services/getCartByUUID.js';
 import { saveCart } from '../../services/saveCart.js';
-import { collectAnswers } from '../../../camp/services/participantFields/fieldService.js';
+import {
+  collectAnswers,
+  getParticipantFieldDefinitions
+} from '../../../camp/services/participantFields/fieldService.js';
+import { readStoredAnswers } from '../../../camp/services/participantFields/storage.js';
 import { loadFieldTarget } from '../../../camp/services/participantFields/target.js';
 
 export default async (request, response, next) => {
@@ -30,7 +34,35 @@ export default async (request, response, next) => {
       cart = await getCartByUUID(cartId); // Cart object
     }
     // product_variant_id is optional: without it the product's default variant is used.
-    const { sku, qty, first_name, last_name, product_variant_id } = request.body;
+    const { sku, qty, product_variant_id, participant_uuid } = request.body;
+    let { first_name, last_name } = request.body;
+
+    // A logged-in customer may pick one of their own participants (#244,
+    // ADR-0014): the name comes from that participant, and its stored answer
+    // of a hidden field (the national number) is kept when sent back as shown.
+    let participant = null;
+    if (participant_uuid) {
+      const customerId = request.locals?.customer?.customer_id;
+      if (customerId) {
+        const { rows } = await pool.query(
+          `SELECT * FROM participant WHERE uuid::text = $1 AND customer_id = $2`,
+          [String(participant_uuid), customerId]
+        );
+        participant = rows[0] ?? null;
+      }
+      if (!participant) {
+        response.status(INVALID_PAYLOAD);
+        response.json({
+          error: {
+            status: INVALID_PAYLOAD,
+            message: translate('Participant not found')
+          }
+        });
+        return;
+      }
+      first_name = participant.first_name;
+      last_name = participant.last_name;
+    }
 
     // Load the product by sku
     const product = await select()
@@ -69,7 +101,10 @@ export default async (request, response, next) => {
       first_name && last_name
         ? await collectAnswers(
             request.body,
-            await loadFieldTarget(pool, { productId: product.product_id, variantId: product_variant_id })
+            await loadFieldTarget(pool, { productId: product.product_id, variantId: product_variant_id }),
+            participant
+              ? { kept: readStoredAnswers(participant, await getParticipantFieldDefinitions()) }
+              : {}
           )
         : {};
     const extraData = Object.keys(answers).length > 0 ? answers : undefined;
@@ -80,7 +115,8 @@ export default async (request, response, next) => {
       first_name,
       last_name,
       extraData,
-      product_variant_id
+      product_variant_id,
+      participantId: participant?.participant_id
     });
     await saveCart(cart);
     // Set the new cart id to the context, so next middleware can use it

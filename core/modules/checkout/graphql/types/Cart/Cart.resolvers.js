@@ -100,6 +100,7 @@ export default {
         // extra_data is a JSON column (pg returns an object) and freshly added
         // participants carry an object too; the GraphQL type is a JSON string.
         extraData: answersJson(registration.extraData, definitions),
+        savedParticipant: Boolean(registration.participantId),
         editApi: buildUrl('updateCartItemRegistration', {
           cart_id: cartUuid,
           item_id: cartItem.uuid,

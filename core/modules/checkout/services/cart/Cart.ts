@@ -16,6 +16,8 @@ interface CartItemRegistrationData {
   firstName: string;
   lastName: string;
   extraData: string | null;
+  // The customer's own participant this registration is for (#244)
+  participantId?: number | null;
 }
 
 export class Item extends (DataObject as any) {
@@ -225,7 +227,8 @@ export async function getCart(uuid: string): Promise<Cart> {
       extraData:
         r.extra_data && typeof r.extra_data === 'object'
           ? JSON.stringify(r.extra_data)
-          : r.extra_data ?? null
+          : r.extra_data ?? null,
+      participantId: r.participant_id ?? null
     });
   });
 
