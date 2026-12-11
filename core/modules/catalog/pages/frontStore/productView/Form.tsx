@@ -10,7 +10,7 @@ import { toast } from 'react-toastify';
 import { _ } from '../../../../../lib/locale/translate/_.js';
 import './Form.scss';
 import { useModal } from '@components/modal/useModal';
-import ParticipantForm from './ParticipantForm';
+import ParticipantForm, { type SavedParticipant } from './ParticipantForm';
 import type { AskedParticipantField } from '../../../../../types/checkout';
 
 interface ToastMessageProps {
@@ -221,11 +221,7 @@ function VariantPicker({
 
 interface CurrentCustomer {
   email: string;
-  participants?: {
-    participantId: number;
-    firstName: string;
-    lastName: string;
-  }[];
+  participants?: SavedParticipant[];
 }
 
 interface Props {
@@ -442,9 +438,13 @@ export const query = `
     currentCustomer {
       email
       participants {
-        participantId
+        uuid
         firstName
         lastName
+        fieldAnswers {
+          code
+          value
+        }
       }
     }
     action:url (routeId: "addMineCartItem")

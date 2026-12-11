@@ -110,7 +110,8 @@ export const saveCart = async (cart: Cart) => {
                   cart_item_id: cartItemId,
                   first_name: r.firstName,
                   last_name: r.lastName,
-                  extra_data: r.extraData || null
+                  extra_data: r.extraData || null,
+                  participant_id: r.participantId || null
                 })
                 .execute(connection, false);
             }

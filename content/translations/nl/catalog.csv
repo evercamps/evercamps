@@ -6,3 +6,20 @@ ${count} products, ${count} producten
 Search results for "${keyword}", Zoekresultaten voor “${keyword}”
 Members ${price}, Leden ${price}
 Membership number (members only), Lidnummer (alleen voor leden)
+ADD PARTICIPANT, DEELNEMER TOEVOEGEN
+SOLD OUT, VOLZET
+Sold out, Volzet
+Choose a week, Kies een week
+Please choose a week, Kies een week
+${count} places left, Nog ${count} plaatsen vrij
+QTY: ${qty}, AANTAL: ${qty}
+Enter participant details, Gegevens van de deelnemer
+Want to check out faster?, Sneller afrekenen?
+or, of
+Who are you registering?, Wie schrijf je in?
+Choose a participant, Kies een deelnemer
+New participant, Nieuwe deelnemer
+Enter first name, Voornaam invullen
+Enter last name, Achternaam invullen
+Add to cart, In winkelmandje
+Participant not found, Deelnemer niet gevonden

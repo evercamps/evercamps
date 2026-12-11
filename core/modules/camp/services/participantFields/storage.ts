@@ -265,6 +265,24 @@ export async function withoutAnswers<T extends Record<string, any>>(
 }
 
 /**
+ * A registration for one of the customer's own participants (#244,
+ * ADR-0014): the answers that replace the participant's, one per field asked
+ * for that camp; an asked field left empty clears its answer (null). Fields
+ * not asked are left out, so they stay as they are.
+ */
+export function answersToReplace(
+  answers: Record<string, unknown>,
+  askedCodes: string[]
+): Record<string, string | null> {
+  const replaced: Record<string, string | null> = {};
+  for (const code of askedCodes) {
+    const text = storedValueText(answers?.[code]);
+    replaced[code] = text === '' ? null : text;
+  }
+  return replaced;
+}
+
+/**
  * The organiser's (or the customer's) edits: each answer is written directly,
  * overwriting what was stored; null clears it.
  */
