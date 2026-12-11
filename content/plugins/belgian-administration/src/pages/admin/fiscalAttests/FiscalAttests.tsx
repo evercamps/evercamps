@@ -52,6 +52,7 @@ interface EditableOption {
 interface RegistrationPreview {
   registrationId: number;
   participantName: string;
+  participantEditUrl: string | null;
   productName: string;
   productEditUrl: string | null;
   label: string;
@@ -872,6 +873,8 @@ export default function FiscalAttests({
             </div>
           )}
 
+          {/* Only before generating: afterwards the fiches below are what counts */}
+          {preview.existingFinalCount === 0 && (
           <Card title={`Registrations ${year} (${rows.length})`}>
             <Card.Session>
               <div className="flex gap-2 flex-wrap mb-4">
@@ -900,7 +903,15 @@ export default function FiscalAttests({
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.registrationId}>
-                      <td>{r.participantName}</td>
+                      <td>
+                        {r.participantEditUrl ? (
+                          <a className="hover:underline" href={r.participantEditUrl} target="_blank" rel="noreferrer">
+                            {r.participantName}
+                          </a>
+                        ) : (
+                          r.participantName
+                        )}
+                      </td>
                       <td>
                         {r.productEditUrl ? (
                           <a className="hover:underline" href={r.productEditUrl} target="_blank" rel="noreferrer">
@@ -980,6 +991,7 @@ export default function FiscalAttests({
               </table>
             </Card.Session>
           </Card>
+          )}
         </>
       )}
 

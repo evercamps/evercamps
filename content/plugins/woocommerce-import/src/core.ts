@@ -23,6 +23,7 @@ export {
   resolveParticipantCustomer
 } from '../../../../dist/modules/camp/services/participant/customerParticipant.js';
 export { resolveOrderStatus } from '../../../../dist/modules/oms/services/updateOrderStatus.js';
+export { cancelOrderRegistrations } from '../../../../dist/modules/oms/services/cancelOrder.js';
 export { debug, error } from '../../../../dist/lib/log/logger.js';
 export { uploadFile } from '../../../../dist/modules/cms/services/uploadFile.js';
 export { getEnabledExtensions } from '../../../../dist/bin/extension/index.js';

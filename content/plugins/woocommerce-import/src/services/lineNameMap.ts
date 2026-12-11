@@ -79,18 +79,22 @@ export async function loadVariants(productIds: number[]): Promise<Record<number,
     return result;
   }
   const rows = await query(
-    `SELECT pv.product_variant_id, pv.product_id, pv.sku, pv.price,
-            COALESCE(string_agg(
-              ao.option_text || COALESCE(' (' || ao.start_date::text || ')', ''),
-              ', ' ORDER BY a.attribute_name
-            ), '') AS options
-     FROM product_variant pv
-     LEFT JOIN variant_attribute_value vav ON vav.variant_id = pv.product_variant_id
-     LEFT JOIN attribute_option ao ON ao.attribute_option_id = vav.option_id
-     LEFT JOIN attribute a ON a.attribute_id = vav.attribute_id
-     WHERE pv.product_id = ANY($1)
-     GROUP BY pv.product_variant_id
-     ORDER BY options = '', options, pv.sku`,
+    // Wrapped, so the outer ORDER BY can use the options column in an
+    // expression (variants without options last, then by name).
+    `SELECT * FROM (
+       SELECT pv.product_variant_id, pv.product_id, pv.sku, pv.price,
+              COALESCE(string_agg(
+                ao.option_text || COALESCE(' (' || ao.start_date::text || ')', ''),
+                ', ' ORDER BY a.attribute_name
+              ), '') AS options
+       FROM product_variant pv
+       LEFT JOIN variant_attribute_value vav ON vav.variant_id = pv.product_variant_id
+       LEFT JOIN attribute_option ao ON ao.attribute_option_id = vav.option_id
+       LEFT JOIN attribute a ON a.attribute_id = vav.attribute_id
+       WHERE pv.product_id = ANY($1)
+       GROUP BY pv.product_variant_id
+     ) v
+     ORDER BY v.options = '', v.options, v.sku`,
     [productIds]
   );
   for (const row of rows) {

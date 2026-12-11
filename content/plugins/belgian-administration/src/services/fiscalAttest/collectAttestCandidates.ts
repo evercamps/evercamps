@@ -38,7 +38,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
   // amount; attests already sent get a cancellation line via corrections.ts.
   const registrations = await query(
     `SELECT r.registration_id, r.created_at, r.registration_product_id, r.product_variant_id,
-            p.participant_id, p.first_name, p.last_name, p.birth_date, p.customer_id AS participant_customer_id,
+            p.participant_id, p.uuid AS participant_uuid, p.first_name, p.last_name, p.birth_date, p.customer_id AS participant_customer_id,
             p.national_number,
             pr.fiscal_attest_eligible, pr.uuid AS product_uuid, pd.name AS product_name,
             ${variantLabelSql('r.product_variant_id')} AS variant_label, pv.price AS variant_price
@@ -200,6 +200,7 @@ export async function collectAttestCandidates(year: number): Promise<CollectedYe
       productId: r.registration_product_id,
       productName: r.product_name ?? '',
       productEditUrl: r.product_uuid ? buildUrl('productEdit', { id: r.product_uuid }) : null,
+      participantEditUrl: r.participant_uuid ? buildUrl('participantEdit', { id: r.participant_uuid }) : null,
       variantLabel: r.variant_label ?? null,
       suggestedPrice: r.variant_price === null || r.variant_price === undefined ? null : Number(r.variant_price),
       periodOptions: optionsByRegistration.get(r.registration_id) ?? [],

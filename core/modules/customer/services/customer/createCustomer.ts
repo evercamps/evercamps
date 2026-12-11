@@ -22,6 +22,7 @@ import {
   getValueSync
 } from '../../../../lib/util/registry.js';
 import { getAjv } from '../../../base/services/getAjv.js';
+import { normalizeCustomerEmail } from '../../../camp/services/participant/customerParticipant.js';
 import customerDataSchema from './customerDataSchema.json' with { type: 'json' };
 
 export type CustomerData = {
@@ -74,15 +75,20 @@ async function createCustomer(data: CustomerData, context: Record<string, unknow
       data,
       context
     );
+    // A customer is recognised by their email (GLOSSARY "Customer"): stored
+    // trimmed and lowercased, like the customers orders create (#222).
+    if (typeof customerData.email === 'string') {
+      customerData.email = normalizeCustomerEmail(customerData.email) ?? '';
+    }
     // Validate customer data
     validateCustomerDataBeforeInsert(customerData);
     const { email, password } = customerData;
     // Hash the password
     const hashedPassword = hashPassword(password || '');
     // Check if email is already used, compared trimmed and case-insensitive
-    // like the order's customer (#222)
+    // (older customers may still be stored in mixed case)
     const { rows: existingCustomers } = await pool.query(
-      `SELECT customer_id FROM customer WHERE lower(btrim(email)) = lower(btrim($1)) LIMIT 1`,
+      `SELECT customer_id FROM customer WHERE lower(btrim(email)) = $1 LIMIT 1`,
       [email]
     );
 

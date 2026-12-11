@@ -13,6 +13,7 @@ import {
   debug,
   pool,
   resolveOrderStatus,
+  cancelOrderRegistrations,
   createCustomer,
   createParticipant,
   createRegistration,
@@ -221,13 +222,21 @@ async function findOrCreateCustomer(
     return null;
   }
 
-  const existingCustomer = await select('customer_id')
-    .from('customer')
-    .where('email', '=', email)
-    .load(pool);
+  // Compared trimmed and case-insensitive, like createCustomer's duplicate
+  // check (#222): "Jan@X.be" is the customer "jan@x.be", and the order is
+  // linked to them instead of failing on "an account with this email exists".
+  const findExisting = async (): Promise<number | null> => {
+    const { rows } = await pool.query(
+      `SELECT customer_id FROM customer WHERE lower(btrim(email)) = lower(btrim($1))
+       ORDER BY customer_id LIMIT 1`,
+      [email]
+    );
+    return rows[0]?.customer_id ?? null;
+  };
 
-  if (existingCustomer) {
-    return existingCustomer.customer_id;
+  const existingCustomerId = await findExisting();
+  if (existingCustomerId) {
+    return existingCustomerId;
   }
 
   const fullName = [firstName, lastName]
@@ -239,14 +248,23 @@ async function findOrCreateCustomer(
     return null;
   }
 
-  // skipEvents: no customer_registered event, so no welcome email per imported customer
-  const customer = await createCustomer({
-    email,
-    password: crypto.randomUUID(),
-    full_name: fullName
-  }, { skipEvents: true });
-
-  return customer.customer_id;
+  try {
+    // skipEvents: no customer_registered event, so no welcome email per imported customer
+    const customer = await createCustomer({
+      email,
+      password: crypto.randomUUID(),
+      full_name: fullName
+    }, { skipEvents: true });
+    return customer.customer_id;
+  } catch (e) {
+    // Created in the meantime (or matched by createCustomer's own check):
+    // link the order to that customer rather than losing the order.
+    const createdMeanwhile = await findExisting();
+    if (createdMeanwhile) {
+      return createdMeanwhile;
+    }
+    throw e;
+  }
 }
 
 async function insertAddress(
@@ -286,6 +304,31 @@ async function compensateStockTrigger(
 // app reads it back, so imported orders point at this placeholder instead of
 // creating a real (and otherwise unused) cart/cart_item row per order.
 const PLACEHOLDER_CART_ID = 0;
+
+// An order with only camp products (manage_registrations) has nothing to ship,
+// like a native checkout order (orderCreator): shipment "not_required", so a
+// paid one is Completed instead of staying Processing. A cancelled order
+// keeps its cancelled shipment status.
+async function markNoShipmentForCampOrder(
+  mapped: OrderImportData,
+  productIds: (number | null)[],
+  connection: PoolClient
+): Promise<void> {
+  if (mapped.shipmentStatus === 'canceled' || productIds.length === 0) {
+    return;
+  }
+  if (productIds.some((id) => id === null)) {
+    return;
+  }
+  const { rows } = await connection.query(
+    `SELECT count(*)::int AS camps FROM product
+     WHERE product_id = ANY($1) AND manage_registrations = TRUE`,
+    [[...new Set(productIds)]]
+  );
+  if (rows[0].camps === new Set(productIds).size) {
+    mapped.shipmentStatus = 'not_required';
+  }
+}
 
 async function createOrder(
   mapped: OrderImportData,
@@ -449,6 +492,17 @@ export async function runOrderImport(): Promise<ImportBatchSummary> {
               orderItemIds,
               connection
             );
+            await cancelRegistrationsOfCancelledOrder(mapped, existing.order_id, connection);
+
+            const { rows: lines } = await connection.query(
+              `SELECT product_id FROM order_item WHERE order_item_order_id = $1`,
+              [existing.order_id]
+            );
+            await markNoShipmentForCampOrder(
+              mapped,
+              lines.map((line: { product_id: number | null }) => line.product_id),
+              connection
+            );
 
             const status = resolveOrderStatus(
               mapped.paymentStatus,
@@ -518,6 +572,12 @@ export async function runOrderImport(): Promise<ImportBatchSummary> {
 
           await startTransaction(connection);
 
+          await markNoShipmentForCampOrder(
+            mapped,
+            resolvedItems.map((r) => r.productId),
+            connection
+          );
+
           // Order (and its order_items) first, so each registration can be
           // linked to the order line it was paid on.
           const created = await createOrder(mapped, resolvedItems, customerId, connection);
@@ -530,6 +590,7 @@ export async function runOrderImport(): Promise<ImportBatchSummary> {
             created.orderItemIds,
             connection
           );
+          await cancelRegistrationsOfCancelledOrder(mapped, created.orderId, connection);
           await commit(connection);
 
           await recordOrderCreated(
@@ -734,25 +795,49 @@ async function fillEmptyImportedFields(
   }
 }
 
+/**
+ * A WooCommerce order that is cancelled, refunded or failed (payment status
+ * 'canceled', see mapOrder.ts) holds no places: its registrations are
+ * cancelled the way core cancels an order's registrations (only those linked
+ * to its lines; nothing is deleted, GLOSSARY "Cancelled registration").
+ */
+async function cancelRegistrationsOfCancelledOrder(
+  mapped: OrderImportData,
+  orderId: number,
+  connection: PoolClient
+): Promise<void> {
+  if (mapped.paymentStatus === 'canceled') {
+    await cancelOrderRegistrations(orderId, connection);
+  }
+}
+
 async function createOrUpdateRegistration(
   participantId: number,
   productId: number,
   productVariantId: number | null,
+  // the order lines of the order being imported
+  orderItemIds: number[],
+  // the WooCommerce order is cancelled, refunded or failed
+  orderCancelled: boolean,
   connection: PoolClient
 ): Promise<number> {
-  const registrations = await select('*')
-    .from('registration')
-    .where(
-      'registration_participant_id',
-      '=',
-      participantId
-    )
-    .and(
-      'registration_product_id',
-      '=',
-      productId
-    )
-    .execute(connection);
+  // A registration comes from one order (GLOSSARY "Registration"). Only reuse
+  // one that is already linked to this order (an earlier run), or one linked
+  // to no order at all that still holds its place. A registration of another
+  // order is never reused: cancelling that order would cancel this one too.
+  const { rows: registrations } = await connection.query(
+    `SELECT r.*, oi.order_item_id AS linked_order_item_id
+     FROM registration r
+     LEFT JOIN order_item_registration oir ON oir.registration_id = r.registration_id
+     LEFT JOIN order_item oi ON oi.order_item_id = oir.order_item_id
+     WHERE r.registration_participant_id = $1 AND r.registration_product_id = $2
+       AND (
+         oi.order_item_id = ANY($3::int[])
+         OR (oir.order_item_registration_id IS NULL AND r.status <> 'canceled')
+       )
+     ORDER BY (oi.order_item_id IS NULL), r.registration_id`,
+    [participantId, productId, orderItemIds]
+  );
 
   // The exact participant/product/variant registration already exists.
   const exactRegistration = registrations.find(
@@ -801,6 +886,43 @@ async function createOrUpdateRegistration(
         `without a variant were found.`
       );
     }
+  }
+
+  if (orderCancelled) {
+    // A cancelled order's registration holds no place (GLOSSARY: Cancelled
+    // registration), so it is created cancelled right away. Core's
+    // createRegistration would refuse it when the child has an active
+    // registration for the same week from another order (e.g. the order
+    // that replaced this one), and that is not a conflict.
+    const { rows } = await connection.query(
+      `INSERT INTO registration
+         (registration_participant_id, registration_product_id, product_variant_id, status, canceled_at)
+       VALUES ($1, $2, $3, 'canceled', NOW())
+       RETURNING registration_id`,
+      [participantId, productId, productVariantId]
+    );
+    return rows[0].registration_id;
+  }
+
+  // The child already holds this place through another (active) order: a
+  // double booking in WooCommerce. Say which order, instead of core's bare
+  // "Registration already exists".
+  const { rows: taken } = await connection.query(
+    `SELECT o.order_number
+     FROM registration r
+     JOIN order_item_registration oir ON oir.registration_id = r.registration_id
+     JOIN order_item oi ON oi.order_item_id = oir.order_item_id
+     JOIN "order" o ON o.order_id = oi.order_item_order_id
+     WHERE r.registration_participant_id = $1 AND r.registration_product_id = $2
+       AND r.product_variant_id IS NOT DISTINCT FROM $3 AND r.status = 'active'
+     LIMIT 1`,
+    [participantId, productId, productVariantId]
+  );
+  if (taken[0]) {
+    throw new Error(
+      `Participant ${participantId} is already registered for this product and variant ` +
+      `through order #${taken[0].order_number} (double booking in WooCommerce?)`
+    );
   }
 
   const created = await createRegistration({
@@ -1005,6 +1127,8 @@ async function importParticipantsForOrder(
         participantId,
         productId,
         productVariantId,
+        [...orderItemIds.values()],
+        mapped.paymentStatus === 'canceled',
         connection
       );
 

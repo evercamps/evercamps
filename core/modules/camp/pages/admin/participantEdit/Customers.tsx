@@ -14,8 +14,9 @@ const CustomerQuery = `
       customer {
         uuid
         customerId
-        name
+        fullName
         email
+        editUrl
       }
     }
   }
@@ -101,7 +102,11 @@ export default function Customer({ participant }: Props) {
               {customer ? (
                 <div className="flex justify-between items-center border border-divider p-4 rounded">
                   <div>
-                    <div className="font-semibold">{customer.name}</div>
+                    <div className="font-semibold">
+                      <a href={customer.editUrl} className="hover:underline">
+                        {customer.fullName}
+                      </a>
+                    </div>
                     <div>{customer.email}</div>
                   </div>
                   <div>

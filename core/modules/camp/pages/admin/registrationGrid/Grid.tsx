@@ -1,4 +1,5 @@
 import { ExportRegistrations } from '@components/admin/camp/registration/ExportRegistrations';
+import { ShowCancelledToggle } from '@components/admin/camp/registration/ShowCancelledToggle';
 import { Card } from '@components/admin/cms/Card';
 import Area from '@components/Area';
 import { Field } from '@components/form/Field';
@@ -27,10 +28,15 @@ export const query = `
       registrationId
       variantLabel
       variantSku
+      status
+      canceledAt {
+        text
+      }
       participant {
         firstName
         lastName
         membershipNumber
+        editUrl
       }
       deleteApi
     }
@@ -67,13 +73,19 @@ interface Registration {
   registrationId: number;
   variantLabel: string | null;
   variantSku: string | null;
+  // 'canceled' for a cancelled registration (shown with "Show cancelled")
+  status: string | null;
+  canceledAt: { text: string } | null;
   participant: {
     firstName: string;
     lastName: string;
     membershipNumber?: string | null;
+    editUrl: string;
   };
   deleteApi: string;
 }
+
+const isCancelled = (registration: Registration) => registration.status === 'canceled';
 
 interface ProductVariant {
   uuid: string;
@@ -199,6 +211,7 @@ export default function RegistrationGrid({
   const selectedVariant = products
     .flatMap((p) => p.variants || [])
     .find((v) => v.uuid === selectedVariantValue);
+  const showCancelled = currentFilters.some((f) => f.key === 'cancelled' && f.value === '1');
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   // The registrations export (#228): the ticked rows, or else the filter
   const exportModal = useModal();
@@ -295,6 +308,29 @@ export default function RegistrationGrid({
                         ) : null
                     },
                     sortOrder: 15
+                  },
+                  {
+                    component: {
+                      // Cancelled registrations are left out unless ticked
+                      // (GLOSSARY: Cancelled registration). Not in the export.
+                      default: () => (
+                        <ShowCancelledToggle
+                          name="showCancelled"
+                          checked={showCancelled}
+                          onChange={(checked) => {
+                            const url = new URL(document.location.href);
+                            if (checked) {
+                              url.searchParams.set('cancelled', '1');
+                            } else {
+                              url.searchParams.delete('cancelled');
+                            }
+                            url.searchParams.delete('page');
+                            window.location.href = url.href;
+                          }}
+                        />
+                      )
+                    },
+                    sortOrder: 20
                   }
                 ]}
               />
@@ -327,7 +363,10 @@ export default function RegistrationGrid({
               <Checkbox
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setSelectedRows(
-                    e.target.checked ? registrations.map((r) => r.uuid) : []
+                    // A cancelled registration has no actions: never selected
+                    e.target.checked
+                      ? registrations.filter((r) => !isCancelled(r)).map((r) => r.uuid)
+                      : []
                   )
                 }
               />
@@ -361,21 +400,39 @@ export default function RegistrationGrid({
             selectedIds={selectedRows}
           />
           {registrations.map((r) => (
-            <tr key={r.uuid}>
+            <tr key={r.uuid} className={isCancelled(r) ? 'text-textSubdued' : undefined}>
               <td style={{ width: '2rem' }}>
-                <Checkbox
-                  isChecked={selectedRows.includes(r.uuid)}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                    if (e.target.checked)
-                      setSelectedRows(selectedRows.concat([r.uuid]));
-                    else
-                      setSelectedRows(selectedRows.filter((uuid) => uuid !== r.uuid));
-                  }}
-                />
+                {!isCancelled(r) && (
+                  <Checkbox
+                    isChecked={selectedRows.includes(r.uuid)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                      if (e.target.checked)
+                        setSelectedRows(selectedRows.concat([r.uuid]));
+                      else
+                        setSelectedRows(selectedRows.filter((uuid) => uuid !== r.uuid));
+                    }}
+                  />
+                )}
               </td>
-              <td>{r.participant.firstName}</td>
-              <td>{r.participant.lastName}</td>
-              <td>{r.name}</td>
+              {/* The names open the participant */}
+              <td>
+                <a href={r.participant.editUrl} className="hover:underline">
+                  {r.participant.firstName}
+                </a>
+              </td>
+              <td>
+                <a href={r.participant.editUrl} className="hover:underline">
+                  {r.participant.lastName}
+                </a>
+              </td>
+              <td>
+                {r.name}
+                {isCancelled(r) && (
+                  <span className="ml-2 text-xs border border-critical text-critical rounded px-1 whitespace-nowrap">
+                    Cancelled{r.canceledAt?.text ? ` ${r.canceledAt.text}` : ''}
+                  </span>
+                )}
+              </td>
               {/* A variant without options has no name: the admin shows its sku */}
               <td>{r.variantLabel || r.variantSku || '—'}</td>
               {showMembershipNumber && <td>{r.participant.membershipNumber || '—'}</td>}

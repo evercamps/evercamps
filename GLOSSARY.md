@@ -86,7 +86,7 @@ A participant's place on one variant, such as a specific camp week. Every regist
 _Avoid_: Booking, enrolment, inscription
 
 **Cancelled registration**:
-A registration that no longer holds a place, because the order it came from was cancelled, or because the organiser took it off an open order. It is kept, together with its participant, so the order still shows who it was for. Cancelling an order cancels exactly that order's registrations and never removes the participant.
+A registration that no longer holds a place, because the order it came from was cancelled, or because the organiser took it off an open order. It is kept, together with its participant, so the order still shows who it was for. Cancelling an order cancels exactly that order's registrations and never removes the participant. A cancelled registration is never restored: a participant who should get the place again gets a new registration through a new order.
 _Avoid_: Deleted registration, removed registration
 
 **Open order**:

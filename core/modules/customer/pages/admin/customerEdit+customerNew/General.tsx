@@ -9,6 +9,7 @@ interface GroupData {
 interface Participant {
   firstName?: string;
   lastName?: string;
+  editUrl?: string | null;
 }
 
 interface Address {
@@ -118,7 +119,10 @@ function Participants({
       <ul>
         {participants.map((p, idx) => (
           <li key={idx}>
-            {p.firstName} {p.lastName}
+            {/* Opens the participant */}
+            <a href={p.editUrl || '#'} className="hover:underline">
+              {p.firstName} {p.lastName}
+            </a>
           </li>
         ))}
       </ul>
@@ -214,6 +218,7 @@ export const query = `
       participants {
         firstName
         lastName
+        editUrl
       }
     }
   }

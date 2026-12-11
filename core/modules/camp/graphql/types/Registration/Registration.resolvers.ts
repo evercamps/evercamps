@@ -1,7 +1,7 @@
 import { buildUrl } from '../../../../../lib/router/buildUrl.js';
 import { camelCase } from '../../../../../lib/util/camelCase.js';
 import { getRegistrationsBaseQuery } from '../../../services/getRegistrationsBaseQuery.js';
-import { RegistrationCollection } from '../../../services/RegistrationCollection.js';
+import { RegistrationCollection, showsCancelled } from '../../../services/RegistrationCollection.js';
 import { select } from '@evershop/postgres-query-builder';
 import { getVariantLabel } from '../../../../catalog/services/product/variantLabel.js';
 
@@ -32,8 +32,11 @@ export default {
     },
     registrations: async (_: unknown, { filters = [] }: { filters: any[] }, { user }: { user: any }) => {
       const query = getRegistrationsBaseQuery();
-      // Cancelled registrations don't hold a place (GLOSSARY).
-      query.andWhere('registration.status', '=', 'active');
+      // Cancelled registrations don't hold a place (GLOSSARY): left out
+      // unless "Show cancelled" is on.
+      if (!showsCancelled(filters)) {
+        query.andWhere('registration.status', '=', 'active');
+      }
       const root = new RegistrationCollection(query);
       await root.init(filters, !!user);
       return root;
@@ -46,11 +49,16 @@ export default {
         .load(pool);
       return row ? camelCase(row) : null;
     },
+    // The registration's own participant row, so its uuid (and editUrl) are
+    // the participant's, not the registration's.
     participant: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) => {
-      const row = await getRegistrationsBaseQuery()
-        .where("registration_id", "=", registration.registrationId)
-        .load(pool);
-      return row ? camelCase(row) : null;
+      const { rows } = await pool.query(
+        `SELECT p.* FROM participant p
+         JOIN registration r ON r.registration_participant_id = p.participant_id
+         WHERE r.registration_id = $1`,
+        [registration.registrationId]
+      );
+      return rows[0] ? camelCase(rows[0]) : null;
     },
     variantLabel: async (
       registration: {
@@ -88,6 +96,23 @@ export default {
       return getVariantLabel(pool, productVariantId);
     },
     deleteApi: (registration: { uuid: string }) => buildUrl('deleteRegistration', { id: registration.uuid }),
+    registrationsUrl: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) => {
+      const { rows } = await pool.query(
+        `SELECT p.uuid AS product_uuid, pv.uuid AS variant_uuid, r.status
+         FROM registration r
+         JOIN product p ON p.product_id = r.registration_product_id
+         LEFT JOIN product_variant pv ON pv.product_variant_id = r.product_variant_id
+         WHERE r.registration_id = $1`,
+        [registration.registrationId]
+      );
+      const params = new URLSearchParams();
+      if (rows[0]?.product_uuid) params.set('product_uuid', rows[0].product_uuid);
+      if (rows[0]?.variant_uuid) params.set('variant_uuid', rows[0].variant_uuid);
+      // A cancelled registration is only listed with "Show cancelled" on
+      if (rows[0]?.status === 'canceled') params.set('cancelled', '1');
+      const query = params.toString();
+      return `${buildUrl('registrationGrid')}${query ? `?${query}` : ''}`;
+    },
     orderNumber: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) =>
       (await orderOf(pool, registration.registrationId))?.order_number ?? null,
     orderEditUrl: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) => {
