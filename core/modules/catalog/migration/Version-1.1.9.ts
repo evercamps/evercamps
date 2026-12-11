@@ -4,6 +4,12 @@ import { execute } from '@evershop/postgres-query-builder';
 // can show and sort by it. Counts like the storefront's bookableVariants
 // (ProductVariant.resolvers.ts): keep the two in step.
 export default async (connection: any) => {
+  // product_stock reads inventory_reservation, which the oms module creates.
+  // On an empty database catalog migrates before oms, so the function bodies
+  // are not checked against the tables now (only for this transaction); they
+  // are checked when the functions run, when every module's tables exist.
+  await execute(connection, `SET LOCAL check_function_bodies = off`);
+
   // A variant is past when the period of its dated option has ended, or -
   // without dates - when one of its options is of an earlier year
   // ("Week 1 zomer 2025").
