@@ -25,6 +25,8 @@ type Registration {
   """The order the registration comes from; null for registrations from before ADR-0010"""
   orderNumber: String
   orderEditUrl: String
+  """The registrations overview filtered on this registration's product and variant (and showing cancelled ones when it is cancelled)"""
+  registrationsUrl: String!
   """Take the registration off (ADR-0010): cancels it, or its whole order, or deletes it when it has no order"""
   takeOffApi: String!
   """What taking it off would cancel, for the confirmation"""

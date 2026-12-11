@@ -30,11 +30,11 @@ const RegistrationsQuery = `
         sku
         registrationId
         variantLabel
+        registrationsUrl
         status
         canceledAt {
           text
         }
-        editUrl
         image
         orderNumber
         orderEditUrl
@@ -284,7 +284,11 @@ export default function Registrations({
                           )}
                         </div>
                         <div className="col-span-5">
-                          <a href={p?.editUrl || ''} className="font-semibold hover:underline">
+                          <a
+                            href={p?.registrationsUrl || ''}
+                            className="font-semibold hover:underline"
+                            title="Registrations of this product and variant"
+                          >
                             {p?.name}
                           </a>
                           {cancelled && (

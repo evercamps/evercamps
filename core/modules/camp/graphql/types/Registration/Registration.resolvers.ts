@@ -96,6 +96,23 @@ export default {
       return getVariantLabel(pool, productVariantId);
     },
     deleteApi: (registration: { uuid: string }) => buildUrl('deleteRegistration', { id: registration.uuid }),
+    registrationsUrl: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) => {
+      const { rows } = await pool.query(
+        `SELECT p.uuid AS product_uuid, pv.uuid AS variant_uuid, r.status
+         FROM registration r
+         JOIN product p ON p.product_id = r.registration_product_id
+         LEFT JOIN product_variant pv ON pv.product_variant_id = r.product_variant_id
+         WHERE r.registration_id = $1`,
+        [registration.registrationId]
+      );
+      const params = new URLSearchParams();
+      if (rows[0]?.product_uuid) params.set('product_uuid', rows[0].product_uuid);
+      if (rows[0]?.variant_uuid) params.set('variant_uuid', rows[0].variant_uuid);
+      // A cancelled registration is only listed with "Show cancelled" on
+      if (rows[0]?.status === 'canceled') params.set('cancelled', '1');
+      const query = params.toString();
+      return `${buildUrl('registrationGrid')}${query ? `?${query}` : ''}`;
+    },
     orderNumber: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) =>
       (await orderOf(pool, registration.registrationId))?.order_number ?? null,
     orderEditUrl: async (registration: { registrationId: number }, _: unknown, { pool }: { pool: any }) => {
