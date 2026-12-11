@@ -219,6 +219,44 @@ function VariantPicker({
   );
 }
 
+// The only bookable variant: nothing to choose, but the customer still needs
+// to see which week they are booking.
+function SingleVariant({ variant }: { variant: BookableVariant }) {
+  return (
+    <div className="product-variant-single mt-8">
+      <div className="font-semibold mb-2">{_('Week')}</div>
+      <div className="flex justify-between items-center gap-4 border border-divider rounded p-3">
+        <span>
+          <span className="block">{variant.label}</span>
+          {variant.startDate && variant.endDate && (
+            <span className="block text-sm text-textSubdued">
+              {formatDate(variant.startDate)} – {formatDate(variant.endDate)}
+            </span>
+          )}
+        </span>
+        <span className="text-right whitespace-nowrap">
+          {variant.memberPrice && (
+            <span className="block text-sm text-textSubdued">
+              {_('Members ${price}', { price: variant.memberPrice.text })}
+            </span>
+          )}
+          {variant.soldOut ? (
+            <span className="block text-sm text-critical">{_('Sold out')}</span>
+          ) : (
+            variant.availableSeats !== null &&
+            variant.availableSeats !== undefined &&
+            variant.availableSeats <= 5 && (
+              <span className="block text-sm text-textSubdued">
+                {_('${count} places left', { count: String(variant.availableSeats) })}
+              </span>
+            )
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 interface CurrentCustomer {
   email: string;
   participants?: SavedParticipant[];
@@ -337,11 +375,7 @@ export default function ProductForm({ product, action, currentCustomer, loginUrl
           }}
         />
       )}
-      {!showPicker && selectedVariant?.memberPrice && (
-        <div className="mt-4 text-textSubdued">
-          {_('Members ${price}', { price: selectedVariant.memberPrice.text })}
-        </div>
-      )}
+      {!showPicker && selectedVariant && <SingleVariant variant={selectedVariant} />}
       <Area
         id="productSinglePageForm"
         coreComponents={[
