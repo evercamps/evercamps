@@ -65,6 +65,8 @@ export const getFilterableAttributes = async (
        JOIN attribute_option ao ON ao.attribute_option_id = v.option_id
       WHERE a.type IN ('select', 'period')
         AND a.is_filterable = TRUE
+        -- Inactive options (e.g. a past season's week) are not offered as a filter
+        AND ao.status = TRUE
       ORDER BY a.attribute_id, ao.attribute_option_id`,
     [allIds]
   );

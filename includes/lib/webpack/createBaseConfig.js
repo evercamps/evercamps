@@ -26,7 +26,10 @@ export function createBaseConfig(isServer) {
       }
     },
     {
-      test: /^[A-Z].*\.js$/,
+      // Every .js file, as on Windows before: the old /^[A-Z].*\.js$/ was
+      // tested against the absolute path, so it matched `C:\...` but never
+      // `/home/...`, and Linux builds (CI) shipped an untranslated storefront.
+      test: /\.js$/,
       exclude: {
         and: [/node_modules/],
         not: [
