@@ -11,7 +11,13 @@ import {
 } from '../services/importBatch.js';
 import { getWooCommerceSettings } from '../services/settings.js';
 import type { ImportBatchSummary, ProductImportData, WooCommerceProduct, WooCommerceVariation } from '../types.js';
-import { findCampProduct, isNewestYear, mergeProductInto, saveCampProduct } from './campProducts.js';
+import {
+  findCampProduct,
+  findProductIdBySku,
+  isNewestYear,
+  mergeProductInto,
+  saveCampProduct
+} from './campProducts.js';
 import { syncProductCategories } from './importCategories.js';
 import { resolveProductImages } from './importImages.js';
 import { syncProductVariants } from './importVariants.js';
@@ -97,6 +103,9 @@ export async function runImport(): Promise<ImportBatchSummary> {
           // Product details (description, price, images, categories) come from
           // the newest year of the camp type.
           const newest = isNewestYear(camp, year);
+          // A product that existed before the import with the same sku keeps
+          // its own texts, pictures and categories; it only gets the variations.
+          let keepDetails = camp?.keep_product_details === true;
 
           let productId: number;
           if (camp) {
@@ -105,7 +114,7 @@ export async function runImport(): Promise<ImportBatchSummary> {
             if (existing?.product_id && existing.product_id !== productId) {
               await mergeProductInto(existing.product_id, productId);
             }
-            if (newest) {
+            if (newest && !keepDetails) {
               await updateCampProduct(productId, wcProduct, data);
             }
             totalUpdated += 1;
@@ -116,13 +125,23 @@ export async function runImport(): Promise<ImportBatchSummary> {
             await updateCampProduct(productId, wcProduct, data);
             totalUpdated += 1;
           } else {
-            debug('creating product');
-            data.images = await resolveProductImages(wcProduct.id, wcProduct.images || []);
-            const product = await createProduct(data, { routeId: 'importProducts' });
-            productId = product.product_id;
-            totalCreated += 1;
+            const productWithSku = await findProductIdBySku(String(data.sku));
+            if (productWithSku) {
+              // Already in evercamps (e.g. made by hand): don't create it
+              // again (the sku is unique) and don't overwrite it.
+              debug(`Using existing product ${productWithSku} with sku "${data.sku}"; keeping its details.`);
+              productId = productWithSku;
+              keepDetails = true;
+              totalUpdated += 1;
+            } else {
+              debug('creating product');
+              data.images = await resolveProductImages(wcProduct.id, wcProduct.images || []);
+              const product = await createProduct(data, { routeId: 'importProducts' });
+              productId = product.product_id;
+              totalCreated += 1;
+            }
           }
-          await saveCampProduct(key, productId, year);
+          await saveCampProduct(key, productId, year, keepDetails);
 
           if (existing) {
             await recordUpdated(existing.woocommerce_product_map_id, productId, batchId, wcProduct.date_modified);
@@ -131,7 +150,7 @@ export async function runImport(): Promise<ImportBatchSummary> {
           }
           await recordProductYear(wcProduct.id, year);
 
-          if (newest) {
+          if (newest && !keepDetails) {
             await syncProductCategories({ product_id: productId }, wcProduct);
           }
 

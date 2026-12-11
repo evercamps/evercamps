@@ -9,6 +9,8 @@ export interface CampProduct {
   camp_key: string;
   product_id: number;
   latest_year: number | null;
+  // Existed in evercamps before the import (same sku): never overwrite its details
+  keep_product_details: boolean;
 }
 
 export async function findCampProduct(key: string): Promise<CampProduct | null> {
@@ -19,12 +21,19 @@ export async function findCampProduct(key: string): Promise<CampProduct | null> 
 export async function saveCampProduct(
   key: string,
   productId: number,
-  year: number | null
+  year: number | null,
+  // set once when the import adopts an existing product; never unset
+  keepProductDetails = false
 ): Promise<void> {
   const existing = await findCampProduct(key);
   if (!existing) {
     await insert('woocommerce_camp_product')
-      .given({ camp_key: key, product_id: productId, latest_year: year })
+      .given({
+        camp_key: key,
+        product_id: productId,
+        latest_year: year,
+        keep_product_details: keepProductDetails
+      })
       .execute(pool);
     return;
   }
@@ -33,9 +42,26 @@ export async function saveCampProduct(
       ? year
       : existing.latest_year;
   await update('woocommerce_camp_product')
-    .given({ product_id: productId, latest_year: latestYear, updated_at: new Date() })
+    .given({
+      product_id: productId,
+      latest_year: latestYear,
+      keep_product_details: existing.keep_product_details || keepProductDetails,
+      updated_at: new Date()
+    })
     .where('woocommerce_camp_product_id', '=', existing.woocommerce_camp_product_id)
     .execute(pool);
+}
+
+/**
+ * The product that already has this sku (case-insensitive), e.g. a camp made
+ * by hand in evercamps, or null.
+ */
+export async function findProductIdBySku(sku: string): Promise<number | null> {
+  const { rows } = await pool.query(
+    `SELECT product_id FROM product WHERE lower(btrim(sku)) = lower(btrim($1)) LIMIT 1`,
+    [sku]
+  );
+  return rows[0]?.product_id ?? null;
 }
 
 /** True when a WooCommerce product of `year` is the newest (or only) one of its camp type. */
