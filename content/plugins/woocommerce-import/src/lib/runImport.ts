@@ -39,6 +39,20 @@ async function updateCampProduct(
   // Keep the product's attribute group: an admin may have moved it, and the
   // group is locked once its variants use a variant attribute (ADR-0003).
   const { group_id: _groupId, ...withoutGroup } = data;
+  // The sku the import wants can belong to another product, e.g. a product
+  // made by hand that got the camp's sku after this one was imported. Then
+  // this product keeps its own sku instead of failing on PRODUCT_SKU_UNIQUE.
+  const { rows: skuOwner } = await pool.query(
+    `SELECT product_id, sku FROM product WHERE sku = $1 AND product_id <> $2 LIMIT 1`,
+    [data.sku, productId]
+  );
+  if (skuOwner[0]) {
+    debug(
+      `sku "${data.sku}" belongs to product ${skuOwner[0].product_id}; ` +
+      `product ${productId} keeps its own sku.`
+    );
+    delete (withoutGroup as Partial<ProductImportData>).sku;
+  }
   await updateProduct(uuid, withoutGroup as ProductImportData, { routeId: 'importProducts' });
 }
 

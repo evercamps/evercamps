@@ -776,6 +776,8 @@ async function createOrUpdateRegistration(
   productVariantId: number | null,
   // the order lines of the order being imported
   orderItemIds: number[],
+  // the WooCommerce order is cancelled, refunded or failed
+  orderCancelled: boolean,
   connection: PoolClient
 ): Promise<number> {
   // A registration comes from one order (GLOSSARY "Registration"). Only reuse
@@ -843,6 +845,43 @@ async function createOrUpdateRegistration(
         `without a variant were found.`
       );
     }
+  }
+
+  if (orderCancelled) {
+    // A cancelled order's registration holds no place (GLOSSARY: Cancelled
+    // registration), so it is created cancelled right away. Core's
+    // createRegistration would refuse it when the child has an active
+    // registration for the same week from another order (e.g. the order
+    // that replaced this one), and that is not a conflict.
+    const { rows } = await connection.query(
+      `INSERT INTO registration
+         (registration_participant_id, registration_product_id, product_variant_id, status, canceled_at)
+       VALUES ($1, $2, $3, 'canceled', NOW())
+       RETURNING registration_id`,
+      [participantId, productId, productVariantId]
+    );
+    return rows[0].registration_id;
+  }
+
+  // The child already holds this place through another (active) order: a
+  // double booking in WooCommerce. Say which order, instead of core's bare
+  // "Registration already exists".
+  const { rows: taken } = await connection.query(
+    `SELECT o.order_number
+     FROM registration r
+     JOIN order_item_registration oir ON oir.registration_id = r.registration_id
+     JOIN order_item oi ON oi.order_item_id = oir.order_item_id
+     JOIN "order" o ON o.order_id = oi.order_item_order_id
+     WHERE r.registration_participant_id = $1 AND r.registration_product_id = $2
+       AND r.product_variant_id IS NOT DISTINCT FROM $3 AND r.status = 'active'
+     LIMIT 1`,
+    [participantId, productId, productVariantId]
+  );
+  if (taken[0]) {
+    throw new Error(
+      `Participant ${participantId} is already registered for this product and variant ` +
+      `through order #${taken[0].order_number} (double booking in WooCommerce?)`
+    );
   }
 
   const created = await createRegistration({
@@ -1048,6 +1087,7 @@ async function importParticipantsForOrder(
         productId,
         productVariantId,
         [...orderItemIds.values()],
+        mapped.paymentStatus === 'canceled',
         connection
       );
 
