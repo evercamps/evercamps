@@ -44,6 +44,8 @@ export interface CandidateRegistration {
   productId: number;
   productName: string;
   productEditUrl?: string | null;
+  // admin participant page
+  participantEditUrl?: string | null;
   // The variant's name (its options); null when it has none
   variantLabel: string | null;
   suggestedPrice: number | null;
@@ -120,6 +122,7 @@ export interface RegistrationPreview {
   registrationId: number;
   participantId: number;
   participantName: string;
+  participantEditUrl: string | null;
   productName: string;
   productEditUrl: string | null;
   label: string;
@@ -379,6 +382,7 @@ function preview(
     registrationId: c.registrationId,
     participantId: c.participantId,
     participantName: name,
+    participantEditUrl: c.participantEditUrl ?? null,
     productName: c.productName,
     productEditUrl: c.productEditUrl ?? null,
     label: period?.label ?? c.variantLabel ?? c.productName,

@@ -31,7 +31,7 @@ export default function Notification() {
 
   return (
     <div>
-      <ToastContainer hideProgressBar autoClose={false} theme="colored" />
+      <ToastContainer hideProgressBar autoClose={10000} theme="colored" />
     </div>
   );
 }
