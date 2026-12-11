@@ -14,7 +14,7 @@ interface OrderStatistics {
   count: string | number;
 }
 
-type Period = 'daily' | 'weekly' | 'monthly';
+type Period = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 interface SalesResult {
   total: number | string;
@@ -22,8 +22,50 @@ interface SalesResult {
   time: string;
 }
 
+interface YearlyMonth {
+  time: string;
+  // this year; null for months still to come
+  total: number | null;
+  count: number | null;
+  previousTotal: number;
+  previousCount: number;
+}
+
 interface EvercampsResponse extends Response {
   $body?: SalesResult[];
+}
+
+// The months of this calendar year next to the same months of last year.
+// Cancelled orders aren't sales and are left out.
+async function loadYearly(): Promise<{ year: number; months: YearlyMonth[] }> {
+  const year = dayjs().year();
+  const currentMonth = dayjs().month() + 1;
+  const { rows } = await pool.query(
+    `SELECT extract(year FROM created_at)::int AS year,
+            extract(month FROM created_at)::int AS month,
+            COALESCE(SUM(grand_total), 0)::float AS total,
+            COUNT(order_id)::int AS count
+     FROM "order"
+     WHERE created_at >= make_date($1, 1, 1) AND created_at < make_date($1 + 2, 1, 1)
+       AND status <> 'canceled'
+     GROUP BY 1, 2`,
+    [year - 1]
+  );
+  const find = (y: number, m: number) => rows.find((r: any) => r.year === y && r.month === m);
+  const months: YearlyMonth[] = [];
+  for (let month = 1; month <= 12; month += 1) {
+    const current = find(year, month);
+    const previous = find(year - 1, month);
+    const future = month > currentMonth;
+    months.push({
+      time: dayjs(new Date(year, month - 1, 1)).format('MMM'),
+      total: future ? null : current?.total ?? 0,
+      count: future ? null : current?.count ?? 0,
+      previousTotal: previous?.total ?? 0,
+      previousCount: previous?.count ?? 0
+    });
+  }
+  return { year, months };
 }
 
 export default async (
@@ -37,6 +79,11 @@ export default async (
     const { period = 'weekly' } = request.query as {
       period?: Period;
     };
+
+    if (period === 'yearly') {
+      response.json(await loadYearly());
+      return;
+    }
 
     let i = 5;
     const result: PeriodRange[] = [];
