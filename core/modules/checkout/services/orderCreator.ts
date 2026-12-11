@@ -18,8 +18,14 @@ import { Cart } from './cart/Cart.js';
 import { validateBeforeCreateOrder } from './orderValidator.js';
 import { MEMBERSHIP_NUMBER_FIELD } from '../../camp/services/membership.js';
 import { memberPricesEnabled } from '../../camp/services/memberPricesSetting.js';
-import { answersForOrderLine, fillEmptyParticipantAnswers } from '../../camp/services/participantFields/storage.js';
-import { getParticipantFieldDefinitions } from '../../camp/services/participantFields/fieldService.js';
+import {
+  answersForOrderLine,
+  answersToReplace,
+  fillEmptyParticipantAnswers,
+  writeParticipantAnswers
+} from '../../camp/services/participantFields/storage.js';
+import { fieldsToAsk, getParticipantFieldDefinitions } from '../../camp/services/participantFields/fieldService.js';
+import { loadFieldTarget } from '../../camp/services/participantFields/target.js';
 import type { ParticipantFieldDefinition } from '../../camp/services/participantFields/definitions.js';
 import {
   findCustomerParticipant,
@@ -150,6 +156,33 @@ async function fillEmptyParticipantFields(
   await fillEmptyParticipantAnswers(connection, participantId, extraData, definitions);
 }
 
+// A storefront registration for one of the customer's own participants
+// (#244, ADR-0014) replaces the participant's answers to the fields asked for
+// this camp: an asked field left empty clears its answer, a field not asked
+// stays as it is. Within one order the last registration wins.
+async function replaceParticipantFields(
+  participantId: number,
+  extraData: Record<string, string>,
+  askedCodes: string[],
+  connection: PoolClient,
+  definitions: ParticipantFieldDefinition[]
+) {
+  await writeParticipantAnswers(connection, participantId, answersToReplace(extraData, askedCodes), definitions);
+}
+
+// Whether the participant belongs to the order's customer.
+async function isOwnParticipant(
+  connection: PoolClient,
+  participantId: number,
+  customer: OrderCustomer
+): Promise<boolean> {
+  const { rows } = await connection.query(
+    `SELECT 1 FROM participant WHERE participant_id = $1 AND customer_id = $2`,
+    [participantId, customer.customerId]
+  );
+  return rows.length > 0;
+}
+
 // Exported (with saveInventoryReservations) so the admin can append a line,
 // priced through a cart, to an open order (ADR-0010).
 export async function saveOrderItems(
@@ -163,6 +196,7 @@ export async function saveOrderItems(
   // cart is not copied to the participant (#210).
   const copyMembershipNumber = await memberPricesEnabled();
   const definitions = await getParticipantFieldDefinitions();
+  const createdByAdmin = cart.getData('created_by_admin') === true;
 
   // One line at a time: the same new child on two lines (two weeks) must
   // find the participant the first line created, not create a second one.
@@ -183,15 +217,27 @@ export async function saveOrderItems(
 
       // Same customer + same name = same participant; other fields don't
       // decide identity, they only fill empty participant fields below.
-      // The admin registers a participant it already knows (participantId).
-      let participantId = reg.participantId
-        ? Number(reg.participantId)
-        : await findCustomerParticipant(
-            connection,
-            customer,
-            reg.firstName,
-            reg.lastName
-          );
+      // The admin registers a participant it already knows (participantId);
+      // in the storefront a logged-in customer may have picked one of their
+      // own participants (#244), which is checked again here.
+      let participantId: number | null = null;
+      let ownParticipant = false;
+      if (reg.participantId) {
+        if (createdByAdmin) {
+          participantId = Number(reg.participantId);
+        } else if (await isOwnParticipant(connection, Number(reg.participantId), customer)) {
+          participantId = Number(reg.participantId);
+          ownParticipant = true;
+        }
+      }
+      if (!participantId) {
+        participantId = await findCustomerParticipant(
+          connection,
+          customer,
+          reg.firstName,
+          reg.lastName
+        );
+      }
       if (participantId) {
         await linkParticipantToCustomer(connection, participantId, customer);
       } else {
@@ -210,7 +256,20 @@ export async function saveOrderItems(
       if (!copyMembershipNumber) {
         delete participantData[MEMBERSHIP_NUMBER_FIELD];
       }
-      await fillEmptyParticipantFields(participantId, participantData, connection, definitions);
+      if (ownParticipant) {
+        const asked = await fieldsToAsk(
+          await loadFieldTarget(connection, {
+            productId: item.getData('product_id'),
+            variantId: item.getData('product_variant_id')
+          })
+        );
+        const askedCodes = asked
+          .map((field) => field.code)
+          .filter((code) => copyMembershipNumber || code !== MEMBERSHIP_NUMBER_FIELD);
+        await replaceParticipantFields(participantId, participantData, askedCodes, connection, definitions);
+      } else {
+        await fillEmptyParticipantFields(participantId, participantData, connection, definitions);
+      }
 
       const registration = await insert('registration')
         .given({

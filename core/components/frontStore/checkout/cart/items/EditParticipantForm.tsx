@@ -3,12 +3,15 @@ import Button from '@components/form/Button';
 import { Field } from '@components/form/Field';
 import React from 'react';
 import ParticipantFieldInputs from '@components/common/ParticipantFieldInputs';
+import { _ } from '../../../../../lib/locale/translate/_.js';
 import type { AskedParticipantField } from '../../../../../types/checkout';
 
 interface BaseRegistration {
   firstName: string;
   lastName: string;
   extraData?: string;
+  // One of the customer's own participants (#244): its name can't change
+  savedParticipant?: boolean;
 }
 
 interface Props<T extends BaseRegistration> {
@@ -38,37 +41,44 @@ export default function EditParticipantForm<T extends BaseRegistration>({
   };
 
   return (
-    <Card title="Enter Participant Details">
+    <Card title={_('Enter participant details')}>
       <Card.Session>
-        <label className="block mb-2 font-medium">First Name</label>
-        <div className="mb-8">
-          <Field
-            id="first_name"
-            name="first_name"
-            value={registration.firstName}
-            placeholder="Enter First Name"
-            type="text"
-            validationRules={['notEmpty']}
-            onChange={(e: any) =>
-              setRegistration?.({ ...registration, firstName: e?.target?.value ?? e })
-            }
-          />
-        </div>
-
-        <label className="block mb-2 font-medium">Last Name</label>
-        <div className="mb-2">
-          <Field
-            id="last_name"
-            name="last_name"
-            value={registration.lastName}
-            placeholder="Enter Last Name"
-            type="text"
-            validationRules={['notEmpty']}
-            onChange={(e: any) =>
-              setRegistration?.({ ...registration, lastName: e?.target?.value ?? e })
-            }
-          />
-        </div>
+        {registration.savedParticipant ? (
+          <div className="mb-2 font-medium">
+            {registration.firstName} {registration.lastName}
+          </div>
+        ) : (
+          <>
+            <div className="mb-8">
+              <Field
+                id="first_name"
+                name="first_name"
+                label={_('First name')}
+                value={registration.firstName}
+                placeholder={_('Enter first name')}
+                type="text"
+                validationRules={['notEmpty']}
+                onChange={(e: any) =>
+                  setRegistration?.({ ...registration, firstName: e?.target?.value ?? e })
+                }
+              />
+            </div>
+            <div className="mb-2">
+              <Field
+                id="last_name"
+                name="last_name"
+                label={_('Last name')}
+                value={registration.lastName}
+                placeholder={_('Enter last name')}
+                type="text"
+                validationRules={['notEmpty']}
+                onChange={(e: any) =>
+                  setRegistration?.({ ...registration, lastName: e?.target?.value ?? e })
+                }
+              />
+            </div>
+          </>
+        )}
 
         <div className="mt-6">
           <ParticipantFieldInputs
@@ -85,8 +95,8 @@ export default function EditParticipantForm<T extends BaseRegistration>({
 
       <Card.Session>
         <div className="flex justify-between gap-8">
-          <Button title="Cancel" variant="secondary" onAction={onCancel} />
-          <Button title="Save" variant="primary" isLoading={loading} onAction={onSubmit} />
+          <Button title={_('Cancel')} variant="secondary" onAction={onCancel} />
+          <Button title={_('Save')} variant="primary" isLoading={loading} onAction={onSubmit} />
         </div>
       </Card.Session>
     </Card>

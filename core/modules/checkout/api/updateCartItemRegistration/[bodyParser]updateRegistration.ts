@@ -31,7 +31,8 @@ export default async (request: Request, response: Response, next: NextFunction) 
       });
       return;
     }
-    const { firstName, lastName, extraData: rawExtraData } = request.body;
+    const { extraData: rawExtraData } = request.body;
+    let { firstName, lastName } = request.body;
     // Same checks as when the participant was added (#225): the fields asked
     // for this item's variant, required answers, type and each field's own
     // validation. Keep the format we received (a JSON string or an object).
@@ -42,9 +43,16 @@ export default async (request: Request, response: Response, next: NextFunction) 
     });
     // A hidden answer (the national number) left empty or sent back as shown
     // keeps what this registration had (#249).
-    const kept = (cartItem?.getData('registrations') || []).find(
+    const registration = (cartItem?.getData('registrations') || []).find(
       (r: Record<string, any>) => Number(r.cartItemRegistrationId) === reg_id
-    )?.extraData;
+    );
+    const kept = registration?.extraData;
+    // A registration for one of the customer's own participants keeps that
+    // participant's name (#244): another name would be another participant.
+    if (registration?.participantId) {
+      firstName = registration.firstName;
+      lastName = registration.lastName;
+    }
     const answers = await collectAnswers(rawExtraData ?? {}, target, { kept });
     const validated = Object.keys(answers).length > 0 ? answers : null;
     const extraData =

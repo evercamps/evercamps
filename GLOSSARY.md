@@ -66,8 +66,8 @@ The person who attends a camp, usually a child. A participant belongs to one cus
 _Avoid_: Child, attendee, kid, surfer
 
 **Participant field**:
-Something the organiser wants to know about a participant, such as date of birth or national number, asked when the participant is registered. Each one is not asked, optional or required. Some come with evercamps or a plugin; the organiser can add their own. Some are only asked for certain camps.
-_Avoid_: Extra field, extra data, custom field
+Something the organiser wants to know about a participant, such as date of birth or national number, asked when the participant is registered. Each one is not asked, optional or required. Some come with evercamps or a plugin; the organiser can add their own. Some are only asked for certain camps. The answers belong to the participant, not to a camp: a customer with an account who registers one of their participants again gets them filled in, and what they then enter replaces them.
+_Avoid_: Extra field, extra data, custom field, participant settings
 
 **National number**:
 The Belgian identification number of a participant or a payer, needed only for fiscal attests. Always handled as sensitive: kept no longer than needed and never shown in full except on the attests themselves.

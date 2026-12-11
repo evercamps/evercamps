@@ -158,6 +158,10 @@ type CartItemRegistration {
   firstName: String!
   lastName: String!
   extraData: String
+  """
+  For one of the customer's own participants: its name can't be changed here
+  """
+  savedParticipant: Boolean!
   editApi: String!
   removeApi: String!
 }

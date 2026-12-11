@@ -4,7 +4,7 @@ Participant fields used to be spread out: a definition offered to Camp settings,
 
 A field whose input is too specific for core, such as the child's national number, declares that its plugin draws the input. Core then places an empty slot named after the field and draws nothing there itself; the plugin fills the slot. So a complex field keeps all its logic in its plugin, and there is never a second input.
 
-Organiser fields are stored in one JSON column on the participant, keyed by field code; fields from core or plugins may keep a dedicated column (birth date, national number). Every registration keeps a copy of what was entered, and an answer only fills the participant's when that is still empty, so the organiser's edits win.
+Organiser fields are stored in one JSON column on the participant, keyed by field code; fields from core or plugins may keep a dedicated column (birth date, national number). Every registration keeps a copy of what was entered, and an answer only fills the participant's when that is still empty, so the organiser's edits win. (ADR-0014: a logged-in customer registering their own participant now replaces the answers.)
 
 ## Considered Options
 

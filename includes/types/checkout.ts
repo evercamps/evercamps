@@ -9,6 +9,8 @@ export interface CartItemRegistration {
   firstName: string;
   lastName: string;
   extraData?: string;
+  // One of the customer's own participants (#244): its name can't change
+  savedParticipant?: boolean;
   editApi: string;
   removeApi: string;
 }

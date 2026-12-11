@@ -62,6 +62,8 @@ async function addCartItem(
           {
             firstName: context.first_name,
             lastName: context.last_name,
+            // One of the logged-in customer's own participants (#244)
+            ...(context.participantId ? { participantId: context.participantId } : {}),
             ...(context.extraData !== undefined && { extraData: toJsonString(context.extraData) })
           }
         ]);

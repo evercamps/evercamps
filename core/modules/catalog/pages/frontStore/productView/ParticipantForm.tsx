@@ -6,10 +6,17 @@ import { _ } from '../../../../../lib/locale/translate/_.js';
 import ParticipantFieldInputs from '@components/common/ParticipantFieldInputs';
 import type { AskedParticipantField } from '../../../../../types/checkout';
 
-interface SavedParticipant {
-  participantId: number;
+// Who is registered (#244, ADR-0014). A logged-in customer with participants
+// picks one of them or "New participant". A saved participant is posted by
+// its uuid: the server takes the name from it, so no name fields are shown,
+// and its stored answers are filled in (a hidden one, the national number,
+// as shown). Everyone else types the name.
+
+export interface SavedParticipant {
+  uuid: string;
   firstName: string;
   lastName: string;
+  fieldAnswers?: { code: string; value: string | null }[];
 }
 
 interface Customer {
@@ -31,6 +38,16 @@ interface Props {
   fields?: AskedParticipantField[];
 }
 
+const NEW_PARTICIPANT = 'new';
+
+function storedAnswers(participant: SavedParticipant): Record<string, string> {
+  return Object.fromEntries(
+    (participant.fieldAnswers ?? [])
+      .filter((answer) => answer.value !== null && answer.value !== '')
+      .map((answer) => [answer.code, answer.value as string])
+  );
+}
+
 export default function ParticipantForm({
   firstName,
   setFirstName,
@@ -44,18 +61,25 @@ export default function ParticipantForm({
   registerUrl,
   fields = []
 }: Props) {
-  const [selectedParticipant, setSelectedParticipant] = useState<SavedParticipant | null>(null);
+  const participants = customer?.participants ?? [];
+  const canPick = participants.length > 0;
+  // '' (nothing chosen yet), a participant's uuid, or NEW_PARTICIPANT
+  const [choice, setChoice] = useState('');
   const [extraValues, setExtraValues] = useState<Record<string, string>>({});
+  const saved = participants.find((participant) => participant.uuid === choice) ?? null;
+  const showNames = !canPick || choice === NEW_PARTICIPANT;
+  const showFields = !canPick || choice !== '';
 
-  React.useEffect(() => {
-    if (selectedParticipant) {
-      setFirstName(selectedParticipant.firstName || '');
-      setLastName(selectedParticipant.lastName || '');
-    }
-  }, [selectedParticipant, setFirstName, setLastName]);
+  const choose = (value: string) => {
+    setChoice(value);
+    const participant = participants.find((p) => p.uuid === value);
+    setExtraValues(participant ? storedAnswers(participant) : {});
+    setFirstName('');
+    setLastName('');
+  };
 
   return (
-    <Card title="Enter Participant Details">
+    <Card title={_('Enter participant details')}>
       <Card.Session>
         {!customer && (
           <div className="mb-4">
@@ -75,70 +99,78 @@ export default function ParticipantForm({
             </a>
           </div>
         )}
-        {customer && customer.participants && customer.participants.length > 0 && (
+        {canPick && (
           <div className="mb-4">
             <Field
-              id="participant"
-              name="participant"
+              id="participant_choice"
+              name="participant_choice"
               type="select"
-              label={_('Select a Saved Participant')}
-              value={selectedParticipant ? selectedParticipant.participantId : ''}
+              label={_('Who are you registering?')}
+              value={choice}
               placeholder={_('Choose a participant')}
               disableDefaultOption={false}
-              options={customer.participants.map((p) => ({
-                text: `${p.firstName} ${p.lastName}`,
-                value: p.participantId
-              }))}
+              validationRules={['notEmpty']}
+              options={[
+                ...participants.map((p) => ({ text: `${p.firstName} ${p.lastName}`, value: p.uuid })),
+                { text: _('New participant'), value: NEW_PARTICIPANT }
+              ]}
               onChange={(newValue: unknown) => {
-                const participant = customer.participants!.find(
-                  (p) => p.participantId.toString() === String(newValue)
-                );
-                setSelectedParticipant(participant ?? null);
-                if (participant) {
-                  setFirstName(participant.firstName);
-                  setLastName(participant.lastName);
-                }
+                const value =
+                  newValue && typeof newValue === 'object' && 'target' in (newValue as any)
+                    ? String((newValue as any).target?.value ?? '')
+                    : String(newValue ?? '');
+                choose(value);
               }}
             />
           </div>
         )}
-        <label className="block mb-2 font-medium">First Name</label>
-        <div className="mb-8">
-          <Field
-            id="first_name"
-            name="first_name"
-            value={firstName}
-            placeholder="Enter First Name"
-            type="text"
-            validationRules={['notEmpty']}
-            onChange={(e: any) => setFirstName(e?.target?.value ?? e)}
-          />
-        </div>
-        <label className="block mb-2 font-medium">Last Name</label>
-        <div className="mb-2">
-          <Field
-            id="last_name"
-            name="last_name"
-            value={lastName}
-            placeholder="Enter Last Name"
-            type="text"
-            validationRules={['notEmpty']}
-            onChange={(e: any) => setLastName(e?.target?.value ?? e)}
-          />
-        </div>
-        <div className="mt-6">
-          <ParticipantFieldInputs
-            fields={fields}
-            values={extraValues}
-            screen="productPage"
-            onChange={(code, value) => setExtraValues((prev) => ({ ...prev, [code]: value }))}
-          />
-        </div>
+        {saved && <input type="hidden" name="participant_uuid" value={saved.uuid} />}
+        {showNames && (
+          <>
+            <div className="mb-8">
+              <Field
+                id="first_name"
+                name="first_name"
+                label={_('First name')}
+                value={firstName}
+                placeholder={_('Enter first name')}
+                type="text"
+                validationRules={['notEmpty']}
+                onChange={(e: any) => setFirstName(e?.target?.value ?? e)}
+              />
+            </div>
+            <div className="mb-2">
+              <Field
+                id="last_name"
+                name="last_name"
+                label={_('Last name')}
+                value={lastName}
+                placeholder={_('Enter last name')}
+                type="text"
+                validationRules={['notEmpty']}
+                onChange={(e: any) => setLastName(e?.target?.value ?? e)}
+              />
+            </div>
+          </>
+        )}
+        {showFields && (
+          <div className="mt-6">
+            <ParticipantFieldInputs
+              // A new set of inputs per participant, so each starts from
+              // that participant's answers
+              key={choice}
+              fields={fields}
+              values={extraValues}
+              screen="productPage"
+              onChange={(code, value) => setExtraValues((prev) => ({ ...prev, [code]: value }))}
+            />
+          </div>
+        )}
       </Card.Session>
       <Card.Session>
         <div className="flex justify-between gap-8">
-          <Button title="Cancel" variant="secondary" onAction={onCancel} />
-          <Button title="Add To Cart" variant="primary" isLoading={loading} onAction={onSubmit} />
+          <Button title={_('Cancel')} variant="secondary" onAction={onCancel} />
+          <Button title={_('Add to cart')} variant="primary" isLoading={loading} onAction={onSubmit} />
         </div>
       </Card.Session>
     </Card>
