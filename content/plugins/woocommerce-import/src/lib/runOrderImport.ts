@@ -305,6 +305,31 @@ async function compensateStockTrigger(
 // creating a real (and otherwise unused) cart/cart_item row per order.
 const PLACEHOLDER_CART_ID = 0;
 
+// An order with only camp products (manage_registrations) has nothing to ship,
+// like a native checkout order (orderCreator): shipment "not_required", so a
+// paid one is Completed instead of staying Processing. A cancelled order
+// keeps its cancelled shipment status.
+async function markNoShipmentForCampOrder(
+  mapped: OrderImportData,
+  productIds: (number | null)[],
+  connection: PoolClient
+): Promise<void> {
+  if (mapped.shipmentStatus === 'canceled' || productIds.length === 0) {
+    return;
+  }
+  if (productIds.some((id) => id === null)) {
+    return;
+  }
+  const { rows } = await connection.query(
+    `SELECT count(*)::int AS camps FROM product
+     WHERE product_id = ANY($1) AND manage_registrations = TRUE`,
+    [[...new Set(productIds)]]
+  );
+  if (rows[0].camps === new Set(productIds).size) {
+    mapped.shipmentStatus = 'not_required';
+  }
+}
+
 async function createOrder(
   mapped: OrderImportData,
   resolvedItems: { item: OrderItemImportData; productId: number | null; productVariantId: number | null; }[],
@@ -469,6 +494,16 @@ export async function runOrderImport(): Promise<ImportBatchSummary> {
             );
             await cancelRegistrationsOfCancelledOrder(mapped, existing.order_id, connection);
 
+            const { rows: lines } = await connection.query(
+              `SELECT product_id FROM order_item WHERE order_item_order_id = $1`,
+              [existing.order_id]
+            );
+            await markNoShipmentForCampOrder(
+              mapped,
+              lines.map((line: { product_id: number | null }) => line.product_id),
+              connection
+            );
+
             const status = resolveOrderStatus(
               mapped.paymentStatus,
               mapped.shipmentStatus
@@ -536,6 +571,12 @@ export async function runOrderImport(): Promise<ImportBatchSummary> {
           await importCustomerNationalNumber(wcOrder, customerId);
 
           await startTransaction(connection);
+
+          await markNoShipmentForCampOrder(
+            mapped,
+            resolvedItems.map((r) => r.productId),
+            connection
+          );
 
           // Order (and its order_items) first, so each registration can be
           // linked to the order line it was paid on.
