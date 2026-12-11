@@ -41,6 +41,18 @@ export default async function registerDefaultRegistrationCollectionFilters(this:
       }
     },
     {
+      // "Show cancelled" (cancelled=1): the resolvers then leave cancelled
+      // registrations in (see showsCancelled). Recorded here so the grid
+      // knows the checkbox is on; the export ignores it (#228).
+      key: 'cancelled',
+      operation: ['eq'],
+      callback: (_query: any, operation: string, value: string, currentFilters: any[]) => {
+        if (value === '1') {
+          currentFilters.push({ key: 'cancelled', operation, value });
+        }
+      }
+    },
+    {
       key: 'variant_uuid',
       operation: ['eq'],
       callback: (query: any, operation: string, value: string, currentFilters: any[]) => {

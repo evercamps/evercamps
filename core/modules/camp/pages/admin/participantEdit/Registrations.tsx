@@ -1,4 +1,5 @@
 import { Card } from '@components/admin/cms/Card';
+import { ShowCancelledToggle } from '@components/admin/camp/registration/ShowCancelledToggle';
 import { useModal } from '@components/modal/useModal';
 import React from 'react';
 import {
@@ -29,6 +30,10 @@ const RegistrationsQuery = `
         sku
         registrationId
         variantLabel
+        status
+        canceledAt {
+          text
+        }
         editUrl
         image
         orderNumber
@@ -61,6 +66,8 @@ export default function Registrations({
 }: Props) {
   const [keyword, setKeyword] = React.useState('');
   const [page, setPage] = React.useState(1);
+  // "Show cancelled": off every time the page opens (GLOSSARY: Cancelled registration)
+  const [showCancelled, setShowCancelled] = React.useState(false);
   const [removing, setRemoving] = React.useState<string[]>([]);
   const [notCancellable, setNotCancellable] = React.useState<NotCancellableOrder[]>([]);
   const modal = useModal();
@@ -68,16 +75,12 @@ export default function Registrations({
   const [result, reexecuteQuery] = useQuery({
     query: RegistrationsQuery,
     variables: {
-      filters: !keyword
-        ? [
-            { key: 'page', operation: 'eq', value: page.toString() },
-            { key: 'limit', operation: 'eq', value: '10' }
-          ]
-        : [
-            { key: 'page', operation: 'eq', value: page.toString() },
-            { key: 'limit', operation: 'eq', value: '10' },
-            { key: 'keyword', operation: 'eq', value: keyword }
-          ],
+      filters: [
+        { key: 'page', operation: 'eq', value: page.toString() },
+        { key: 'limit', operation: 'eq', value: '10' },
+        ...(keyword ? [{ key: 'keyword', operation: 'eq', value: keyword }] : []),
+        ...(showCancelled ? [{ key: 'cancelled', operation: 'eq', value: '1' }] : [])
+      ],
       participantUuid: participant.uuid
     },
     pause: true
@@ -105,7 +108,7 @@ export default function Registrations({
       return;
     }
     reexecuteQuery({ requestPolicy: 'network-only' });
-  }, [page]);
+  }, [page, showCancelled]);
 
   // The bin (ADR-0010): preview, confirmation naming every registration that
   // is cancelled with it, then cancel. A paid order is not cancelled here:
@@ -189,12 +192,22 @@ export default function Registrations({
         <Card.Session>
           <div>
             <NotCancellableNotice orders={notCancellable} onClose={() => setNotCancellable([])} />
-            <div className="border rounded border-divider mb-8">
-              <input
-                type="text"
-                value={keyword}
-                placeholder="Search registrations"
-                onChange={(e) => setKeyword(e.target.value)}
+            <div className="flex items-center gap-8 mb-8">
+              <div className="border rounded border-divider flex-grow">
+                <input
+                  type="text"
+                  value={keyword}
+                  placeholder="Search registrations"
+                  onChange={(e) => setKeyword(e.target.value)}
+                />
+              </div>
+              <ShowCancelledToggle
+                name="participantShowCancelled"
+                checked={showCancelled}
+                onChange={(checked) => {
+                  setPage(1);
+                  setShowCancelled(checked);
+                }}
               />
             </div>
             {data && (
@@ -240,10 +253,14 @@ export default function Registrations({
                 <div className="divide-y">
                   {data.participant.registrations.items.map((r: any) => {
                     const p = r;
+                    // A cancelled registration is read-only: no Cancel
+                    const cancelled = r.status === 'canceled';
                     return (
                       <div
                         key={r.registrationId}
-                        className="grid grid-cols-8 gap-8 py-4 border-divider items-center"
+                        className={`grid grid-cols-8 gap-8 py-4 border-divider items-center${
+                          cancelled ? ' text-textSubdued' : ''
+                        }`}
                       >
                         <div className="grid-thumbnail text-border border border-divider p-3 rounded flex justify-center col-span-1">
                           {p?.image ? (
@@ -270,6 +287,11 @@ export default function Registrations({
                           <a href={p?.editUrl || ''} className="font-semibold hover:underline">
                             {p?.name}
                           </a>
+                          {cancelled && (
+                            <span className="ml-2 text-xs border border-critical text-critical rounded px-1 whitespace-nowrap">
+                              Cancelled{p?.canceledAt?.text ? ` ${p.canceledAt.text}` : ''}
+                            </span>
+                          )}
                           <div>
                             {p?.sku}
                             {p?.variantLabel && (
@@ -288,6 +310,7 @@ export default function Registrations({
                           </div>
                         </div>
                         <div className="col-span-2 text-right">
+                          {!cancelled && (
                           <a
                             href="#"
                             title="Cancel this registration"
@@ -300,6 +323,7 @@ export default function Registrations({
                           >
                             Cancel
                           </a>
+                          )}
                         </div>
                       </div>
                     );

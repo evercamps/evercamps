@@ -7,6 +7,15 @@ import { getValue } from '../../../lib/util/registry.js';
 const PAGINATION_FILTER_KEYS = new Set(['page', 'limit', 'od', '*']);
 
 /**
+ * Whether the filters ask for cancelled registrations too ("Show cancelled").
+ * Without it, only registrations that hold a place are listed (GLOSSARY:
+ * Cancelled registration).
+ */
+export function showsCancelled(filters: any[] = []): boolean {
+  return filters.some((f) => f?.key === 'cancelled' && String(f?.value) === '1');
+}
+
+/**
  * Applies the registration grid's filters (the registrationCollectionFilters
  * value: keyword, name, product, variant, plus pagination) to a registrations
  * query and returns the filters that were applied. With `paginate: false` the

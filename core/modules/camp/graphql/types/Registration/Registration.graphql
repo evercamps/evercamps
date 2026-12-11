@@ -18,7 +18,10 @@ type Registration {
   variantSku: String
   variantPrice: Price
   deleteApi: String!
+  """'active', or 'canceled' for a cancelled registration"""
   status: String
+  """When it was cancelled; null while it holds a place"""
+  canceledAt: Date
   """The order the registration comes from; null for registrations from before ADR-0010"""
   orderNumber: String
   orderEditUrl: String

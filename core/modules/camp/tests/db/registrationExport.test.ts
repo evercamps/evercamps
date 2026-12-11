@@ -324,6 +324,19 @@ describeDb('registrations export (#228)', () => {
       ]);
     });
 
+    it('leaves cancelled registrations out, also while the grid shows them', async () => {
+      const camp = await createCamp();
+      const emma = await createParticipant('Emma', null);
+      const active = await createRegistration(emma, camp, camp.week1);
+      await createRegistration(emma, camp, camp.week2, 'canceled');
+
+      const result = await getExportRows(connection, {
+        keys: ['registration.id'],
+        filters: [...byProduct(camp), { key: 'cancelled', operation: 'eq', value: '1' }]
+      });
+      expect(result.rows).toEqual([[active]]);
+    });
+
     it('respects the product, variant, keyword and name filters', async () => {
       const camp = await createCamp();
       const other = await createCamp();

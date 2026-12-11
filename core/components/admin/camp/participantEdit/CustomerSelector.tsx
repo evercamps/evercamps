@@ -12,7 +12,7 @@ const CustomerSearchQuery = `
     customers(filters: $filters) {
       items {
         customerId
-        name
+        fullName
         email
       }
       total
@@ -22,7 +22,7 @@ const CustomerSearchQuery = `
 
 interface Customer {
   customerId: number;
-  name: string;
+  fullName: string;
   email: string;
 }
 
@@ -136,7 +136,7 @@ function CustomerSelector({ onSelect, onUnSelect, selectedChecker, closeModal, d
                     className="grid grid-cols-8 gap-8 py-4 border-divider items-center"
                   >
                     <div className="col-span-6">
-                      <h3>{customer.name}</h3>
+                      <h3>{customer.fullName}</h3>
                       <p>{customer.email}</p>
                     </div>
                     <div className="col-span-2 text-right">

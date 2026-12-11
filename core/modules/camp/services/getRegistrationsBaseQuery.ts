@@ -9,6 +9,8 @@ export const getRegistrationsBaseQuery = (): SelectQuery => {
     'registration.registration_product_id',
     'registration.product_variant_id',
     'registration.created_at',
+    'registration.status',
+    'registration.canceled_at',
     'product.product_id',
     'product.sku',
     'product_description.name',

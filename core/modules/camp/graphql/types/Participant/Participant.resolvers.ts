@@ -3,7 +3,7 @@ import { camelCase } from '../../../../../lib/util/camelCase.js';
 import { getParticipantsBaseQuery } from '../../../services/getParticipantsBaseQuery.js';
 import { getRegistrationsByParticipantBaseQuery } from '../../../services/getRegistrationsByParticipantBaseQuery.js';
 import { ParticipantCollection } from '../../../services/ParticipantCollection.js';
-import { RegistrationCollection } from '../../../services/RegistrationCollection.js';
+import { RegistrationCollection, showsCancelled } from '../../../services/RegistrationCollection.js';
 import { select } from '@evershop/postgres-query-builder';
 
 export default {
@@ -32,8 +32,11 @@ export default {
       const query = await getRegistrationsByParticipantBaseQuery(
         participant.participantId
       );
-      // Cancelled registrations don't hold a place (GLOSSARY).
-      query.andWhere('registration.status', '=', 'active');
+      // Cancelled registrations don't hold a place (GLOSSARY): left out
+      // unless "Show cancelled" is on.
+      if (!showsCancelled(filters)) {
+        query.andWhere('registration.status', '=', 'active');
+      }
       const root = new RegistrationCollection(query);
       await root.init(filters, !!user);
       return root;
