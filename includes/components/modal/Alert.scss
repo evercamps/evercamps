@@ -63,6 +63,15 @@
       right: 1.5rem;
     }
   }
+  // Below 520px the 50rem minimum would push the modal off the screen:
+  // fill the screen width instead, with a small margin on both sides.
+  @media (max-width: 520px) {
+    .modal {
+      min-width: 0;
+      max-width: none;
+      width: calc(100vw - 2rem);
+    }
+  }
 }
 @-webkit-keyframes fadeIn {
   0% {
