@@ -25,7 +25,8 @@ interface Address {
 }
 
 interface Order {
-  customerFullName: string;
+  customerFullName: string | null;
+  customerName?: string | null;
   customerEmail: string;
   customerUrl?: string;
   shippingAddress?: Address | null;
@@ -41,10 +42,18 @@ export default function Customer({
     shippingAddress,
     billingAddress,
     customerFullName,
+    customerName,
     customerEmail,
     customerUrl
   }
 }: CustomerProps) {
+  // The customer the order belongs to, by their current name (ADR-0007); the
+  // name typed at this checkout is shown too when it is different
+  const linkText = customerName || customerFullName || billingAddress?.fullName || customerEmail;
+  const same = (a?: string | null, b?: string | null) =>
+    (a ?? '').trim().toLowerCase().replace(/\s+/g, ' ') ===
+    (b ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const orderNameDiffers = !!customerName && !!customerFullName && !same(customerName, customerFullName);
   return (
     <Card title="Customer">
       <Card.Session>
@@ -53,13 +62,18 @@ export default function Customer({
             href={customerUrl}
             className="text-interactive hover:underline block"
           >
-            {customerFullName}
+            {linkText}
           </a>
         )}
 
-        {!customerUrl && (
-          <span>{customerEmail} (Guest Checkout)</span>
+        {customerUrl && orderNameDiffers && (
+          <div className="border-2 border-warning rounded p-2 mt-2">
+            Name on this order: {customerFullName}
+          </div>
         )}
+
+        {/* Orders from before every order had a customer (ADR-0007) */}
+        {!customerUrl && <span>{customerEmail} (no customer)</span>}
       </Card.Session>
 
       <Card.Session title="Contact information">
@@ -111,6 +125,7 @@ export const query = `
   query Query {
     order(uuid: getContextValue("orderId")) {
       customerFullName
+      customerName
       customerEmail
       customerUrl
       shippingAddress {

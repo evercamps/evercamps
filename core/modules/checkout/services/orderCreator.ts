@@ -44,6 +44,33 @@ async function disableCart(cartId: number, connection: PoolClient) {
   return cart;
 }
 
+function cleanName(value: unknown): string | null {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return text === '' ? null : text;
+}
+
+/**
+ * The customer name stored on the order: the billing name typed at checkout,
+ * otherwise the cart's name (a logged-in customer, an admin order), otherwise
+ * the customer's own name.
+ */
+async function orderCustomerName(
+  billingName: string | null,
+  cart: Cart,
+  customer: OrderCustomer | undefined,
+  connection: PoolClient
+): Promise<string | null> {
+  if (billingName) return billingName;
+  const cartName = cleanName(cart.getData('customer_full_name'));
+  if (cartName) return cartName;
+  if (!customer) return null;
+  const row = await select('full_name')
+    .from('customer')
+    .where('customer_id', '=', customer.customerId)
+    .load(connection, false);
+  return cleanName(row?.full_name);
+}
+
 async function saveOrder(
   cart: Cart,
   connection: PoolClient,
@@ -87,12 +114,14 @@ async function saveOrder(
   // Save the billing address. An order the organiser creates in the admin
   // may have none (ADR-0010).
   let billAddrId = null;
+  let billingName: string | null = null;
   if (cart.getData('billing_address_id')) {
     const cartBillingAddress = await select()
       .from('cart_address')
       .where('cart_address_id', '=', cart.getData('billing_address_id'))
       .load(connection);
     delete cartBillingAddress.uuid;
+    billingName = cleanName(cartBillingAddress.full_name);
     const billAddr = await insert('order_address')
       .given(cartBillingAddress)
       .execute(connection);
@@ -120,6 +149,9 @@ async function saveOrder(
       ...cart.exportData(),
       // Every order has a customer (#222), also when booked without an account.
       customer_id: customer ? customer.customerId : cart.getData('customer_id'),
+      // The name typed at checkout (the billing name), so a guest order has a
+      // name too; the admin shows it when it differs from the customer's
+      customer_full_name: await orderCustomerName(billingName, cart, customer, connection),
       uuid: uuidv4().replace(/-/g, ''),
       order_number:
         10000 + parseInt(previous[0] ? previous[0].order_id : 0, 10) + 1,
