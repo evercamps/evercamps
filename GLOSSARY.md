@@ -111,7 +111,7 @@ An order that was never paid and owes nothing, because the payment was abandoned
 _Avoid_: Closed order, void order
 
 **Refund**:
-Money paid back on a completed order, in part or in full. It changes neither the order's status nor its registrations.
+Money paid back on a completed order, in part or in full. It changes neither the order's status nor its registrations. It is never more than what is left: what was paid minus earlier refunds. A refund through a payment provider that confirms it later, such as Mollie, is pending until then and pays nothing back yet. An admin order is refunded outside the app, in cash or by bank transfer, and the refund is only recorded.
 
 **Membership**:
 A participant's membership of the organiser's club for one calendar year, shown by the membership number the customer enters when registering the participant. The organiser checks it.

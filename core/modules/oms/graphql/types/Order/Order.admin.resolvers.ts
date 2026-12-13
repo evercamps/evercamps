@@ -2,12 +2,14 @@ import { select } from '@evershop/postgres-query-builder';
 import { buildUrl } from '../../../../../lib/router/buildUrl.js';
 import { getOrdersBaseQuery } from '../../../services/getOrdersBaseQuery.js';
 import { Filter, OrderCollection } from '../../../services/OrderCollection.js';
+import { loadRefundSummary } from '../../../services/refunds.js';
 
 interface OrderResolverContext {
   pool: any;
 }
 
 interface OrderParent {
+  orderId: number;
   uuid: string;
   customerId?: number;
 }
@@ -59,6 +61,23 @@ export default {
 
     cancelApi: ({ uuid }: OrderParent): string =>
       buildUrl('cancelOrder', { id: uuid }),
+
+    refundApi: ({ uuid }: OrderParent): string =>
+      buildUrl('refundOrder', { id: uuid }),
+
+    refunds: async ({ orderId }: OrderParent, _: unknown, { pool }: OrderResolverContext) =>
+      (await loadRefundSummary(orderId, pool)).refunds,
+
+    refundPending: async ({ orderId }: OrderParent, _: unknown, { pool }: OrderResolverContext) =>
+      (await loadRefundSummary(orderId, pool)).pending > 0,
+
+    refundableAmount: async ({ orderId }: OrderParent, _: unknown, { pool }: OrderResolverContext) =>
+      (await loadRefundSummary(orderId, pool)).remaining,
+
+    netPaid: async ({ orderId }: OrderParent, _: unknown, { pool }: OrderResolverContext) => {
+      const summary = await loadRefundSummary(orderId, pool);
+      return summary.refunds.some((r) => r.status === 'confirmed') ? summary.netPaid : null;
+    },
 
     customerUrl: async (
       { customerId }: OrderParent,

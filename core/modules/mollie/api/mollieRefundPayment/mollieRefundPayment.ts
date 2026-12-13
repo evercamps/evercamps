@@ -14,6 +14,13 @@ import {
   INTERNAL_SERVER_ERROR
 } from '../../../../lib/util/httpStatus.js';
 import { getMollieApiKey } from '../../services/getMollieApiKey.js';
+import {
+  assertRefundable,
+  loadRefundSummary,
+  parseRefundAmount,
+  recordRefund,
+  RefundError
+} from '../../../oms/services/refunds.js';
 import { createMollieClient } from '@mollie/api-client';
 import type { EvercampsRequest } from '../../../../types/request.js';
 import type { EvercampsResponse } from '../../../../types/response.js';
@@ -24,12 +31,14 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
   try {
     await startTransaction(connection);
 
-    const { order_id, amount } = request.body as { order_id: number; amount: number };
+    const { order_id } = request.body as { order_id: number; amount: unknown };
 
-    const order = await select()
-      .from('order')
-      .where('order_id', '=', order_id)
-      .load(connection);
+    // Locked, so two refunds at once can't both pass the remainder check
+    const { rows: orders } = await connection.query(
+      `SELECT * FROM "order" WHERE order_id = $1 FOR UPDATE`,
+      [Number(order_id)]
+    );
+    const order = orders[0];
 
     if (!order || order.payment_method !== 'mollie') {
       response.status(INVALID_PAYLOAD);
@@ -39,6 +48,18 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
           message: 'Invalid order'
         }
       });
+      await rollback(connection);
+      return;
+    }
+
+    // A refund can't be more than what is left, pending refunds included (#272)
+    const amount = parseRefundAmount((request.body as { amount: unknown }).amount);
+    try {
+      assertRefundable(order, await loadRefundSummary(order.order_id, connection), amount);
+    } catch (e) {
+      if (!(e instanceof RefundError)) throw e;
+      response.status(INVALID_PAYLOAD);
+      response.json({ error: { status: INVALID_PAYLOAD, message: e.message } });
       await rollback(connection);
       return;
     }
@@ -81,7 +102,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
     debug(`We want to refund amount: ${new Intl.NumberFormat('en-US', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
-    }).format(amount)}`);
+    }).format(amount!)}`);
 
     const refund = await mollieClient.paymentRefunds.create({
       paymentId: paymentTransaction.transaction_id,
@@ -89,7 +110,7 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
         value: new Intl.NumberFormat('en-US', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2
-        }).format(amount),
+        }).format(amount!),
         currency: order.currency
       },
       metadata: {
@@ -97,18 +118,16 @@ export default async (request: EvercampsRequest, response: EvercampsResponse, ne
       }
     });
 
-    await insert('payment_transaction')
-      .given({
-        payment_transaction_order_id: order.order_id,
-        transaction_id: refund.id,
-        parent_transaction_id: paymentTransaction.transaction_id,
-        amount: amount,
-        currency: order.currency,
-        payment_action: 'refund',
-        transaction_type: 'online',
-        additional_information: JSON.stringify(refund)
-      })
-      .execute(connection);
+    // Pending until Mollie's webhook confirms it (#272)
+    await recordRefund(connection, {
+      orderId: order.order_id,
+      amount: amount!,
+      status: 'pending',
+      transactionType: 'online',
+      transactionId: refund.id,
+      parentTransactionId: paymentTransaction.transaction_id,
+      additionalInformation: JSON.stringify(refund)
+    });
 
     await insert('order_activity')
       .given({

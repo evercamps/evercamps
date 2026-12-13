@@ -1,23 +1,15 @@
+import { RefundButton } from '@components/admin/oms/orderEdit/payment/RefundButton';
 import React from 'react';
-import { Card } from '@components/admin/cms/Card';
-import Button from '@components/form/Button';
-import { Field } from '@components/form/Field';
-import { Form } from '@components/form/Form';
-import { useAlertContext } from '@components/modal/Alert';
-import RenderIfTrue from '@components/RenderIfTrue';
-import { toast } from 'react-toastify';
 import { MolliePaymentStatus } from '../../../types/molliePaymentStatus';
-
-interface GrandTotal {
-  value: number;
-  currency: string;
-}
 
 interface RefundOrder {
   paymentStatus: MolliePaymentStatus;
   orderId: string;
   paymentMethod: string;
-  grandTotal: GrandTotal;
+  currency: string;
+  refundableAmount: {
+    value: number;
+  };
 }
 
 interface MollieRefundButtonProps {
@@ -25,95 +17,25 @@ interface MollieRefundButtonProps {
   order: RefundOrder;
 }
 
+// Mollie confirms a refund later, through its webhook: until then the refund
+// is pending on the order (#272).
 export default function MollieRefundButton({
   refundAPI,
-  order: { paymentStatus, orderId, paymentMethod, grandTotal }
+  order: { paymentStatus, orderId, paymentMethod, currency, refundableAmount }
 }: MollieRefundButtonProps) {
-  const { openAlert, closeAlert, dispatchAlert } = useAlertContext();
+  if (paymentMethod !== 'mollie' || !['paid', 'partial_refunded'].includes(paymentStatus.code)) {
+    return null;
+  }
   return (
-    <RenderIfTrue
-      condition={
-        paymentMethod === 'mollie' &&
-        ['paid', 'partial_refunded'].includes(paymentStatus.code)
+    <RefundButton
+      formId="mollieRefund"
+      api={refundAPI}
+      orderId={orderId}
+      refundable={{ value: refundableAmount.value, currency }}
+      successMessage={() =>
+        'Refund requested. The order status will update once Mollie confirms it.'
       }
-    >
-      <Card.Session>
-        <div className="flex justify-end">
-          <Button
-            title="Refund"
-            variant="secondary"
-            onAction={() => {
-              openAlert({
-                heading: 'Refund',
-                content: (
-                  <div>
-                    <Form
-                      id="mollieRefund"
-                      method="POST"
-                      action={refundAPI}
-                      submitBtn={false}
-                      isJSON
-                      onSuccess={(responseJson: unknown) => {
-                        const result = responseJson as { error?: { message: string } };
-                        if (result.error) {
-                          toast.error(result.error.message);
-                          dispatchAlert({
-                            type: 'update',
-                            payload: { secondaryAction: { isLoading: false } }
-                          });
-                        } else {
-                          window.location.reload();
-                        }
-                      }}
-                      onValidationError={() => {
-                        dispatchAlert({
-                          type: 'update',
-                          payload: { secondaryAction: { isLoading: false } }
-                        });
-                      }}
-                    >
-                      <div>
-                        <Field
-                          type="text"
-                          name="amount"
-                          label="Refund amount"
-                          placeholder="Refund amount"
-                          value={grandTotal.value}
-                          validationRules={['notEmpty']}
-                          suffix={grandTotal.currency}
-                        />
-                      </div>
-                      <input type="hidden" name="order_id" value={orderId} />
-                    </Form>
-                  </div>
-                ),
-                primaryAction: {
-                  title: 'Cancel',
-                  onAction: closeAlert,
-                  variant: ''
-                },
-                secondaryAction: {
-                  title: 'Refund',
-                  onAction: () => {
-                    dispatchAlert({
-                      type: 'update',
-                      payload: { secondaryAction: { isLoading: true } }
-                    });
-                    document
-                      .getElementById('mollieRefund')
-                      ?.dispatchEvent(
-                        new Event('submit', { cancelable: true, bubbles: true })
-                      );
-                  },
-                  variant: 'primary',
-                  isLoading: false
-                }
-              });
-            }}
-          />
-        </div>
-      </Card.Session>
-    </RenderIfTrue>
+    />
   );
 }
 
@@ -127,9 +49,9 @@ export const query = `
     refundAPI: url(routeId: "mollieRefundPayment")
     order(uuid: getContextValue("orderId")) {
       orderId
-      grandTotal {
+      currency
+      refundableAmount {
         value
-        currency
       }
       paymentStatus {
         code

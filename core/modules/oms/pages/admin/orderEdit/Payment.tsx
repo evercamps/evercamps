@@ -1,10 +1,12 @@
 import { Card } from '@components/admin/cms/Card';
 import { Discount } from '@components/admin/oms/orderEdit/payment/Discount';
+import { type OrderRefund, Refunds } from '@components/admin/oms/orderEdit/payment/Refunds';
 import { Shipping } from '@components/admin/oms/orderEdit/payment/Shipping';
 import { SubTotal } from '@components/admin/oms/orderEdit/payment/SubTotal';
 import { Tax } from '@components/admin/oms/orderEdit/payment/Tax';
 import { Total } from '@components/admin/oms/orderEdit/payment/Total';
 import Area from '@components/Area';
+import Badge from '@components/Badge';
 import { Circle, type CircleVariant } from '@components/Circle';
 import React from 'react';
 import './Payment.scss';
@@ -33,6 +35,9 @@ interface Order {
   shippingFeeInclTax: Money;
   currency: string;
   paymentStatus: PaymentStatus;
+  refunds: OrderRefund[];
+  refundPending: boolean;
+  netPaid?: Money | null;
 }
 
 interface OrderSummaryProps {
@@ -52,7 +57,10 @@ export default function OrderSummary({
     subTotal,
     shippingFeeInclTax,
     currency,
-    paymentStatus
+    paymentStatus,
+    refunds,
+    refundPending,
+    netPaid
   }
 }: OrderSummaryProps) {
   return (
@@ -65,6 +73,11 @@ export default function OrderSummary({
               paymentMethodName || 'Unknown'
             }`}
           </span>
+          {refundPending && (
+            <span className="self-center">
+              <Badge title="Refund pending" variant="attention" progress="incomplete" />
+            </span>
+          )}
         </div>
       }
     >
@@ -117,6 +130,11 @@ export default function OrderSummary({
                 total: grandTotal.text
               },
               sortOrder: 30
+            },
+            {
+              component: { default: Refunds },
+              props: { refunds, netPaid },
+              sortOrder: 40
             }
           ]}
         />
@@ -162,6 +180,17 @@ export const query = `
         badge
         progress
         name
+      }
+      refunds {
+        amount {
+          text(currency: getContextValue("orderCurrency"))
+        }
+        status
+        note
+      }
+      refundPending
+      netPaid {
+        text(currency: getContextValue("orderCurrency"))
       }
     }
   }
