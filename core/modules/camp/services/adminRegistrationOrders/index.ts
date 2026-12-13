@@ -11,6 +11,8 @@ export {
 export {
   previewTakeRegistrationOff,
   takeRegistrationOff,
+  takeOffModeFor,
+  type Cancellation,
   type TakeOffMode,
   type TakeOffPlan
 } from './takeRegistrationOff.js';

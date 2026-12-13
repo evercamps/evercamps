@@ -1,5 +1,7 @@
 extend type Order {
   customerUrl: String
+  "The name of the customer the order belongs to, as it is now"
+  customerName: String
   editUrl: String!
   createShipmentApi: String!
   cancelApi: String!

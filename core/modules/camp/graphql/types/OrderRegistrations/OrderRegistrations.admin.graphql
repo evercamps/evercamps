@@ -1,0 +1,36 @@
+extend type OrderItemRegistration {
+  "Why it was cancelled, e.g. \"Illness\" or \"Order cancelled\"; null while active"
+  cancelReason: String
+  "The organiser's note on the cancellation"
+  cancelNote: String
+  "Cancels the registration (DELETE); null without a registration"
+  takeOffApi: String
+  "What cancelling the registration does, for the confirmation"
+  takeOffPreviewApi: String
+}
+
+"""
+A registration on an order, for the order page: cancelling an order leaves
+its registrations active (GLOSSARY: Cancelled registration).
+"""
+type OrderRegistration {
+  registrationUuid: String!
+  firstName: String!
+  lastName: String!
+  description: String!
+  participantEditUrl: String
+}
+
+extend type Order {
+  """
+  What cancelling one of its registrations does: take_off (open order),
+  cancel (paid order) or order_not_paid (cancel the order instead)
+  """
+  registrationTakeOffMode: String!
+  "The order's registrations that are still active"
+  activeRegistrations: [OrderRegistration!]!
+  "Whether any registration on the order was cancelled"
+  hasCancelledRegistration: Boolean!
+  "Fully refunded, but some of its registrations are still active"
+  refundedWithActiveRegistrations: Boolean!
+}

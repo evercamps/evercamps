@@ -1,6 +1,5 @@
 import {
   commit,
-  execute,
   getConnection,
   insert,
   PoolClient,
@@ -13,7 +12,6 @@ import { pool } from '../../../lib/postgres/connection.js';
 import { getConfig } from '../../../lib/util/getConfig.js';
 import { hookable } from '../../../lib/util/hookable.js';
 import { PaymentStatus, ShipmentStatus } from '../../../types/order.js';
-import { ACTIVE_ORDER_LINE_SQL } from './recalculateOrderTotals.js';
 import { updatePaymentStatus } from './updatePaymentStatus.js';
 import { updateShipmentStatus } from './updateShipmentStatus.js';
 
@@ -53,58 +51,8 @@ async function updateShipmentStatusToCancel(
   await updateShipmentStatus(orderID, 'canceled', connection);
 }
 
-/**
- * Gives the order's seats back: deletes its inventory_reservation rows (what
- * the availability check counts) and, like the order-placed trigger, restores
- * the legacy product_inventory.qty only for products that manage stock.
- */
-export async function releaseOrderSeats(
-  orderID: number,
-  connection: PoolClient
-) {
-  await execute(
-    connection,
-    `DELETE FROM inventory_reservation WHERE order_id = ${Number(orderID)}`
-  );
-  await execute(
-    connection,
-    `UPDATE product_inventory pi
-     SET qty = pi.qty + oi.qty
-     FROM (
-       SELECT oi.product_id, SUM(oi.qty) AS qty
-       FROM order_item oi
-       WHERE oi.order_item_order_id = ${Number(orderID)}
-         -- a line taken off an open order already gave its seat back
-         AND ${ACTIVE_ORDER_LINE_SQL}
-       GROUP BY oi.product_id
-     ) oi
-     WHERE pi.product_inventory_product_id = oi.product_id
-       AND pi.manage_stock = TRUE`
-  );
-}
-
-/**
- * Cancels exactly the registrations linked to the order through
- * order_item_registration.registration_id. Nothing is matched by name and
- * nothing is deleted: the registration, its order link and the participant
- * stay, so the order still shows who it was for (GLOSSARY: Cancelled
- * registration).
- */
-export async function cancelOrderRegistrations(
-  orderID: number,
-  connection: PoolClient
-) {
-  await execute(
-    connection,
-    `UPDATE registration r
-     SET status = 'canceled', canceled_at = NOW()
-     FROM order_item_registration oir
-     JOIN order_item oi ON oi.order_item_id = oir.order_item_id
-     WHERE oi.order_item_order_id = ${Number(orderID)}
-       AND oir.registration_id = r.registration_id
-       AND r.status <> 'canceled'`
-  );
-}
+// Kept here for the WooCommerce importer, which imports them from this file.
+export { cancelOrderRegistrations, releaseOrderSeats } from './releaseCancelledOrder.js';
 
 async function addCancellationActivity(
   orderID: number,
@@ -140,6 +88,11 @@ async function cancelOrder(
       throw new Error('Order not found');
     }
 
+    // A cancelled order is final; a refunded (formerly closed) one was paid
+    if (order.status === 'canceled' || order.status === 'closed') {
+      throw new Error('Order is not cancelable at this status');
+    }
+
     const statusCheck = hookable(validateStatus, { order })(
       order.payment_status,
       order.shipment_status
@@ -162,11 +115,8 @@ async function cancelOrder(
       reason,
       connection
     );
-    await hookable(releaseOrderSeats, { order })(order.order_id, connection);
-    await hookable(cancelOrderRegistrations, { order })(
-      order.order_id,
-      connection
-    );
+    // The order becoming cancelled gives back its seats and cancels its
+    // registrations (releaseCancelledOrder, hooked on the status change).
     if (!conn) {
       await commit(connection);
     }

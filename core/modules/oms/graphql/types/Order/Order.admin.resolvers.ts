@@ -37,6 +37,20 @@ export default {
   },
 
   Order: {
+    customerName: async (
+      { customerId }: OrderParent,
+      _: unknown,
+      { pool }: OrderResolverContext
+    ): Promise<string | null> => {
+      if (!customerId) return null;
+      const customer = await select('full_name')
+        .from('customer')
+        .where('customer_id', '=', customerId)
+        .load(pool);
+      const name = typeof customer?.full_name === 'string' ? customer.full_name.trim() : '';
+      return name || null;
+    },
+
     editUrl: ({ uuid }: OrderParent): string =>
       buildUrl('orderEdit', { id: uuid }),
 

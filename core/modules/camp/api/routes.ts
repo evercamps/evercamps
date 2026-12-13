@@ -84,6 +84,7 @@ export const routes: RouteDefinition[] = [
     path: '/registration-orders/registrations/:id',
     methods: ['DELETE'],
     middleware: [
+      { id: 'bodyParser', after: ['context'], before: ['auth'] },
       { id: 'takeRegistrationOff', after: ['escapeHtml'], before: ['apiResponse'] },
     ],
   },

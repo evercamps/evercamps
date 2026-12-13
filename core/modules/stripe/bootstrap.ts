@@ -20,23 +20,25 @@ export default async (): Promise<void> => {
           badge: 'critical',
           progress: 'failed'
         },
+        // A refunded order was paid: it is refunded further, never
+        // cancelled. A refund doesn't change the order status (#273).
         refunded: {
           name: 'Refunded',
           badge: 'critical',
-          progress: 'complete'
+          progress: 'complete',
+          isCancelable: false
         },
         partial_refunded: {
           name: 'Partial Refunded',
           badge: 'critical',
-          progress: 'incomplete'
+          progress: 'incomplete',
+          isCancelable: false
         }
       },
       psoMapping: {
         'authorized:*': 'processing',
-        'failed:*': 'new',
-        'refunded:*': 'closed',
-        'partial_refunded:*': 'processing',
-        'partial_refunded:delivered': 'completed'
+        // The customer may try again; the provider cancels it when too late
+        'failed:*': 'new'
       }
     }
   };

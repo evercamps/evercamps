@@ -58,6 +58,10 @@ type OrderItemRegistration {
   orderItemRegistrationId: ID!
   orderItemId: ID!
   registrationId: ID!
+  "The registration's uuid; null for a link without a registration"
+  registrationUuid: String
+  "active or canceled (GLOSSARY: Cancelled registration); null without a registration"
+  status: String
   firstName: String!
   lastName: String!
   participant: Participant

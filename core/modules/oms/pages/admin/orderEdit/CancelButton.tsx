@@ -1,4 +1,8 @@
 import Button from '@components/form/Button';
+import {
+  type ActiveRegistration,
+  ActiveRegistrationsList
+} from '@components/admin/camp/registration/ActiveRegistrationsList';
 import { Field } from '@components/form/Field';
 import { Form } from '@components/form/Form';
 import { useAlertContext } from '@components/modal/Alert';
@@ -13,6 +17,8 @@ interface OrderStatus {
 
 interface Order {
   cancelApi: string;
+  status?: OrderStatus;
+  activeRegistrations?: ActiveRegistration[];
   paymentStatus: OrderStatus;
   shipmentStatus: OrderStatus;
 }
@@ -22,13 +28,16 @@ interface CancelButtonProps {
 }
 
 export default function CancelButton({
-  order: { cancelApi, paymentStatus, shipmentStatus }
+  order: { cancelApi, status, paymentStatus, shipmentStatus, activeRegistrations = [] }
 }: CancelButtonProps) {
   const { openAlert, closeAlert, dispatchAlert } = useAlertContext();
 
   return (
     <RenderIfTrue
       condition={
+        // Only an unpaid order is cancelled; a cancelled one is final (#273)
+        status?.code !== 'canceled' &&
+        status?.code !== 'closed' &&
         paymentStatus.isCancelable !== false &&
         shipmentStatus.isCancelable !== false
       }
@@ -41,6 +50,15 @@ export default function CancelButton({
             heading: 'Cancel Order',
             content: (
               <div>
+                {activeRegistrations.length > 0 && (
+                  <div className="border-2 border-warning rounded p-4 mb-4">
+                    <p className="mb-2">
+                      The order is not paid, so these registrations are cancelled with it and
+                      their seats given back:
+                    </p>
+                    <ActiveRegistrationsList registrations={activeRegistrations} />
+                  </div>
+                )}
                 <Form
                   id="cancelReason"
                   method="POST"
@@ -132,6 +150,9 @@ export const layout = {
 export const query = `
   query Query {
     order(uuid: getContextValue("orderId")) {
+      status {
+        code
+      }
       paymentStatus {
         code
         isCancelable
@@ -141,6 +162,11 @@ export const query = `
         isCancelable
       }
       cancelApi
+      activeRegistrations {
+        registrationUuid
+        description
+        participantEditUrl
+      }
     }
   }
 `;

@@ -3,7 +3,11 @@ import type { Pool } from 'pg';
 import { buildUrl } from '../../../../../lib/router/buildUrl.js';
 import { camelCase } from '../../../../../lib/util/camelCase.js';
 import { isVariantAttribute, VARIANT_ATTRIBUTE_TYPES } from '../../../services/attribute/attributeRole.js';
-import { attributesUsedByVariants, countVariantUsage } from '../../../services/product/productVariants.js';
+import {
+  attributesUsedByVariants,
+  countVariantReferences,
+  countVariantSeatsUsed
+} from '../../../services/product/productVariants.js';
 
 interface Context {
   pool: Pool;
@@ -48,7 +52,8 @@ export default {
         optionText: row.option_text
       }));
     },
-    usageCount: (variant: ProductVariant) => countVariantUsage(variant.productVariantId),
+    usageCount: (variant: ProductVariant) => countVariantReferences(variant.productVariantId),
+    seatsUsed: (variant: ProductVariant) => countVariantSeatsUsed(variant.productVariantId),
     updateApi: (variant: ProductVariant) => buildUrl('updateProductVariant', { id: variant.uuid }),
     deleteApi: (variant: ProductVariant) => buildUrl('deleteProductVariant', { id: variant.uuid })
   },

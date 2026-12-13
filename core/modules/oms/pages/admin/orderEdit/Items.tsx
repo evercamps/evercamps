@@ -15,6 +15,11 @@ interface PriceValue {
 interface Registration {
   firstName: string;
   lastName: string;
+  status?: string | null;
+  cancelReason?: string | null;
+  cancelNote?: string | null;
+  takeOffApi?: string | null;
+  takeOffPreviewApi?: string | null;
   participant?: {
     editUrl?: string;
   };
@@ -51,6 +56,8 @@ interface Shipment {
 
 interface Order {
   items: OrderItem[];
+  status?: { code?: string } | null;
+  registrationTakeOffMode?: string;
   shipmentStatus: ShipmentStatus;
   shipment?: Shipment;
   createShipmentApi: string;
@@ -61,8 +68,12 @@ interface ItemsProps {
 }
 
 export default function Items({
-  order: { items, shipmentStatus }
+  order: { items, shipmentStatus, status, registrationTakeOffMode }
 }: ItemsProps) {
+  // One registration can be cancelled on a paid order or taken off an open
+  // one; an unpaid storefront order is cancelled as a whole (ADR-0015)
+  const canCancelRegistrations =
+    status?.code !== 'canceled' && registrationTakeOffMode !== 'order_not_paid';
   return (
     <Card
       title={
@@ -101,7 +112,8 @@ export default function Items({
                         productSku: i.productSku,
                         productUrl: i.productUrl,
                         variantLabel: i.variantLabel,
-                        registrations: i.registrations
+                        registrations: i.registrations,
+                        canCancelRegistrations
                       },
                       sortOrder: 20,
                       id: 'productName'
@@ -150,6 +162,10 @@ export const query = `
   query Query {
     order(uuid: getContextValue("orderId")) {
       currency
+      status {
+        code
+      }
+      registrationTakeOffMode
       shipment {
         shipmentId
         carrier
@@ -168,6 +184,11 @@ export const query = `
         registrations {
           firstName
           lastName
+          status
+          cancelReason
+          cancelNote
+          takeOffApi
+          takeOffPreviewApi
           participant {
             editUrl
           }

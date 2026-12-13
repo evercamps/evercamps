@@ -86,12 +86,32 @@ A participant's place on one variant, such as a specific camp week. Every regist
 _Avoid_: Booking, enrolment, inscription
 
 **Cancelled registration**:
-A registration that no longer holds a place, because the order it came from was cancelled, or because the organiser took it off an open order. It is kept, together with its participant, so the order still shows who it was for. Cancelling an order cancels exactly that order's registrations and never removes the participant. A cancelled registration is never restored: a participant who should get the place again gets a new registration through a new order.
-_Avoid_: Deleted registration, removed registration
+A registration that no longer holds a place. Either its order was cancelled, so it was never paid, or its order was paid and the organiser cancelled it on its own, for example when a child falls ill. A registration on an order that isn't paid yet is not cancelled on its own: the organiser cancels the order, or takes it off an open order. Refunding an order never cancels its registrations, and cancelling a registration never cancels its order or refunds it. It is kept, together with its participant and the reason it was cancelled, so the order still shows who it was for. A cancelled registration is never restored: a participant who should get the place again gets a new registration through a new order.
+_Avoid_: Deleted registration, removed registration, no-show
+
+### Orders
+
+**New order**:
+An order that is placed but not paid yet. Its registrations already hold their seats.
+_Avoid_: Pending order
 
 **Open order**:
-An order the organiser created in the admin that is not paid yet. The organiser can still add registrations for the same customer to it, or take one off, which changes what is owed. Once it is paid or cancelled it is no longer open.
+A new order the organiser created in the admin. The organiser can still add registrations for the same customer to it, or take one off, which changes what is owed. Once it is paid or cancelled it is no longer open.
 _Avoid_: Draft order, pending order, admin cart
+
+**Processing order**:
+An order that is paid and still has something to ship, such as merchandise. An order with only registrations never is one.
+
+**Completed order**:
+An order that is paid in full, and shipped when it had something to ship. It stays completed when money is refunded; the refund shows in its payment status.
+_Avoid_: Closed order
+
+**Cancelled order**:
+An order that was never paid and owes nothing, because the payment was abandoned, expired or cancelled, or because the organiser cancelled it. Its registrations are cancelled with it. A paid order is never cancelled, only refunded. A cancelled order is never reopened.
+_Avoid_: Closed order, void order
+
+**Refund**:
+Money paid back on a completed order, in part or in full. It changes neither the order's status nor its registrations.
 
 **Membership**:
 A participant's membership of the organiser's club for one calendar year, shown by the membership number the customer enters when registering the participant. The organiser checks it.
