@@ -43,6 +43,13 @@ describe('order_placed', () => {
     expect(sent.map((s) => s.kind)).toEqual(['confirmation']);
   });
 
+  it('sends nothing when payment arrives for a cancelled order (#273)', async () => {
+    const event = { order_id: 11, status: 'canceled' };
+    await sendOrderConfirmation(event);
+    await sendAdminNewOrder(event);
+    expect(sent).toEqual([]);
+  });
+
   it('sends nothing for an admin order with notify off', async () => {
     const event = { order_id: 9, created_by_admin: true, notify_customer: false };
     await sendOrderConfirmation(event);
