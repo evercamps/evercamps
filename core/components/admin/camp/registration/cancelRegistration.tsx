@@ -72,9 +72,23 @@ function OrderLink({ order }: { order: NonNullable<TakeOffPlan['order']> }) {
   );
 }
 
+/**
+ * Reports the reason and note through callbacks. The admin dialog keeps its
+ * content in frozen (immer) state, so an object passed in as a prop to write
+ * the choice into would be frozen too.
+ */
+interface ChoiceCallbacks {
+  onReason: (reason: string) => void;
+  onNote: (note: string) => void;
+}
+
 /** The reason (required) and an optional note, for a paid order */
-function ReasonFields({ reasons, choice }: { reasons: TakeOffPlan['reasons']; choice: Choice }) {
-  const [reason, setReason] = React.useState(choice.reason);
+function ReasonFields({
+  reasons,
+  onReason,
+  onNote
+}: { reasons: TakeOffPlan['reasons'] } & ChoiceCallbacks) {
+  const [reason, setReason] = React.useState('');
   return (
     <div className="flex flex-col gap-4">
       <Select
@@ -85,7 +99,7 @@ function ReasonFields({ reasons, choice }: { reasons: TakeOffPlan['reasons']; ch
         options={reasons.map((r) => ({ value: r.value, text: r.label }))}
         onChange={(e) => {
           setReason(e.target.value);
-          choice.reason = e.target.value;
+          onReason(e.target.value);
         }}
       />
       <TextArea
@@ -95,16 +109,18 @@ function ReasonFields({ reasons, choice }: { reasons: TakeOffPlan['reasons']; ch
         placeholder={undefined}
         error={undefined}
         value=""
-        onChange={(value: string) => {
-          choice.note = value;
-        }}
+        onChange={(value: string) => onNote(value)}
       />
     </div>
   );
 }
 
 /** What cancelling does, shown in the confirmation */
-export function TakeOffSummary({ plan, choice }: { plan: TakeOffPlan; choice: Choice }) {
+export function TakeOffSummary({
+  plan,
+  onReason,
+  onNote
+}: { plan: TakeOffPlan } & ChoiceCallbacks) {
   const { order } = plan;
   if (plan.mode === 'delete') {
     return (
@@ -150,7 +166,7 @@ export function TakeOffSummary({ plan, choice }: { plan: TakeOffPlan; choice: Ch
             This registration belongs to paid <OrderLink order={order} />. Cancelling it does not
             change the order or refund anything: handle a refund on the order page.
           </div>
-          <ReasonFields reasons={plan.reasons} choice={choice} />
+          <ReasonFields reasons={plan.reasons} onReason={onReason} onNote={onNote} />
         </>
       )}
     </div>
@@ -186,10 +202,21 @@ export function useCancelRegistration(onDone: () => void) {
       toast.error(e.message);
       return;
     }
+    // Kept here, outside the dialog's frozen state (see ChoiceCallbacks)
     const choice: Choice = { reason: '', note: '' };
     openAlert({
       heading: HEADINGS[plan.mode],
-      content: <TakeOffSummary plan={plan} choice={choice} />,
+      content: (
+        <TakeOffSummary
+          plan={plan}
+          onReason={(reason) => {
+            choice.reason = reason;
+          }}
+          onNote={(note) => {
+            choice.note = note;
+          }}
+        />
+      ),
       primaryAction: {
         title: plan.mode === 'order_not_paid' ? 'Close' : 'Keep it',
         onAction: closeAlert,
