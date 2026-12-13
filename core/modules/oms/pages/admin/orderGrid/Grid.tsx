@@ -8,6 +8,7 @@ import Area from '@components/Area';
 import { Field } from '@components/form/Field';
 import { Checkbox } from '@components/form/fields/Checkbox';
 import { Form } from '@components/form/Form';
+import DummyColumnHeader from '@components/grid/headers/Dummy';
 import SortableHeader from '@components/grid/headers/Sortable';
 import Pagination from '@components/grid/Pagination';
 import BasicRow from '@components/grid/rows/BasicRow';
@@ -60,7 +61,12 @@ interface OrderGridProps {
   orders: OrderList;
   paymentStatusList: Status[];
   shipmentStatusList: Status[];
+  statusList: Status[];
 }
+
+// Order statuses (GLOSSARY "Orders"). `closed` is no longer set (#273): it
+// keeps its label on old orders but isn't offered as a filter.
+const RETIRED_ORDER_STATUSES = ['closed'];
 
 interface ActionsProps {
   orders: Order[];
@@ -136,7 +142,8 @@ function Actions({ orders, selectedIds }: ActionsProps) {
 export default function OrderGrid({
   orders: { items: orders, total, currentFilters },
   paymentStatusList,
-  shipmentStatusList
+  shipmentStatusList,
+  statusList
 }: OrderGridProps) {
   const page =
     parseInt(
@@ -256,6 +263,30 @@ export default function OrderGrid({
                       )
                     },
                     sortOrder: 15
+                  },
+                  {
+                    component: {
+                      default: () => (
+                        <Filter
+                          title="Order status"
+                          options={statusList
+                            .filter((status) => !RETIRED_ORDER_STATUSES.includes(status.code))
+                            .map((status) => ({
+                              label: status.name,
+                              value: status.code,
+                              onSelect: () => {
+                                const url = new URL(window.location.href);
+                                url.searchParams.set('status', status.code);
+                                window.location.href = url.toString();
+                              }
+                            }))}
+                          selectedOption={
+                            currentFilters.find((f) => f.key === 'status')?.value
+                          }
+                        />
+                      )
+                    },
+                    sortOrder: 20
                   }
                 ]}
               />
@@ -298,13 +329,49 @@ export default function OrderGrid({
                   component: {
                     default: () => (
                       <SortableHeader
-                        title="Order Number"
+                        title="Order number"
                         name="number"
                         currentFilters={currentFilters}
                       />
                     )
                   },
                   sortOrder: 5
+                },
+                {
+                  component: {
+                    default: () => (
+                      <SortableHeader
+                        title="Date"
+                        name="created_at"
+                        currentFilters={currentFilters}
+                      />
+                    )
+                  },
+                  sortOrder: 10
+                },
+                {
+                  component: { default: () => <DummyColumnHeader title="Customer" /> },
+                  sortOrder: 15
+                },
+                {
+                  component: { default: () => <DummyColumnHeader title="Payment status" /> },
+                  sortOrder: 20
+                },
+                {
+                  component: { default: () => <DummyColumnHeader title="Shipment status" /> },
+                  sortOrder: 25
+                },
+                {
+                  component: {
+                    default: () => (
+                      <SortableHeader
+                        title="Total"
+                        name="total"
+                        currentFilters={currentFilters}
+                      />
+                    )
+                  },
+                  sortOrder: 30
                 }
               ]}
             />
@@ -382,8 +449,8 @@ export default function OrderGrid({
                   {
                     component: {
                       default: () => (
-                        <ShipmentStatusRow
-                          status={order.shipmentStatus}
+                        <PaymentStatusRow
+                          status={order.paymentStatus}
                         />
                       )
                     },
@@ -392,8 +459,8 @@ export default function OrderGrid({
                   {
                     component: {
                       default: () => (
-                        <PaymentStatusRow
-                          status={order.paymentStatus}
+                        <ShipmentStatusRow
+                          status={order.shipmentStatus}
                         />
                       )
                     },
@@ -485,6 +552,13 @@ export const query = `
     }
 
     shipmentStatusList {
+      code
+      name
+      badge
+      progress
+    }
+
+    statusList {
       code
       name
       badge
