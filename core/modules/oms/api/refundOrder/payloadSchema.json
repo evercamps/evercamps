@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "amount": {
+      "type": ["string", "number"]
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "required": ["amount"],
+  "additionalProperties": true,
+  "errorMessage": {
+    "properties": {
+      "amount": "Amount is mandatory"
+    }
+  }
+}

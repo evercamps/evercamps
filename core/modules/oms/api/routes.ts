@@ -29,6 +29,17 @@ export const routes: RouteDefinition[] = [
   },
 
   {
+    routeId: 'refundOrder',
+    region: 'api',
+    path: '/orders/:id/refunds',
+    methods: ['POST'],
+    middleware: [
+      { id: 'bodyParser', after: ['context'], before: ['auth'] },
+      { id: 'refundOrder', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
     routeId: 'createShipment',
     region: 'api',
     path: '/orders/:id/shipments',

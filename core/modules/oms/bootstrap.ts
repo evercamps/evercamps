@@ -224,6 +224,22 @@ export default (): void => {
           badge: 'critical',
           progress: 'complete',
           isCancelable: true
+        },
+        // A refunded order was paid: it is refunded further, never
+        // cancelled (GLOSSARY: Cancelled order). A refund doesn't change the
+        // order status (#273). Here rather than in a payment module: Stripe,
+        // Mollie and offline refunds all set them (#272).
+        refunded: {
+          name: 'Refunded',
+          badge: 'critical',
+          progress: 'complete',
+          isCancelable: false
+        },
+        partial_refunded: {
+          name: 'Partial Refunded',
+          badge: 'critical',
+          progress: 'incomplete',
+          isCancelable: false
         }
       },
       status: {

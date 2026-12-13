@@ -6,6 +6,28 @@ extend type Order {
   createShipmentApi: String!
   cancelApi: String!
   shipment: Shipment
+  "Records a refund paid back outside the app, for an admin order (#272)"
+  refundApi: String!
+  "The order's refunds, oldest first; failed ones included"
+  refunds: [OrderRefund!]!
+  "Whether a refund is still waiting for the payment provider (Mollie)"
+  refundPending: Boolean!
+  "What can still be refunded: paid minus confirmed and pending refunds"
+  refundableAmount: Price!
+  "What was paid minus confirmed refunds; null when nothing was refunded"
+  netPaid: Price
+}
+
+"""
+Money paid back on an order (GLOSSARY: Refund).
+"""
+type OrderRefund {
+  amount: Price!
+  "pending (waiting for the payment provider), confirmed or failed"
+  status: String!
+  "The organiser's note, for a refund paid back outside the app"
+  note: String
+  createdAt: String
 }
 
 extend type Shipment {

@@ -1,11 +1,5 @@
-import { Card } from '@components/admin/cms/Card';
-import Button from '@components/form/Button';
-import { Field } from '@components/form/Field';
-import { Form } from '@components/form/Form';
-import { useAlertContext } from '@components/modal/Alert';
-import RenderIfTrue from '@components/RenderIfTrue';
+import { RefundButton } from '@components/admin/oms/orderEdit/payment/RefundButton';
 import React from 'react';
-import { toast } from 'react-toastify';
 
 interface StripeRefundButtonProps {
   refundAPI: string;
@@ -15,125 +9,30 @@ interface StripeRefundButtonProps {
     };
     orderId: string;
     paymentMethod: string;
-    grandTotal: {
+    currency: string;
+    refundableAmount: {
       value: number;
-      currency: string;
     };
   };
 }
 
+// Stripe refunds straight away: the payment status and the summary update at
+// once (#272).
 export default function StripeRefundButton({
   refundAPI,
-  order: { paymentStatus, orderId, paymentMethod, grandTotal }
+  order: { paymentStatus, orderId, paymentMethod, currency, refundableAmount }
 }: StripeRefundButtonProps) {
-  const { openAlert, closeAlert, dispatchAlert } = useAlertContext();
-
+  if (paymentMethod !== 'stripe' || !['paid', 'partial_refunded'].includes(paymentStatus.code)) {
+    return null;
+  }
   return (
-    <RenderIfTrue
-      condition={
-        paymentMethod === 'stripe' &&
-        ['paid', 'partial_refunded'].includes(paymentStatus.code)
-      }
-    >
-      <Card.Session>
-        <div className="flex justify-end">
-          <Button
-            title="Refund"
-            variant="secondary"
-            onAction={() => {
-              openAlert({
-                heading: 'Refund',
-                content: (
-                  <div>
-                    <Form
-                      id="stripeRefund"
-                      method="POST"
-                      action={refundAPI}
-                      submitBtn={false}
-                      isJSON
-                      onSuccess={(response: any) => {
-                        if (response.error) {
-                          toast.error(response.error.message);
-
-                          dispatchAlert({
-                            type: 'update',
-                            payload: {
-                              secondaryAction: {
-                                isLoading: false
-                              }
-                            }
-                          });
-                        } else {
-                          window.location.reload();
-                        }
-                      }}
-                      onValidationError={() => {
-                        dispatchAlert({
-                          type: 'update',
-                          payload: {
-                            secondaryAction: {
-                              isLoading: false
-                            }
-                          }
-                        });
-                      }}
-                    >
-                      <div>
-                        <Field
-                          form="stripeRefund"
-                          type="text"
-                          name="amount"
-                          label="Refund amount"
-                          placeholder="Refund amount"
-                          value={grandTotal.value}
-                          validationRules={['notEmpty']}
-                          suffix={grandTotal.currency}
-                        />
-                      </div>
-
-                      <input
-                        type="hidden"
-                        name="order_id"
-                        value={orderId}
-                      />
-                    </Form>
-                  </div>
-                ),
-                primaryAction: {
-                  title: 'Cancel',
-                  onAction: closeAlert,
-                  variant: ''
-                },
-                secondaryAction: {
-                  title: 'Refund',
-                  onAction: () => {
-                    dispatchAlert({
-                      type: 'update',
-                      payload: {
-                        secondaryAction: {
-                          isLoading: true
-                        }
-                      }
-                    });
-
-                    document
-                      .getElementById('stripeRefund')
-                      ?.dispatchEvent(
-                        new Event('submit', {
-                          cancelable: true,
-                          bubbles: true
-                        })
-                      );
-                  },
-                  variant: 'primary',
-                  isLoading: false
-                }
-              });
-            }}
-          />
-        </div>
-      </Card.Session>
-    </RenderIfTrue>
+    <RefundButton
+      formId="stripeRefund"
+      api={refundAPI}
+      orderId={orderId}
+      refundable={{ value: refundableAmount.value, currency }}
+      successMessage={(response) => `Refund of ${String(response.data?.amountText ?? '')} completed`}
+    />
   );
 }
 
@@ -147,9 +46,9 @@ export const query = `
     refundAPI: url(routeId: "refundPaymentIntent")
     order(uuid: getContextValue("orderId")) {
       orderId
-      grandTotal {
+      currency
+      refundableAmount {
         value
-        currency
       }
       paymentStatus {
         code
