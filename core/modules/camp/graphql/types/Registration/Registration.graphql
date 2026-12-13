@@ -22,6 +22,10 @@ type Registration {
   status: String
   """When it was cancelled; null while it holds a place"""
   canceledAt: Date
+  """Why it was cancelled, e.g. "Illness" or "Order cancelled"; null while active"""
+  cancelReason: String
+  """The organiser's note on the cancellation"""
+  cancelNote: String
   """The order the registration comes from; null for registrations from before ADR-0010"""
   orderNumber: String
   orderEditUrl: String

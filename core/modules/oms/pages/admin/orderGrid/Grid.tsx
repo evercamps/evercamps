@@ -46,6 +46,8 @@ interface Order {
   };
   editUrl: string;
   createShipmentApi: string;
+  hasCancelledRegistration?: boolean;
+  refundedWithActiveRegistrations?: boolean;
 }
 
 interface OrderList {
@@ -347,6 +349,8 @@ export default function OrderGrid({
                         <OrderNumberRow
                           name={order.orderNumber}
                           editUrl={order.editUrl}
+                          hasCancelledRegistration={order.hasCancelledRegistration}
+                          refundedWithActiveRegistrations={order.refundedWithActiveRegistrations}
                         />
                       )
                     },
@@ -462,6 +466,8 @@ export const query = `
         }
         editUrl
         createShipmentApi
+        hasCancelledRegistration
+        refundedWithActiveRegistrations
       }
       total
       currentFilters {

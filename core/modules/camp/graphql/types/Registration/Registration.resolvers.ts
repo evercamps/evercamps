@@ -4,6 +4,7 @@ import { getRegistrationsBaseQuery } from '../../../services/getRegistrationsBas
 import { RegistrationCollection, showsCancelled } from '../../../services/RegistrationCollection.js';
 import { select } from '@evershop/postgres-query-builder';
 import { getVariantLabel } from '../../../../catalog/services/product/variantLabel.js';
+import { cancelReasonLabel } from '../../../services/cancelReasons.js';
 
 // The order a registration comes from (order_item_registration), if any
 async function orderOf(
@@ -43,6 +44,8 @@ export default {
     }
   },
   Registration: {
+    cancelReason: (registration: { cancelReason?: string | null }) =>
+      cancelReasonLabel(registration.cancelReason),
     product: async (registration: { registrationId: number }, { filters = [] }: { filters: any[] }, { user }: { user: any }, { pool }: { pool: any }) => {
       const row = await getRegistrationsBaseQuery()
         .where("registration_id", "=", registration.registrationId)

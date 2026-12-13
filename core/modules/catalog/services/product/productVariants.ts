@@ -329,10 +329,11 @@ export async function attributesUsedByVariants(
 }
 
 /**
- * Number of registrations and order lines that point at a variant. A variant
- * in use can't be deleted (it would lose which week/variant was booked).
+ * Number of registrations and order lines that point at a variant, cancelled
+ * ones included. A variant in use can't be deleted (it would lose which
+ * week/variant was booked). Not a seat count: see countVariantSeatsUsed.
  */
-export async function countVariantUsage(variantId: number): Promise<number> {
+export async function countVariantReferences(variantId: number): Promise<number> {
   const registrations = await select()
     .from('registration')
     .select('COUNT(registration_id)', 'total')
@@ -346,10 +347,30 @@ export async function countVariantUsage(variantId: number): Promise<number> {
   return parseInt(registrations?.total ?? 0, 10) + parseInt(orderItems?.total ?? 0, 10);
 }
 
+/**
+ * Seats of a variant that are taken: the seat holds of its orders
+ * (inventory_reservation). A cancelled order gives back the seats of its
+ * lines without a registration, and a cancelled registration its own seat, so
+ * this is the number of active registrations for a camp, and the quantity on
+ * orders that aren't cancelled for anything else. The storefront's free seats
+ * are total seats minus this.
+ */
+export async function countVariantSeatsUsed(variantId: number): Promise<number> {
+  const { rows } = await pool.query(
+    `SELECT COALESCE(SUM(ir.seats_held), 0) AS seats
+     FROM inventory_reservation ir
+     JOIN inventory_item ii ON ii.inventory_item_id = ir.inventory_item_id
+     WHERE ii.variant_id = $1
+       AND ir.expires_at IS NULL`,
+    [variantId]
+  );
+  return parseInt(rows[0]?.seats ?? 0, 10);
+}
+
 async function deleteProductVariantFunc(variantUuid: string) {
   return inTransaction(async (connection) => {
     const variant = await loadVariant(variantUuid, connection);
-    if ((await countVariantUsage(variant.product_variant_id)) > 0) {
+    if ((await countVariantReferences(variant.product_variant_id)) > 0) {
       throw new Error('This variant has registrations or orders and can not be deleted');
     }
     const count = await select()

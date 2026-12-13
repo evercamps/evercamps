@@ -204,12 +204,16 @@ export default {
       _: unknown,
       { pool }: Context
     ) => {
-      const items = await select()
-        .from('order_item_registration')
-        .where('order_item_id', '=', orderItemId)
-        .execute(pool);
+      const { rows } = await pool.query(
+        `SELECT oir.*, r.uuid::text AS registration_uuid, r.status, r.cancel_reason, r.cancel_note
+         FROM order_item_registration oir
+         LEFT JOIN registration r ON r.registration_id = oir.registration_id
+         WHERE oir.order_item_id = $1
+         ORDER BY oir.order_item_registration_id`,
+        [orderItemId]
+      );
 
-      return items.map((item) => camelCase(item));
+      return rows.map((item: Record<string, unknown>) => camelCase(item));
     },
 
     productUrl: async (

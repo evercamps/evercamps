@@ -3,12 +3,12 @@ export type AdminRegistrationOrderErrorCode =
   | 'INVALID_INPUT'
   | 'EMAIL_TAKEN'
   | 'ORDER_NOT_OPEN'
-  | 'ORDER_NOT_CANCELLABLE'
   | 'ORDER_OTHER_CUSTOMER'
   | 'DUPLICATE_REGISTRATION'
   | 'CUSTOMER_CONFLICT'
   | 'CUSTOMER_REQUIRED'
-  | 'ALREADY_CANCELLED';
+  | 'ALREADY_CANCELLED'
+  | 'ORDER_NOT_PAID';
 
 /**
  * A refusal of the admin registration orders service the organiser can act

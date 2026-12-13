@@ -1,11 +1,15 @@
 import type { PoolClient } from '@evershop/postgres-query-builder';
-import { getConfig } from '../../../../lib/util/getConfig.js';
 import { hookable } from '../../../../lib/util/hookable.js';
 import { isOpenOrder } from '../../../checkout/services/manualPayment.js';
-import cancelOrder from '../../../oms/services/cancelOrder.js';
 import { recalculateOrderTotals } from '../../../oms/services/recalculateOrderTotals.js';
 import { releaseOrderLineSeats } from '../../../oms/services/releaseOrderLineSeats.js';
 import { variantLabelSql } from '../../../catalog/services/product/variantLabel.js';
+import {
+  type CancelReason,
+  cancelReasonLabel,
+  ORGANISER_CANCEL_REASONS,
+  TAKEN_OFF
+} from '../cancelReasons.js';
 import { AdminRegistrationOrderError } from './errors.js';
 import {
   addOrderActivity,
@@ -15,31 +19,49 @@ import {
 import type { AdminServiceOptions } from './addRegistrationAsOrder.js';
 
 /**
- * What taking a registration off does:
- * - `take_off`: only this registration is cancelled, the open order stays;
- * - `cancel_order`: the whole order is cancelled (a storefront order, or the
- *   last registration of an open order);
- * - `order_not_cancellable`: nothing happens; the order can't be cancelled
- *   from here (e.g. it is paid). Refunds stay a deliberate step on the order
- *   page;
+ * What cancelling a single registration does depends on its order
+ * (GLOSSARY: Cancelled registration, ADR-0015):
+ * - `take_off`: an open order (ADR-0010), not paid yet. The organiser edits
+ *   it: the line is taken off, the total recalculated and the seat given
+ *   back. No reason is asked;
+ * - `cancel`: a paid order (also when refunded). Only the registration is
+ *   cancelled, with a reason, and its seat given back; the order and its
+ *   money don't change;
+ * - `order_not_paid`: any other order that is not paid yet, such as a
+ *   storefront order waiting for its payment. Refused: the organiser cancels
+ *   the order, which cancels its registrations;
  * - `delete`: a registration from before ADR-0010 without an order is deleted.
  */
-export type TakeOffMode = 'take_off' | 'cancel_order' | 'order_not_cancellable' | 'delete';
+export type TakeOffMode = 'take_off' | 'cancel' | 'order_not_paid' | 'delete';
 
-/** Whether the order cancellation accepts the order's statuses (as cancelOrder checks) */
-function orderCancellable(order: Record<string, any>): boolean {
-  const payment = (getConfig('oms.order.paymentStatus', {}) as Record<string, any>)[order.payment_status];
-  const shipment = (getConfig('oms.order.shipmentStatus', {}) as Record<string, any>)[order.shipment_status];
-  return payment?.isCancelable !== false && shipment?.isCancelable !== false;
+/** Payment statuses of a paid order, also after a refund */
+const PAID_STATUSES = ['paid', 'authorized', 'partial_refunded', 'refunded'];
+
+/** What cancelling one registration on this order does */
+export function takeOffModeFor(order: Record<string, any>): Exclude<TakeOffMode, 'delete'> {
+  if (isOpenOrder(order)) return 'take_off';
+  if (PAID_STATUSES.includes(order.payment_status)) return 'cancel';
+  return 'order_not_paid';
 }
 
 export interface TakeOffPlan {
   mode: TakeOffMode;
   registrationId: number;
-  order: { orderId: number; uuid: string; orderNumber: string } | null;
-  /** Every registration that is cancelled with it, for the confirmation */
-  cancelledRegistrations: string[];
+  order: {
+    orderId: number;
+    uuid: string;
+    orderNumber: string;
+  } | null;
+  /** The registration, described for the organiser */
+  registration: string | null;
+  /** No other active registration is left on the open order */
+  lastActive: boolean;
+  /** The reasons the organiser chooses from (mode `cancel`) */
+  reasons: { value: string; label: string }[];
 }
+
+const reasonOptions = () =>
+  ORGANISER_CANCEL_REASONS.map((value) => ({ value, label: cancelReasonLabel(value)! }));
 
 interface RegistrationLink {
   registration_id: number;
@@ -101,7 +123,9 @@ async function planFor(connection: PoolClient, registration: RegistrationLink): 
         mode: 'delete',
         registrationId: registration.registration_id,
         order: null,
-        cancelledRegistrations: []
+        registration: null,
+        lastActive: false,
+        reasons: []
       },
       order: null
     };
@@ -114,19 +138,22 @@ async function planFor(connection: PoolClient, registration: RegistrationLink): 
   ]);
   const order = rows[0];
   const active = await activeRegistrationsOf(connection, order.order_id);
-  const others = active.filter((a) => a.registrationId !== registration.registration_id);
-  const self = active.filter((a) => a.registrationId === registration.registration_id);
-  const takeOff = isOpenOrder(order) && others.length > 0;
-  let mode: TakeOffMode = 'take_off';
-  if (!takeOff) {
-    mode = orderCancellable(order) ? 'cancel_order' : 'order_not_cancellable';
-  }
+  const self = active.find((a) => a.registrationId === registration.registration_id);
+  const mode = takeOffModeFor(order);
   return {
     plan: {
       mode,
       registrationId: registration.registration_id,
-      order: { orderId: order.order_id, uuid: order.uuid, orderNumber: String(order.order_number) },
-      cancelledRegistrations: (takeOff ? self : active).map((a) => a.description)
+      order: {
+        orderId: order.order_id,
+        uuid: order.uuid,
+        orderNumber: String(order.order_number)
+      },
+      registration: self?.description ?? null,
+      lastActive:
+        mode === 'take_off' &&
+        active.every((a) => a.registrationId === registration.registration_id),
+      reasons: mode === 'cancel' ? reasonOptions() : []
     },
     order
   };
@@ -143,8 +170,15 @@ export async function previewTakeRegistrationOff(
   });
 }
 
+/** Why the organiser cancels: one of the reasons, and an optional note */
+export interface Cancellation {
+  reason: string;
+  note?: string | null;
+}
+
 async function takeRegistrationOffFunc(
   registrationUuid: string,
+  cancellation: Cancellation,
   connection: PoolClient
 ): Promise<TakeOffPlan> {
   const registration = await loadRegistration(connection, registrationUuid, true);
@@ -164,45 +198,64 @@ async function takeRegistrationOffFunc(
     return plan;
   }
 
-  if (plan.mode === 'order_not_cancellable') {
+  if (plan.mode === 'order_not_paid') {
     throw new AdminRegistrationOrderError(
-      'ORDER_NOT_CANCELLABLE',
-      `Order #${plan.order?.orderNumber} is paid and can't be cancelled from here. Open the order to handle a refund and cancel it there.`,
+      'ORDER_NOT_PAID',
+      `Order #${plan.order?.orderNumber} is not paid yet. Cancel the order instead: that cancels its registrations.`,
       { order: plan.order }
     );
   }
 
-  if (plan.mode === 'cancel_order') {
-    await cancelOrder(order!.uuid, 'registration taken off in the admin', connection);
+  if (plan.mode === 'take_off') {
+    // An open order is edited before payment: the line goes, the total drops
+    await connection.query(
+      `UPDATE registration
+       SET status = 'canceled', canceled_at = NOW(), cancel_reason = $2, cancel_note = NULL
+       WHERE registration_id = $1`,
+      [registration.registration_id, TAKEN_OFF]
+    );
+    await releaseOrderLineSeats(Number(registration.order_item_id), connection, 1);
+    await recalculateOrderTotals(order!.order_id, connection);
+    await addOrderActivity(
+      connection,
+      order!.order_id,
+      `Registration taken off the open order: ${plan.registration}`
+    );
     return plan;
   }
 
-  // Open order with other registrations: cancel only this one
+  // A paid order: only this registration, with a reason; the order and its
+  // money don't change (a refund is a separate step on the order page)
+  if (!ORGANISER_CANCEL_REASONS.includes(cancellation.reason as CancelReason)) {
+    throw new AdminRegistrationOrderError('INVALID_INPUT', 'Choose why the registration is cancelled');
+  }
+  const note = cancellation.note?.trim() || null;
   await connection.query(
-    `UPDATE registration SET status = 'canceled', canceled_at = NOW() WHERE registration_id = $1`,
-    [registration.registration_id]
+    `UPDATE registration
+     SET status = 'canceled', canceled_at = NOW(), cancel_reason = $2, cancel_note = $3
+     WHERE registration_id = $1`,
+    [registration.registration_id, cancellation.reason, note]
   );
-  await releaseOrderLineSeats(Number(registration.order_item_id), connection);
-  await recalculateOrderTotals(order!.order_id, connection);
+  await releaseOrderLineSeats(Number(registration.order_item_id), connection, 1);
+  const why = `${cancelReasonLabel(cancellation.reason)}${note ? `: ${note}` : ''}`;
   await addOrderActivity(
     connection,
     order!.order_id,
-    `Registration taken off in the admin: ${plan.cancelledRegistrations.join(', ')}`
+    `Registration cancelled in the admin: ${plan.registration} (${why}). The order was not changed.`
   );
   return plan;
 }
 
 /**
- * Takes a registration off (ADR-0010). On an open order only that
- * registration is cancelled, its seat released and the totals recalculated;
- * any other order is cancelled as a whole through the order cancellation; a
- * registration without an order is deleted.
+ * Cancels one registration, as its order allows (see TakeOffMode). The order
+ * is never cancelled with it. A registration without an order is deleted.
  */
 export async function takeRegistrationOff(
   registrationUuid: string,
-  options: AdminServiceOptions = {}
+  options: AdminServiceOptions = {},
+  cancellation: Cancellation = { reason: '' }
 ): Promise<TakeOffPlan> {
   return inTransaction(options.connection, (connection) =>
-    hookable(takeRegistrationOffFunc, { registrationUuid })(registrationUuid, connection)
+    hookable(takeRegistrationOffFunc, { registrationUuid })(registrationUuid, cancellation, connection)
   );
 }

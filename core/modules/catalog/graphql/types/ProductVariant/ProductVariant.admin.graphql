@@ -24,9 +24,15 @@ type ProductVariantAttribute {
 extend type ProductVariant {
   options: [ProductVariantOption!]!
   """
-  Registrations + order lines on this variant; a variant in use can't be deleted.
+  Registrations + order lines on this variant, cancelled ones included; a
+  variant in use can't be deleted. Not a seat count: see seatsUsed.
   """
   usageCount: Int!
+  """
+  Seats taken: the seat holds of its orders, i.e. the active registrations of
+  a camp, or the quantity on orders that aren't cancelled.
+  """
+  seatsUsed: Int!
   updateApi: String!
   deleteApi: String!
 }

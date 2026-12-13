@@ -1,15 +1,18 @@
 import type { PoolClient } from '@evershop/postgres-query-builder';
 
 /**
- * Gives one order line's seats back (a registration taken off an open order,
- * ADR-0010): lowers the order's seat hold on the line's variant by the line's
- * qty (an order holds one inventory_reservation row per line) and, like
- * releaseOrderSeats for a whole order, restores the legacy
+ * Gives an order line's seats back: lowers the order's seat hold on the
+ * line's variant (an order holds one inventory_reservation row per line) and,
+ * like the order-placed trigger in reverse, restores the legacy
  * product_inventory.qty for products that manage stock.
+ *
+ * `seats` defaults to the whole line; a cancelled registration gives back
+ * only its own seat (GLOSSARY: Cancelled registration).
  */
 export async function releaseOrderLineSeats(
   orderItemId: number,
-  connection: PoolClient
+  connection: PoolClient,
+  seats?: number
 ): Promise<void> {
   const { rows: lines } = await connection.query(
     `SELECT oi.order_item_order_id, oi.product_id, oi.product_variant_id, oi.qty, ii.inventory_item_id
@@ -22,7 +25,8 @@ export async function releaseOrderLineSeats(
   if (!line) {
     return;
   }
-  let toRelease = Number(line.qty) || 0;
+  const released = seats ?? (Number(line.qty) || 0);
+  let toRelease = released;
   if (line.inventory_item_id) {
     const { rows: holds } = await connection.query(
       `SELECT inventory_reservation_id, seats_held FROM inventory_reservation
@@ -52,6 +56,6 @@ export async function releaseOrderLineSeats(
   await connection.query(
     `UPDATE product_inventory SET qty = qty + $2
      WHERE product_inventory_product_id = $1 AND manage_stock = TRUE`,
-    [line.product_id, Number(line.qty) || 0]
+    [line.product_id, released]
   );
 }

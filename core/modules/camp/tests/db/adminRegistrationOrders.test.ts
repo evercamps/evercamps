@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest 
 import type { PoolClient } from '@evershop/postgres-query-builder';
 import pg from 'pg';
 import 'dotenv/config';
+import migrateCancelReason from '../../migration/Version-1.0.9.js';
 
 // Admin registrations are orders (#227, ADR-0010). Drives the admin
 // registration orders service through its two operations and checks the
@@ -204,6 +205,7 @@ describeDb('admin registration orders (#227)', () => {
     await client.query('BEGIN');
     // The query builder must not release this connection after a query
     (client as any).INTRANSACTION = true;
+    await migrateCancelReason(client);
   });
 
   afterAll(async () => {
@@ -596,6 +598,7 @@ describeDb('admin registration orders (#227)', () => {
     const plan = await takeRegistrationOff(louRegistration.uuid, opts);
 
     expect(plan.mode).toBe('take_off');
+    expect(plan.lastActive).toBe(false);
     const registration = await one(`SELECT status, canceled_at FROM registration WHERE registration_id = $1`, [
       louRegistration.registration_id
     ]);
@@ -614,50 +617,69 @@ describeDb('admin registration orders (#227)', () => {
     expect(link.first_name).toBe('Lou');
   });
 
-  it('cancels the whole order when taking a registration off a storefront order', async () => {
+  it("refuses to cancel one registration of an unpaid storefront order: the order is cancelled instead", async () => {
     const camp = await createCamp();
     const parent = await createCustomer();
     const emma = await createParticipant('Emma', parent.customerId);
     const result = await addRegistrationAsOrder(
-      { participantId: emma, productId: camp.productId, variantId: camp.week1, paymentState: 'unpaid' },
+      { participantId: emma, productId: camp.productId, variantId: camp.week2, paymentState: 'unpaid' },
       opts
     );
     await client.query(`UPDATE "order" SET payment_method = 'cod' WHERE order_id = $1`, [result.order.orderId]);
     const registration = await one(`SELECT uuid FROM registration WHERE registration_participant_id = $1`, [emma]);
 
-    const plan = await takeRegistrationOff(registration.uuid, opts);
+    const { previewTakeRegistrationOff } = await import('../../services/adminRegistrationOrders/index.js');
+    const preview = await previewTakeRegistrationOff(registration.uuid, opts);
+    expect(preview.mode).toBe('order_not_paid');
 
-    expect(plan.mode).toBe('cancel_order');
-    const order = await orderRow(result.order.orderId);
-    expect(order.status).toBe('canceled');
+    await client.query('SAVEPOINT unpaid');
+    await expectRefused(
+      takeRegistrationOff(registration.uuid, opts, { reason: 'illness' }),
+      'ORDER_NOT_PAID'
+    );
+    await client.query('ROLLBACK TO SAVEPOINT unpaid');
+    const status = await one(`SELECT status FROM registration WHERE uuid = $1`, [registration.uuid]);
+    expect(status.status).toBe('active');
+    expect(await seatsHeld(camp.week2Item)).toBe(1);
   });
 
-  it("doesn't cancel a paid order: it is refused and points to the order", async () => {
+  it('cancels a registration on a paid order with a reason, and leaves the order alone', async () => {
     const camp = await createCamp();
     const parent = await createCustomer();
     const emma = await createParticipant('Emma', parent.customerId);
     const result = await addRegistrationAsOrder(
-      { participantId: emma, productId: camp.productId, variantId: camp.week1, paymentState: 'paid_offline' },
+      { participantId: emma, productId: camp.productId, variantId: camp.week2, paymentState: 'paid_offline' },
       opts
     );
+    const before = await orderRow(result.order.orderId);
     const registration = await one(`SELECT uuid FROM registration WHERE registration_participant_id = $1`, [emma]);
 
     const { previewTakeRegistrationOff } = await import('../../services/adminRegistrationOrders/index.js');
-    const plan = await previewTakeRegistrationOff(registration.uuid, opts);
-    expect(plan.mode).toBe('order_not_cancellable');
-    expect(plan.order?.orderNumber).toBe(result.order.orderNumber);
+    const preview = await previewTakeRegistrationOff(registration.uuid, opts);
+    expect(preview.mode).toBe('cancel');
+    expect(preview.reasons.map((r) => r.value)).toEqual(['illness', 'withdrawn', 'moved', 'other']);
 
-    await client.query('SAVEPOINT paid');
-    await expectRefused(takeRegistrationOff(registration.uuid, opts), 'ORDER_NOT_CANCELLABLE');
-    await client.query('ROLLBACK TO SAVEPOINT paid');
+    await client.query('SAVEPOINT noreason');
+    await expectRefused(takeRegistrationOff(registration.uuid, opts, { reason: '' }), 'INVALID_INPUT');
+    await client.query('ROLLBACK TO SAVEPOINT noreason');
+
+    await takeRegistrationOff(registration.uuid, opts, { reason: 'illness', note: ' flu ' });
+
     const order = await orderRow(result.order.orderId);
     expect(order.payment_status).toBe('paid');
     expect(order.status).not.toBe('canceled');
-    const status = await one(`SELECT status FROM registration WHERE uuid = $1`, [registration.uuid]);
-    expect(status.status).toBe('active');
+    expect(Number(order.grand_total)).toBe(Number(before.grand_total));
+    const row = await one(
+      `SELECT status, cancel_reason, cancel_note FROM registration WHERE uuid = $1`,
+      [registration.uuid]
+    );
+    expect(row.status).toBe('canceled');
+    expect(row.cancel_reason).toBe('illness');
+    expect(row.cancel_note).toBe('flu');
+    expect(await seatsHeld(camp.week2Item)).toBe(0);
   });
 
-  it('cancels the whole open order when its last registration is taken off', async () => {
+  it("takes the last registration off an open order without cancelling the order", async () => {
     const camp = await createCamp();
     const parent = await createCustomer();
     const emma = await createParticipant('Emma', parent.customerId);
@@ -669,8 +691,13 @@ describeDb('admin registration orders (#227)', () => {
 
     const plan = await takeRegistrationOff(registration.uuid, opts);
 
-    expect(plan.mode).toBe('cancel_order');
-    expect((await orderRow(result.order.orderId)).status).toBe('canceled');
+    expect(plan.mode).toBe('take_off');
+    expect(plan.lastActive).toBe(true);
+    const order = await orderRow(result.order.orderId);
+    expect(order.status).not.toBe('canceled');
+    expect(Number(order.grand_total)).toBe(0);
+    const row = await one(`SELECT cancel_reason FROM registration WHERE uuid = $1`, [registration.uuid]);
+    expect(row.cancel_reason).toBe('taken_off');
   });
 
   it('deletes a registration without an order, as before', async () => {

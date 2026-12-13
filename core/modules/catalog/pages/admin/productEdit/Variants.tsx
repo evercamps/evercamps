@@ -59,6 +59,7 @@ interface Variant {
   status: boolean;
   totalSeats: number | null;
   usageCount: number;
+  seatsUsed: number;
   updateApi: string;
   deleteApi: string;
   options: VariantOption[];
@@ -129,6 +130,7 @@ const VariantsQuery = `
         status
         totalSeats
         usageCount
+        seatsUsed
         updateApi
         deleteApi
         options {
@@ -433,18 +435,20 @@ function VariantForm({
 function StatusToggle({
   enabled,
   busy,
-  onToggle
+  onToggle,
+  title
 }: {
   enabled: boolean;
   busy: boolean;
   onToggle: () => void;
+  title?: string;
 }) {
   return (
     <a
       href="#"
       role="switch"
       aria-checked={enabled}
-      title={enabled ? 'Enabled - click to disable' : 'Disabled - click to enable'}
+      title={title ?? (enabled ? 'Enabled - click to disable' : 'Disabled - click to enable')}
       className={`toggle ${enabled ? 'enabled' : 'disabled'} ${busy ? 'opacity-50 pointer-events-none' : ''}`}
       onClick={(e) => {
         e.preventDefault();
@@ -473,6 +477,9 @@ export default function Variants({ product }: VariantsProps) {
   const [saving, setSaving] = React.useState(false);
   // uuids of the variants whose status is being saved
   const [toggling, setToggling] = React.useState<string[]>([]);
+  // "Show disabled": off every time the page opens, like "Show cancelled"
+  // on the registrations
+  const [showDisabled, setShowDisabled] = React.useState(false);
   const modal = useModal();
   const { openAlert, closeAlert } = useAlertContext();
 
@@ -489,6 +496,8 @@ export default function Variants({ product }: VariantsProps) {
   const variants: Variant[] = [...(data?.variants ?? [])].sort((a: Variant, b: Variant) =>
     variantLabel(a).localeCompare(variantLabel(b), 'nl', { numeric: true, sensitivity: 'base' })
   );
+  const shownVariants = showDisabled ? variants : variants.filter((v) => v.status !== false);
+  const disabledCount = variants.length - variants.filter((v) => v.status !== false).length;
   const attributes: VariantAttribute[] = data?.variantAttributes ?? [];
   const simple = data?.type === 'simple';
   const refresh = () => reexecute({ requestPolicy: 'network-only' });
@@ -642,6 +651,26 @@ export default function Variants({ product }: VariantsProps) {
         {data && !simple && variants.length === 0 && <div>This product has no variants yet.</div>}
 
         {!simple && variants.length > 0 && (
+          <div className="flex justify-end mb-4">
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <StatusToggle
+                enabled={showDisabled}
+                busy={false}
+                title={showDisabled ? 'Hide disabled variants' : 'Show disabled variants'}
+                onToggle={() => setShowDisabled(!showDisabled)}
+              />
+              <span>
+                Show disabled{disabledCount > 0 ? ` (${disabledCount})` : ''}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {!simple && variants.length > 0 && shownVariants.length === 0 && (
+          <div className="text-textSubdued">Every variant is disabled.</div>
+        )}
+
+        {!simple && shownVariants.length > 0 && (
           <table className="listing">
             <thead>
               <tr>
@@ -656,7 +685,7 @@ export default function Variants({ product }: VariantsProps) {
               </tr>
             </thead>
             <tbody>
-              {variants.map((variant) => (
+              {shownVariants.map((variant) => (
                 <tr key={variant.uuid}>
                   <td>
                     <div>
@@ -689,7 +718,7 @@ export default function Variants({ product }: VariantsProps) {
                   <td>{variant.price?.text}</td>
                   {showMemberPrices && <td>{variant.memberPrice?.text ?? '—'}</td>}
                   <td>{variant.totalSeats ?? 0}</td>
-                  <td>{variant.usageCount}</td>
+                  <td>{variant.seatsUsed}</td>
                   <td>
                     <StatusToggle
                       enabled={variant.status !== false}
