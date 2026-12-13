@@ -129,6 +129,20 @@ export default async function registerDefaultOrderCollectionFilters(): Promise<
       }
     },
     {
+      // The order status (GLOSSARY "Orders"), #274
+      key: 'status',
+      operation: ['eq'],
+      callback: (query, operation, value, currentFilters) => {
+        query.andWhere('order.status', OPERATION_MAP[operation], value);
+
+        currentFilters.push({
+          key: 'status',
+          operation,
+          value
+        });
+      }
+    },
+    {
       key: 'ob',
       operation: ['eq'],
       callback: (query, operation, value, currentFilters) => {
