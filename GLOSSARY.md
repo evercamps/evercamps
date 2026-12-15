@@ -117,6 +117,16 @@ Money paid back on a completed order, in part or in full. It changes neither the
 A participant's membership of the organiser's club for one calendar year, shown by the membership number the customer enters when registering the participant. The organiser checks it.
 _Avoid_: Member, lid, subscription
 
+### Promotions
+
+**Coupon**:
+A discount a customer gets by entering its code in the storefront.
+_Avoid_: Voucher, promo code, discount code
+
+**Automatic discount**:
+A discount the organiser sets up that applies without a code, as soon as an order meets its conditions. Never applied to an order the organiser creates in the admin.
+_Avoid_: Cart rule, price rule, promotion rule
+
 ### Running a camp
 
 **Camp day**:
