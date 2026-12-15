@@ -1,0 +1,37 @@
+"""
+A discount the organiser sets up that applies without a code (ADR-0016):
+the amount off each registration that meets all of its conditions.
+"""
+type AutomaticDiscount {
+  automaticDiscountId: Int!
+  uuid: String!
+  name: String!
+  amount: Float!
+  status: Boolean!
+  combines: Boolean!
+  """
+  The conditions as stored: [{ type, ... }]
+  """
+  conditions: JSON!
+  """
+  The conditions in one sentence, e.g. "Order placed before 31-03-2027 · extra participants with the same Periode"
+  """
+  conditionSummary: String!
+  editUrl: String!
+  updateApi: String!
+  deleteApi: String!
+}
+
+"""
+A condition the organiser can add to an automatic discount
+"""
+type AutomaticDiscountConditionType {
+  type: String!
+  label: String!
+}
+
+extend type Query {
+  automaticDiscount(id: Int): AutomaticDiscount
+  automaticDiscounts: [AutomaticDiscount!]!
+  automaticDiscountConditionTypes: [AutomaticDiscountConditionType!]!
+}

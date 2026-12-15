@@ -1,0 +1,5 @@
+{
+  "methods": ["PATCH"],
+  "path": "/automaticDiscounts/:id",
+  "access": "private"
+}

@@ -30,6 +30,8 @@ interface Order {
   totalQty: number;
   totalTaxAmount: Money;
   discountAmount: Money;
+  couponDiscountAmount: Money;
+  automaticDiscounts: { uuid: string; name: string; amount: Money }[];
   grandTotal: Money;
   subTotal: Money;
   shippingFeeInclTax: Money;
@@ -53,6 +55,8 @@ export default function OrderSummary({
     totalQty,
     totalTaxAmount,
     discountAmount,
+    couponDiscountAmount,
+    automaticDiscounts,
     grandTotal,
     subTotal,
     shippingFeeInclTax,
@@ -112,7 +116,8 @@ export default function OrderSummary({
               component: { default: Discount },
               props: {
                 code: coupon,
-                discount: discountAmount.text
+                discount: couponDiscountAmount.text,
+                automaticDiscounts
               },
               sortOrder: 15
             },
@@ -164,6 +169,16 @@ export const query = `
       }
       discountAmount {
         text(currency: getContextValue("orderCurrency"))
+      }
+      couponDiscountAmount {
+        text(currency: getContextValue("orderCurrency"))
+      }
+      automaticDiscounts {
+        uuid
+        name
+        amount {
+          text(currency: getContextValue("orderCurrency"))
+        }
       }
       grandTotal {
         text(currency: getContextValue("orderCurrency"))

@@ -1,11 +1,24 @@
 import Area from '@components/Area';
 import { CartSummary } from '@components/frontStore/checkout/checkout/summary/Cart';
 import { Items } from '@components/frontStore/checkout/checkout/summary/Items';
-import PropTypes from 'prop-types';
 import React from 'react';
 import './SummaryMobile.scss';
 
-export default function Summary({ cart, setting: { priceIncludingTax } }) {
+interface Money {
+  value?: number;
+  text: string;
+}
+
+interface SummaryProps {
+  cart: {
+    items: Array<Record<string, any>>;
+    shippingFeeInclTax: Money;
+    [key: string]: any;
+  };
+  setting: { priceIncludingTax: boolean };
+}
+
+export default function Summary({ cart, setting: { priceIncludingTax } }: SummaryProps) {
   return (
     <Area
       id="checkoutSummary"
@@ -27,48 +40,6 @@ export default function Summary({ cart, setting: { priceIncludingTax } }) {
     />
   );
 }
-
-Summary.propTypes = {
-  cart: PropTypes.shape({
-    items: PropTypes.arrayOf(
-      PropTypes.shape({
-        thumbnail: PropTypes.string,
-        productName: PropTypes.string,
-        qty: PropTypes.number,
-        lineTotalInclTax: PropTypes.shape({
-          text: PropTypes.string
-        }),
-        lineTotal: PropTypes.shape({
-          text: PropTypes.string
-        })
-      })
-    ),
-    totalQty: PropTypes.number,
-    subTotal: PropTypes.shape({
-      text: PropTypes.string
-    }),
-    subTotalInclTax: PropTypes.shape({
-      text: PropTypes.string
-    }),
-    grandTotal: PropTypes.shape({
-      text: PropTypes.string
-    }),
-    discountAmount: PropTypes.shape({
-      text: PropTypes.string
-    }),
-    totalTaxAmount: PropTypes.shape({
-      text: PropTypes.string
-    }),
-    shippingFeeInclTax: PropTypes.shape({
-      text: PropTypes.string
-    }),
-    shippingMethodName: PropTypes.string,
-    coupon: PropTypes.string
-  }).isRequired,
-  setting: PropTypes.shape({
-    priceIncludingTax: PropTypes.bool
-  }).isRequired
-};
 
 export const layout = {
   areaId: 'beforePlaceOrderButton',
@@ -104,6 +75,18 @@ export const query = `
         text
       }
       shippingMethodName
+      couponDiscountAmount {
+        value
+        text
+      }
+      automaticDiscounts {
+        uuid
+        name
+        amount {
+          value
+          text
+        }
+      }
       coupon
       items {
         thumbnail
