@@ -1,5 +1,6 @@
 export interface ItemContext {
   getData(key: string): any;
+  setData(key: string, value: any, force?: boolean): Promise<any>;
   setError(key: string, message: string | undefined): void;
   getCart(): CartContext;
   getProduct(): Promise<Record<string, any>>;

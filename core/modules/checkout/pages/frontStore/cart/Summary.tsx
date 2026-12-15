@@ -2,14 +2,15 @@ import Area from '@components/Area';
 import Button from '@components/form/Button';
 import { Tax } from '@components/frontStore/checkout/checkout/summary/cart/Tax';
 import { Total } from '@components/frontStore/checkout/checkout/summary/cart/Total';
-import PropTypes from 'prop-types';
 import React from 'react';
 import { _ } from '../../../../../lib/locale/translate/_.js';
 
-function Subtotal({ subTotal = {
-    value: 0,
-    text: ''
-  } }) {
+interface Money {
+  value?: number;
+  text: string;
+}
+
+function Subtotal({ subTotal = { value: 0, text: '' } }: { subTotal?: Money }) {
   return (
     <div className="flex justify-between gap-12">
       <div>{_('Sub total')}</div>
@@ -18,37 +19,47 @@ function Subtotal({ subTotal = {
   );
 }
 
-Subtotal.propTypes = {
-  subTotal: PropTypes.shape({
-    value: PropTypes.number,
-    text: PropTypes.string
-  })
-};
+// Each automatic discount on its own line (ADR-0016), then the coupon with
+// only its own part of the discount.
+interface DiscountProps {
+  couponDiscountAmount?: Money;
+  coupon?: string | null;
+  automaticDiscounts?: Array<{ uuid: string; name: string; amount: Money }>;
+}
 
-function Discount({ discountAmount = {
-    value: 0,
-    text: ''
-  }, coupon = '' }) {
-  if (!coupon) {
-    return null;
-  }
+function Discount({ couponDiscountAmount = { value: 0, text: '' }, coupon = '', automaticDiscounts = [] }: DiscountProps) {
   return (
-    <div className="flex justify-between gap-12">
-      <div>{_('Discount(${coupon})', { coupon })}</div>
-      <div className="text-right">{discountAmount.text}</div>
-    </div>
+    <>
+      {automaticDiscounts.map((discount) => (
+        <div key={discount.uuid} className="flex justify-between gap-12">
+          <div>{discount.name}</div>
+          <div className="text-right">-{discount.amount.text}</div>
+        </div>
+      ))}
+      {coupon && (
+        <div className="flex justify-between gap-12">
+          <div>{_('Discount(${coupon})', { coupon })}</div>
+          <div className="text-right">{couponDiscountAmount.text}</div>
+        </div>
+      )}
+    </>
   );
 }
 
-Discount.propTypes = {
-  discountAmount: PropTypes.shape({
-    value: PropTypes.number,
-    text: PropTypes.string
-  }),
-  coupon: PropTypes.string
-};
-
-
+interface SummaryProps {
+  checkoutUrl: string;
+  cart: {
+    totalQty?: number;
+    subTotal: Money;
+    subTotalInclTax: Money;
+    totalTaxAmount: Money;
+    grandTotal: Money;
+    coupon?: string | null;
+    couponDiscountAmount?: Money;
+    automaticDiscounts?: DiscountProps['automaticDiscounts'];
+  };
+  setting: { priceIncludingTax: boolean };
+}
 
 function Summary({
   checkoutUrl,
@@ -59,10 +70,11 @@ function Summary({
     totalTaxAmount,
     grandTotal,
     coupon,
-    discountAmount
+    couponDiscountAmount,
+    automaticDiscounts
   },
   setting: { priceIncludingTax }
-}) {
+}: SummaryProps) {
   if (totalQty === undefined || totalQty <= 0) {
     return null;
   }
@@ -84,7 +96,7 @@ function Summary({
             },
             {
               component: { default: Discount },
-              props: { discountAmount, coupon },
+              props: { couponDiscountAmount, coupon, automaticDiscounts },
               sortOrder: 20,
               id: 'shoppingCartDiscount'
             },
@@ -120,37 +132,6 @@ function Summary({
   );
 }
 
-Summary.propTypes = {
-  checkoutUrl: PropTypes.string.isRequired,
-  cart: PropTypes.shape({
-    totalQty: PropTypes.number,
-    subTotal: PropTypes.shape({
-      value: PropTypes.number,
-      text: PropTypes.string
-    }),
-    subTotalInclTax: PropTypes.shape({
-      value: PropTypes.number,
-      text: PropTypes.string
-    }),
-    totalTaxAmount: PropTypes.shape({
-      value: PropTypes.number,
-      text: PropTypes.string
-    }),
-    discountAmount: PropTypes.shape({
-      value: PropTypes.number,
-      text: PropTypes.string
-    }),
-    coupon: PropTypes.string,
-    grandTotal: PropTypes.shape({
-      value: PropTypes.number,
-      text: PropTypes.string
-    })
-  }).isRequired,
-  setting: PropTypes.shape({
-    priceIncludingTax: PropTypes.bool
-  }).isRequired
-};
-
 export default Summary;
 
 export const layout = {
@@ -182,6 +163,18 @@ export const query = `
       discountAmount {
         value
         text
+      }
+      couponDiscountAmount {
+        value
+        text
+      }
+      automaticDiscounts {
+        uuid
+        name
+        amount {
+          value
+          text
+        }
       }
       coupon
     }

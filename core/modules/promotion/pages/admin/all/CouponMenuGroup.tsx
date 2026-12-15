@@ -1,9 +1,14 @@
 import { NavigationItemGroup } from '@components/admin/cms/NavigationItemGroup';
 import Icon from '@heroicons/react/solid/esm/GiftIcon';
-import PropTypes from 'prop-types';
+import AutomaticIcon from '@heroicons/react/solid/esm/LightningBoltIcon';
 import React from 'react';
 
-export default function CatalogMenuGroup({ couponGrid }) {
+interface PromotionMenuGroupProps {
+  couponGrid: string;
+  automaticDiscountGrid: string;
+}
+
+export default function PromotionMenuGroup({ couponGrid, automaticDiscountGrid }: PromotionMenuGroupProps) {
   return (
     <NavigationItemGroup
       id="couponMenuGroup"
@@ -13,15 +18,16 @@ export default function CatalogMenuGroup({ couponGrid }) {
           Icon,
           url: couponGrid,
           title: 'Coupons'
+        },
+        {
+          Icon: AutomaticIcon,
+          url: automaticDiscountGrid,
+          title: 'Automatic discounts'
         }
       ]}
     />
   );
 }
-
-CatalogMenuGroup.propTypes = {
-  couponGrid: PropTypes.string.isRequired
-};
 
 export const layout = {
   areaId: 'adminMenu',
@@ -31,5 +37,6 @@ export const layout = {
 export const query = `
   query Query {
     couponGrid: url(routeId:"couponGrid")
+    automaticDiscountGrid: url(routeId:"automaticDiscountGrid")
   }
 `;

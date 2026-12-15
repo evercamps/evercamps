@@ -33,6 +33,7 @@ export default {
     "**/core/modules/catalog/tests/unit/**/*.test.[jt]s",
     "**/core/modules/camp/tests/unit/**/*.test.[jt]s",
     "**/core/modules/checkout/tests/unit/**/*.test.[jt]s",
+    "**/core/modules/promotion/tests/unit/**/*.test.[jt]s",
     "**/core/modules/setting/tests/unit/**/*.test.[jt]s",
     "**/core/modules/oms/tests/unit/**/*.test.[jt]s",
     "**/core/modules/mollie/tests/unit/**/*.test.[jt]s",

@@ -1,0 +1,48 @@
+"""
+An automatic discount that applied to a cart or an order (ADR-0016): a copy
+of its name and what it took off in total, so a placed order never changes
+when the automatic discount is edited or deleted.
+"""
+type AppliedAutomaticDiscount {
+  uuid: String!
+  name: String!
+  amount: Price!
+}
+
+extend type Cart {
+  """
+  The part of discountAmount that comes from automatic discounts
+  """
+  automaticDiscountAmount: Price!
+  """
+  The part of discountAmount that comes from the coupon
+  """
+  couponDiscountAmount: Price!
+  automaticDiscounts: [AppliedAutomaticDiscount!]!
+}
+
+extend type CartItem {
+  """
+  The part of discountAmount that comes from automatic discounts
+  """
+  automaticDiscountAmount: Price!
+}
+
+extend type Order {
+  """
+  The part of discountAmount that comes from automatic discounts
+  """
+  automaticDiscountAmount: Price!
+  """
+  The part of discountAmount that comes from the coupon
+  """
+  couponDiscountAmount: Price!
+  automaticDiscounts: [AppliedAutomaticDiscount!]!
+}
+
+extend type OrderItem {
+  """
+  The part of discountAmount that comes from automatic discounts
+  """
+  automaticDiscountAmount: Price!
+}

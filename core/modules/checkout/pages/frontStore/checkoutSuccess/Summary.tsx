@@ -1,11 +1,24 @@
 import Area from '@components/Area';
 import { Items } from '@components/frontStore/checkout/success/summary/items/Items';
 import { OrderSummary } from '@components/frontStore/checkout/success/summary/order/OrderSummary';
-import PropTypes from 'prop-types';
 import React from 'react';
 import './Summary.scss';
 
-export default function Summary({ order, setting: { priceIncludingTax } }) {
+interface SummaryProps {
+  order: {
+    items: Array<{
+      productName: string;
+      qty: number;
+      thumbnail?: string;
+      lineTotalInclTax: { text: string };
+      lineTotal: { text: string };
+    }>;
+    [key: string]: any;
+  };
+  setting: { priceIncludingTax: boolean };
+}
+
+export default function Summary({ order, setting: { priceIncludingTax } }: SummaryProps) {
   return (
     <Area
       id="checkoutSuccessSummary"
@@ -28,47 +41,6 @@ export default function Summary({ order, setting: { priceIncludingTax } }) {
   );
 }
 
-Summary.propTypes = {
-  order: PropTypes.shape({
-    items: PropTypes.arrayOf(
-      PropTypes.shape({
-        productName: PropTypes.string.isRequired,
-        qty: PropTypes.number.isRequired,
-        thumbnail: PropTypes.string,
-        lineTotalInclTax: PropTypes.shape({
-          text: PropTypes.string.isRequired
-        }).isRequired,
-        lineTotal: PropTypes.shape({
-          text: PropTypes.string.isRequired
-        }).isRequired
-      })
-    ).isRequired,
-    discountAmount: PropTypes.shape({
-      text: PropTypes.string.isRequired
-    }),
-    grandTotal: PropTypes.shape({
-      text: PropTypes.string.isRequired
-    }),
-    shippingFeeInclTax: PropTypes.shape({
-      text: PropTypes.string.isRequired
-    }),
-    shippingMethodName: PropTypes.string,
-    subTotal: PropTypes.shape({
-      text: PropTypes.string
-    }),
-    subTotalInclTax: PropTypes.shape({
-      text: PropTypes.string
-    }),
-    totalTaxAmount: PropTypes.shape({
-      text: PropTypes.string
-    }),
-    coupon: PropTypes.string
-  }).isRequired,
-  setting: PropTypes.shape({
-    priceIncludingTax: PropTypes.bool
-  }).isRequired
-};
-
 export const layout = {
   areaId: 'checkoutSuccessPageRight',
   sortOrder: 10
@@ -81,6 +53,18 @@ export const query = `
       discountAmount {
         value
         text
+      }
+      couponDiscountAmount {
+        value
+        text
+      }
+      automaticDiscounts {
+        uuid
+        name
+        amount {
+          value
+          text
+        }
       }
       coupon
       shippingMethodName
