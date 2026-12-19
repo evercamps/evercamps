@@ -10,7 +10,8 @@ export default function Sorting() {
     // Check if this is browser or server
     if (typeof window !== 'undefined') {
       const params = new URL(document.location).searchParams;
-      return params.get('ob') || 'id';
+      // No `ob`: the display order (ADR-0017), shown as "Default"
+      return params.get('ob') || '';
     } else {
       return undefined;
     }
