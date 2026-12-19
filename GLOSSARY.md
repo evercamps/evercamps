@@ -20,6 +20,10 @@ _Avoid_: Shop in construction, maintenance mode, under construction
 Something that can be booked, usually a camp. It holds what all its variants have in common, and the values a new variant starts with.
 _Avoid_: Configurable product, parent product
 
+**Display order**:
+The order in which the organiser wants products to appear on the storefront. The organiser gives each product a whole number from 0 up; lower numbers come first, and products with the same number show newest first. A product starts at 10, so the organiser can move products ahead of the rest without renumbering them. There is one display order for all products, and every storefront page that lists products follows it unless the customer sorts by something else, such as price.
+_Avoid_: Position, sort order, ranking, manual sort
+
 **Variant**:
 One bookable option of a product, such as a camp week, with its own price and seats. Every product has at least one. A new variant starts with its product's values; after that it keeps its own. A variant is named by its variant attribute values, such as "Week 1 – zomer 2027"; it has no name of its own. When a product has more than one variant, each one has variant attribute values that set it apart from the others. A product's only variant may have none, and is then shown by the product's name alone.
 _Avoid_: Variant group, child product, sibling product, configurable product, variant title

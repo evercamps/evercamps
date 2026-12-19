@@ -3,6 +3,7 @@ import uniqid from 'uniqid';
 import { OPERATION_MAP } from '../../../lib/util/filterOperationMap.js';
 import { getValueSync } from '../../../lib/util/registry.js';
 import { PRODUCT_STOCK } from './product/productStock.js';
+import { orderByDefault, orderByDisplayOrder } from './productSortOrder.js';
 
 interface CurrentFilter {
   key: string;
@@ -276,7 +277,10 @@ export default async function registerDefaultProductCollectionFilters(
               query.orderBy(PRODUCT_STOCK),
 
             status: (query) =>
-              query.orderBy('product.status')
+              query.orderBy('product.status'),
+
+            display_order: (query) =>
+              orderByDisplayOrder(query)
           },
           {
             isAdmin
@@ -295,10 +299,7 @@ export default async function registerDefaultProductCollectionFilters(
             value: filterValue
           });
         } else {
-          query.orderBy(
-            'product.product_id',
-            'DESC'
-          );
+          orderByDefault(query, isAdmin);
         }
       }
     }
