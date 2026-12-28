@@ -3,7 +3,7 @@ import uniqid from 'uniqid';
 import { OPERATION_MAP } from '../../../lib/util/filterOperationMap.js';
 import { getValueSync } from '../../../lib/util/registry.js';
 import { PRODUCT_STOCK } from './product/productStock.js';
-import { orderByDefault, orderByDisplayOrder } from './productSortOrder.js';
+import { orderByDefault } from './productSortOrder.js';
 
 interface CurrentFilter {
   key: string;
@@ -277,10 +277,7 @@ export default async function registerDefaultProductCollectionFilters(
               query.orderBy(PRODUCT_STOCK),
 
             status: (query) =>
-              query.orderBy('product.status'),
-
-            display_order: (query) =>
-              orderByDisplayOrder(query)
+              query.orderBy('product.status')
           },
           {
             isAdmin

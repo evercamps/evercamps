@@ -1,0 +1,5 @@
+{
+  "methods": ["PUT"],
+  "path": "/products/display-order",
+  "access": "private"
+}
