@@ -3,6 +3,7 @@ import { pool } from '../../../lib/postgres/connection.js';
 import { camelCase } from '../../../lib/util/camelCase.js';
 import { getConfig } from '../../../lib/util/getConfig.js';
 import { getValue } from '../../../lib/util/registry.js';
+import { breakTiesNewestFirst, orderByDefault } from './productSortOrder.js';
 
 interface FilterInput {
   key: string;
@@ -42,6 +43,7 @@ export class ProductCollection {
 
   constructor(baseQuery: any) {
     this.baseQuery = baseQuery;
+    breakTiesNewestFirst(this.baseQuery);
     this.baseQuery.orderBy('product.product_id', 'DESC');
   }
 
@@ -84,6 +86,10 @@ export class ProductCollection {
           );
       }
     }
+
+    // The display order on the storefront, newest first in the admin
+    // (ADR-0017); `ob`/`od` below can still change it.
+    orderByDefault(this.baseQuery, isAdmin);
 
     const currentFilters: CurrentFilter[] = [];
 

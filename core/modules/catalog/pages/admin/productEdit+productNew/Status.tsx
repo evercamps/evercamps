@@ -6,6 +6,7 @@ import React from 'react';
 interface Product {
   status?: number;
   visibility?: number;
+  displayOrder?: number;
   manageRegistrations?: number;
 }
 
@@ -16,6 +17,7 @@ interface StatusProps {
 const DEFAULT_PRODUCT: Product = {
   status: 1,
   visibility: 1,
+  displayOrder: 10,
   manageRegistrations: 1
 };
 
@@ -62,6 +64,19 @@ export default function Status({ product: productProp }: StatusProps) {
 
       <Card.Session>
         <Field
+          id="displayOrder"
+          name="display_order"
+          value={product.displayOrder ?? 10}
+          label="Display order"
+          instruction="Lower numbers show first on the storefront. Products with the same number show newest first."
+          type="text"
+          inputMode="numeric"
+          validationRules={['notEmpty']}
+        />
+      </Card.Session>
+
+      <Card.Session>
+        <Field
           id="manageRegistrations"
           name="manage_registrations"
           value={product.manageRegistrations ?? 1}
@@ -93,6 +108,7 @@ export const query = `
     product(id: getContextValue("productId", null)) {
       status
       visibility
+      displayOrder
       manageRegistrations
       category {
         value: categoryId

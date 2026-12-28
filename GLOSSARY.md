@@ -21,7 +21,7 @@ Something that can be booked, usually a camp. It holds what all its variants hav
 _Avoid_: Configurable product, parent product
 
 **Display order**:
-The order in which the organiser wants products to appear on the storefront. There is one display order for all products, and every storefront page that lists products follows it unless the customer sorts by something else, such as price. A new product comes first.
+The order in which the organiser wants products to appear on the storefront. The organiser gives each product a whole number from 0 up; lower numbers come first, and products with the same number show newest first. A product starts at 10, so the organiser can move products ahead of the rest without renumbering them. There is one display order for all products, and every storefront page that lists products follows it unless the customer sorts by something else, such as price.
 _Avoid_: Position, sort order, ranking, manual sort
 
 **Variant**:

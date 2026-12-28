@@ -1,3 +1,4 @@
+import DisplayOrderRow from '@components/admin/catalog/productGrid/rows/DisplayOrderRow';
 import ProductPriceRow from '@components/admin/catalog/productGrid/rows/PriceRow';
 import ProductNameRow from '@components/admin/catalog/productGrid/rows/ProductName';
 import QtyRow from '@components/admin/catalog/productGrid/rows/QtyRow';
@@ -32,6 +33,7 @@ interface Product {
   };
   sku?: string;
   status?: number;
+  displayOrder?: number;
   inventory?: {
     // null: the product does not manage its stock
     stock?: number | null;
@@ -462,6 +464,18 @@ export default function ProductGrid({
                     )
                   },
                   sortOrder: 30
+                },
+                {
+                  component: {
+                    default: () => (
+                      <SortableHeader
+                        title="Display order"
+                        name="display_order"
+                        currentFilters={currentFilters}
+                      />
+                    )
+                  },
+                  sortOrder: 35
                 }
               ]}
             />
@@ -564,6 +578,17 @@ export default function ProductGrid({
                       )
                     },
                     sortOrder: 30
+                  },
+                  {
+                    component: {
+                      default: () => (
+                        <DisplayOrderRow
+                          displayOrder={p.displayOrder}
+                          updateApi={p.updateApi}
+                        />
+                      )
+                    },
+                    sortOrder: 35
                   }
                 ]}
               />
@@ -604,6 +629,7 @@ export const query = `
         }
         sku
         status
+        displayOrder
         inventory {
           stock
         }

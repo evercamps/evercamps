@@ -22,6 +22,8 @@ type Product {
   "'simple' (one default variant, edited through the product fields) or 'configurable' (has its own variants)."
   type: String!
   visibility: Int
+  "Display order on the storefront (ADR-0017): lower first, ties newest first."
+  displayOrder: Int!
   manageRegistrations: Int
   groupId: ID
   url: String

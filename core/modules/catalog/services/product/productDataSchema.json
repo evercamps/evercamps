@@ -89,6 +89,15 @@
       "type": ["integer", "string"],
       "enum": [0, 1, "0", "1"]
     },
+    "display_order": {
+      "type": ["integer", "string"],
+      "pattern": "^[0-9]+$",
+      "minimum": 0,
+      "errorMessage": {
+        "pattern": "Display order should be a whole number of 0 or more",
+        "minimum": "Display order should be a whole number of 0 or more"
+      }
+    },
     "manage_registrations": {
       "type": ["integer", "string"],
       "enum": [0, 1, "0", "1"]
