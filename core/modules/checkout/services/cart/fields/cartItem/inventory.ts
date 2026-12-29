@@ -15,7 +15,11 @@ export const inventoryFields: ItemField[] = [
         // variant, availability is that variant's seats minus the seats
         // already reserved by orders; without one (product with only real
         // variants and none chosen) the legacy product qty is used.
-        if (product.manage_stock === true) {
+        if (product.stock_availability === false && !isAdminItem(this)) {
+          // The organiser switched the product off, also when it does not
+          // manage its stock. An organiser may still book it (ADR-0010).
+          this.setError('qty', 'This item is out of stock');
+        } else if (product.manage_stock === true) {
           const variant = await this.getVariant();
           const available = variant
             ? parseInt(variant.total_seats ?? 0, 10) - parseInt(variant.reserved_seats ?? 0, 10)

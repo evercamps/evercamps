@@ -75,6 +75,9 @@ export const fragments = `
       alt
       url: listing
     }
+    inventory {
+      isInStock
+    }
     url
   }
 `;

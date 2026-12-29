@@ -46,6 +46,20 @@ const variants = [
   { product_variant_id: 2002, product_id: CAMP, sku: 'ADMIN-CAMP-W2', price: '230.0000', member_price: null, status: true, total_seats: 10, reserved_seats: 0 }
 ];
 
+// Switched off by the organiser ("Stock availability: No"); stock not managed
+const SWITCHED_OFF = 201;
+products.push({
+  product_id: SWITCHED_OFF,
+  name: 'Zeilkamp',
+  sku: 'ADMIN-OFF',
+  price: 100,
+  status: true,
+  manage_stock: false,
+  stock_availability: false,
+  tax_class: 1
+});
+variants.push({ product_variant_id: 2011, product_id: SWITCHED_OFF, sku: 'ADMIN-OFF-W1', price: '100.0000', member_price: null, status: true, total_seats: 10, reserved_seats: 0 });
+
 addProcessor('cartItemVariantLoaderFunction', () => async (productId, variantId) =>
   variants.find((v) => (variantId ? v.product_variant_id === variantId : false)) ?? null
 );
@@ -118,6 +132,15 @@ describe('admin cart (ADR-0010)', () => {
 
     const storefront = new Cart({ status: 1 });
     await expect(storefront.addItem(CAMP, 1, register(2001))).rejects.toThrow();
+  });
+
+  it("doesn't block a product that is switched off, which a storefront cart does", async () => {
+    const cart = await adminCart();
+    const item = await cart.addItem(SWITCHED_OFF, 1, register(2011));
+    expect(item.hasError()).toBe(false);
+
+    const storefront = new Cart({ status: 1 });
+    await expect(storefront.addItem(SWITCHED_OFF, 1, register(2011))).rejects.toThrow('out of stock');
   });
 
   it('never applies a coupon', async () => {
