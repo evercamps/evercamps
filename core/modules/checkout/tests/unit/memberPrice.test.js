@@ -34,7 +34,6 @@ products.push(
     sku: 'CAMP',
     price: 230,
     status: true,
-    qty: 100,
     manage_stock: true,
     tax_class: null
   },
@@ -44,7 +43,6 @@ products.push(
     sku: 'SHIRT',
     price: 20,
     status: true,
-    qty: 100,
     tax_class: null
   }
 );
@@ -53,11 +51,14 @@ const variants = [
   // Week 1: member price, 2 seats
   { product_variant_id: 1001, product_id: CAMP, sku: 'CAMP-W1', price: '230.0000', member_price: '210.0000', status: true, total_seats: 2, reserved_seats: 0 },
   // Week 2: no member price
-  { product_variant_id: 1002, product_id: CAMP, sku: 'CAMP-W2', price: '230.0000', member_price: null, status: true, total_seats: 10, reserved_seats: 0 }
+  { product_variant_id: 1002, product_id: CAMP, sku: 'CAMP-W2', price: '230.0000', member_price: null, status: true, total_seats: 10, reserved_seats: 0 },
+  { product_variant_id: 1011, product_id: 101, sku: 'SHIRT', price: '20.0000', member_price: null, is_default: true, status: true, total_seats: 100, reserved_seats: 0 }
 ];
 
 addProcessor('cartItemVariantLoaderFunction', () => async (productId, variantId) =>
-  variants.find((v) => (variantId ? v.product_variant_id === variantId : false)) ?? null
+  variants.find((v) =>
+    variantId ? v.product_variant_id === variantId : v.product_id === productId && v.is_default
+  ) ?? null
 );
 
 function register(firstName, membershipNumber, variantId = 1001) {
@@ -68,6 +69,13 @@ function register(firstName, membershipNumber, variantId = 1001) {
     extraData: membershipNumber ? { membership_number: membershipNumber } : undefined
   };
 }
+
+describe('a product with several weeks', () => {
+  it("can't be added without choosing one (#261)", async () => {
+    const cart = new Cart({ status: 1 });
+    await expect(cart.addItem(CAMP, 1, {})).rejects.toThrow('Please choose a week');
+  });
+});
 
 describe('member price', () => {
   it('charges the member price for a registration with a membership number', async () => {

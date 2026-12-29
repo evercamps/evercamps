@@ -57,7 +57,6 @@ export class Item extends (DataObject as any) {
       productId: number,
       variantId: number | null | undefined
     ) => Promise<any>;
-    // No loader registered (e.g. unit tests): no variant, product-level fallback.
     this.#variant = loaderFunction
       ? await loaderFunction(this.getData('product_id'), id)
       : null;

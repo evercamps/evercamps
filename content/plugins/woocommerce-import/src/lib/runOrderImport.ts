@@ -1,6 +1,5 @@
 import {
   commit,
-  execute,
   getConnection,
   insert,
   PoolClient,
@@ -278,28 +277,6 @@ async function insertAddress(
   return result.insertId;
 }
 
-// The reduce_product_stock_when_order_placed() trigger (see checkout module
-// migrations) decrements product_inventory.qty on every order_item insert.
-// Product import already synced current stock levels from WooCommerce (which
-// already reflect these historical orders having been placed there), so
-// letting the trigger fire again here would double-count the deduction -
-// this immediately adds the same qty back for managed-stock products,
-// mirroring the trigger's own WHERE clause so it stays a no-op for
-// non-managed products.
-async function compensateStockTrigger(
-  productId: number | null,
-  qty: number,
-  connection: PoolClient
-): Promise<void> {
-  if(!productId) {
-    return; 
-  }
-  await execute(
-    connection,
-    `UPDATE product_inventory SET qty = qty + ${qty} WHERE product_inventory_product_id = ${productId} AND manage_stock = TRUE`
-  );
-}
-
 // "order" carries a NOT NULL cart_id with no FK to "cart" and nothing in the
 // app reads it back, so imported orders point at this placeholder instead of
 // creating a real (and otherwise unused) cart/cart_item row per order.
@@ -404,8 +381,6 @@ async function createOrder(
       })
       .execute(connection);
     orderItemIds.set(item.externalLineItemId, orderItem.insertId);
-
-    await compensateStockTrigger(productId, item.qty, connection);
   }
 
   await insert('order_activity')

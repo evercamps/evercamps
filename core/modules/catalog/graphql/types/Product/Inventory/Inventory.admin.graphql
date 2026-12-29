@@ -1,4 +1,7 @@
 extend type Inventory {
+  """
+  How many a simple product has left: the free seats of its default variant.
+  """
   qty: Int!
   """
   How many more of the product's variants can still be sold; null when the

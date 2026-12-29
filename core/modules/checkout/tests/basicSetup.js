@@ -60,6 +60,26 @@ addProcessor('cartItemProductLoaderFunction', () => {
   };
 });
 
+// Every product has a default variant with the product's own values
+addProcessor('cartItemVariantLoaderFunction', () => {
+  return (productId) => {
+    const product = products.find((p) => p.product_id === productId);
+    return product
+      ? {
+          product_variant_id: productId,
+          product_id: productId,
+          sku: product.sku,
+          price: product.price,
+          member_price: null,
+          is_default: true,
+          status: true,
+          total_seats: 100,
+          reserved_seats: 0
+        }
+      : null;
+  };
+});
+
 addProcessor('couponLoaderFunction', () => {
   return (code) => {
     return coupons.find((coupon) => coupon.coupon === code);

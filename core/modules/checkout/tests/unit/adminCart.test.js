@@ -34,7 +34,6 @@ products.push({
   sku: 'ADMIN-CAMP',
   price: 230,
   status: true,
-  qty: 100,
   manage_stock: true,
   // taxRates[1] = 10%
   tax_class: 1

@@ -5,6 +5,7 @@ import pg from 'pg';
 import 'dotenv/config';
 import migrateProductStock from '../../migration/Version-1.1.9.js';
 import {
+  getQuantityLeft,
   isProductInStock,
   onlyListedProducts,
   PRODUCT_STOCK
@@ -60,10 +61,10 @@ async function createProduct(manageStock: boolean, available = true): Promise<nu
     [unique('camp'), groupId]
   );
   await client.query(
-    `INSERT INTO product_inventory (product_inventory_product_id, qty, manage_stock, stock_availability)
-     VALUES ($1, 999, $2, $3)
+    `INSERT INTO product_inventory (product_inventory_product_id, manage_stock, stock_availability)
+     VALUES ($1, $2, $3)
      ON CONFLICT (product_inventory_product_id)
-     DO UPDATE SET qty = 999, manage_stock = $2, stock_availability = $3`,
+     DO UPDATE SET manage_stock = $2, stock_availability = $3`,
     [product.product_id, manageStock, available]
   );
   return product.product_id;
@@ -266,6 +267,14 @@ describeDb('stock of a product (#242)', () => {
     query.orderBy(PRODUCT_STOCK);
     const rows = await query.execute(connection, false);
     expect(rows.map((r: { product_id: number }) => r.product_id)).toEqual([few, many, unmanaged]);
+  });
+
+  it('has the free seats of its default variant left, whether or not it manages stock', async () => {
+    const product = await createProduct(false);
+    const variant = await addVariant(product, { seats: 20, booked: 5 });
+    expect(await getQuantityLeft(client as any, product)).toBe(0);
+    await client.query(`UPDATE product_variant SET is_default = true WHERE product_variant_id = $1`, [variant]);
+    expect(await getQuantityLeft(client as any, product)).toBe(15);
   });
 
   // #261: the storefront uses the same stock

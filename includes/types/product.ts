@@ -1,5 +1,4 @@
 export type ProductInventoryData = {
-  qty: number,
   manage_stock: boolean,
   stock_availability: boolean,
   [key: string]: any
@@ -16,6 +15,8 @@ export type ProductData = ProductInventoryData & {
   url_key?: string,
   status: string,
   sku: string,
+  // How many are left; saved as the seats of the default variant
+  qty: number,
   price: number,
   group_id: number,
   visibility?: string,

@@ -46,8 +46,7 @@ export default (): void => {
 
   // Resolves the product_variant of a cart item: the requested variant, or the
   // product's default variant when none is requested. Returns null when there
-  // is none (a product with only real variants and none chosen - it then
-  // falls back to product-level sku/price/stock). Includes the seats already
+  // is none (a product with only real variants and none chosen). Includes the seats already
   // reserved by orders, so the inventory field can check availability.
   addProcessor('cartItemVariantLoaderFunction', () => {
     return async (productId: number, variantId: number | null | undefined) => {

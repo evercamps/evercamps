@@ -30,6 +30,28 @@ export async function getProductStock(pool: Pool, productId: number): Promise<nu
   return rows[0]?.stock ?? null;
 }
 
+/**
+ * How many a simple product still has left: the free seats of its default
+ * variant, also when it does not manage its stock. The admin's Quantity field
+ * shows it, and syncDefaultVariant saves it back.
+ */
+export async function getQuantityLeft(
+  connection: Pick<Pool, 'query'>,
+  productId: number
+): Promise<number> {
+  const { rows } = await connection.query(
+    `SELECT GREATEST(ii.total_seats - COALESCE((
+       SELECT SUM(r.seats_held) FROM inventory_reservation r
+       WHERE r.inventory_item_id = ii.inventory_item_id AND r.expires_at IS NULL
+     ), 0), 0)::INT AS qty
+     FROM product_variant pv
+     JOIN inventory_item ii ON ii.variant_id = pv.product_variant_id
+     WHERE pv.product_id = $1 AND pv.is_default = true`,
+    [productId]
+  );
+  return rows[0]?.qty ?? 0;
+}
+
 /** Whether customers can book (a variant of) the product right now. */
 export async function isProductInStock(
   connection: Pick<Pool, 'query'>,
