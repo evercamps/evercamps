@@ -251,7 +251,8 @@ export async function createVariantForLine(input: CreateVariantInput): Promise<{
 
     const variant = await createProductVariant(product.uuid, {
       sku: input.sku,
-      price: input.price,
+      // typed in a text box: a decimal comma is fine
+      price: String(input.price ?? '').trim().replace(',', '.'),
       total_seats: input.totalSeats ?? 0,
       status: input.bookable ?? false,
       options: pairs

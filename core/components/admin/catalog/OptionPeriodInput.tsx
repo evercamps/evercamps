@@ -1,13 +1,18 @@
+import { DateText } from '@components/form/fields/DateText';
+import { Input } from '@components/form/fields/Input';
 import React from 'react';
+import { parseDateText } from '../../../lib/util/dateText.js';
 
 // Start date / end date / days of a "period" attribute option (e.g. kampweek
-// "Week 1 zomer 2026" = 2026-07-06 .. 2026-07-10, 5 days). Native date
-// pickers, controlled. Shared by the attribute edit page and the fiscal
+// "Week 1 zomer 2026" = 2026-07-06 .. 2026-07-10, 5 days). Dates are typed as
+// DD-MM-YYYY, controlled. Shared by the attribute edit page and the fiscal
 // attests page (belgian-administration plugin), so dates are entered the same
 // way everywhere.
 
 export interface OptionPeriodValue {
-  startDate: string; // YYYY-MM-DD or ''
+  // YYYY-MM-DD or ''; while a date is unfinished or wrong, the text as typed
+  // (the server refuses that, so a half-typed date is never saved as empty)
+  startDate: string;
   endDate: string;
   dayCount: string; // '' = count the weekdays between the dates
 }
@@ -61,50 +66,52 @@ export function OptionPeriodInput({
   const invalid = !!start && !!end && end < start;
   const autoDays = start && end && !invalid ? weekdaysBetween(value.startDate, value.endDate) : null;
 
-  const setStart = (startDate: string) => {
+  const id = React.useId();
+
+  const setStart = (typed: string) => {
+    const startDate = parseDateText(typed) ?? typed;
     // Filling in the start of a week proposes its end (Friday); an end that is
-    // already set and still after the start is kept.
-    const keepEnd = value.endDate && parse(value.endDate) && parse(startDate) && value.endDate >= startDate;
+    // already set and still after the start is kept, also while typing.
+    const keepEnd = !parse(startDate) || (!!end && value.endDate >= startDate);
     onChange({ ...value, startDate, endDate: keepEnd ? value.endDate : defaultEndDate(startDate) });
   };
 
-  const missing = (v: string) => required && !v;
+  const dateError = (date: string) => {
+    if (!date) return required ? 'Required' : undefined;
+    // 10 characters = a complete DD-MM-YYYY, so it isn't a real date
+    return date.length >= 10 && !parse(date) ? 'Not a valid date' : undefined;
+  };
 
   return (
-    <div>
-      <div className="grid grid-cols-3 gap-4">
-        <label className="block">
-          {showLabels && <span className="text-sm">Start date</span>}
-          <input
-            className={`form-field w-full ${missing(value.startDate) ? 'border-critical' : ''}`}
-            type="date"
-            value={value.startDate}
-            onChange={(e) => setStart(e.target.value)}
-          />
-        </label>
-        <label className="block">
-          {showLabels && <span className="text-sm">End date</span>}
-          <input
-            className={`form-field w-full ${missing(value.endDate) || invalid ? 'border-critical' : ''}`}
-            type="date"
-            min={value.startDate || undefined}
-            value={value.endDate}
-            onChange={(e) => onChange({ ...value, endDate: e.target.value })}
-          />
-        </label>
-        <label className="block">
-          {showLabels && <span className="text-sm">Days</span>}
-          <input
-            className="form-field w-full"
-            type="number"
-            min="1"
-            placeholder={autoDays ? `Auto (${autoDays})` : 'Auto'}
-            value={value.dayCount}
-            onChange={(e) => onChange({ ...value, dayCount: e.target.value })}
-          />
-        </label>
+    <div className="grid grid-cols-3 gap-4">
+      <div>
+        <DateText
+          id={`${id}-start`}
+          label={showLabels ? 'Start date' : undefined}
+          value={value.startDate}
+          error={dateError(value.startDate)}
+          onChange={setStart}
+        />
       </div>
-      {invalid && <div className="text-critical text-sm mt-1">The end date is before the start date.</div>}
+      <div>
+        <DateText
+          id={`${id}-end`}
+          label={showLabels ? 'End date' : undefined}
+          value={value.endDate}
+          error={invalid ? 'The end date is before the start date.' : dateError(value.endDate)}
+          onChange={(typed) => onChange({ ...value, endDate: parseDateText(typed) ?? typed })}
+        />
+      </div>
+      <div>
+        <Input
+          id={`${id}-days`}
+          label={showLabels ? 'Days' : undefined}
+          inputMode="numeric"
+          placeholder={autoDays ? `Auto (${autoDays})` : 'Auto'}
+          value={value.dayCount}
+          onChange={(e) => onChange({ ...value, dayCount: e.target.value.replace(/\D/g, '') })}
+        />
+      </div>
     </div>
   );
 }

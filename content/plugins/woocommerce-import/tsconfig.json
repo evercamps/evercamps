@@ -16,6 +16,7 @@
     "allowArbitraryExtensions": true,
     "strictNullChecks": true,
     "isolatedModules": false,
+    "rootDirs": ["../../../core", "../../../includes"],
     "paths": {
       "@components/*": ["../../../core/components/*", "../../../includes/components/*"],
       "@includes/types": ["../../../includes/types/index.ts"],

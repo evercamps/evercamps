@@ -27,7 +27,7 @@ function emptyToNull(value: unknown): string | null {
 function parseDate(value: string, label: string, optionText: string): Date {
   const date = new Date(`${value}T00:00:00Z`);
   if (!DATE_PATTERN.test(value) || Number.isNaN(date.getTime())) {
-    throw new Error(`Option "${optionText}": ${label} must be a date (YYYY-MM-DD)`);
+    throw new Error(`Option "${optionText}": ${label} must be a date (DD-MM-YYYY)`);
   }
   return date;
 }

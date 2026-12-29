@@ -1,4 +1,7 @@
 import { Card } from '@components/admin/cms/Card';
+import { Checkbox } from '@components/form/fields/Checkbox';
+import { Input } from '@components/form/fields/Input';
+import { Select } from '@components/form/fields/Select';
 import React from 'react';
 import { toast } from 'react-toastify';
 
@@ -206,22 +209,15 @@ function BatchRow({
         {batch.ficheCount} / {euro(batch.totalAmount)}
       </td>
       <td>
-        <select
-          className="form-field"
+        <Select
           value={status}
           disabled={batch.status === 'rejected'}
           onChange={(e) => setStatus(e.target.value as Batch['status'])}
-        >
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+          options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, text: label }))}
+        />
       </td>
       <td>
-        <input
-          className="form-field"
+        <Input
           placeholder="Belcotax reference"
           value={reference}
           disabled={batch.status === 'rejected'}
@@ -394,10 +390,14 @@ export function FiscalAttestBelcotax({
                 All PDFs ({year})
               </FiscalDataLink>
             )}
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={showReplaced} onChange={(e) => setShowReplaced(e.target.checked)} />
-              Show replaced fiches
-            </label>
+            <div>
+              <Checkbox
+                id="show-replaced-fiches"
+                label="Show replaced fiches"
+                isChecked={showReplaced}
+                onChange={(e) => setShowReplaced(e.target.checked)}
+              />
+            </div>
           </div>
           <table className="listing">
             <thead>

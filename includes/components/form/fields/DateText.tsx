@@ -9,6 +9,8 @@ import { formatDateText, maskDateText } from '../../../lib/util/dateText.js';
 
 interface DateTextProps {
   name?: string;
+  // The input's id (default: its name)
+  id?: string;
   label?: string;
   instruction?: string;
   error?: string;
@@ -18,11 +20,11 @@ interface DateTextProps {
   onChange?: (value: string) => void;
 }
 
-function DateText({ placeholder, value, onChange, ...props }: DateTextProps) {
+function DateText({ id, placeholder, value, onChange, ...props }: DateTextProps) {
   return (
     <Input
       {...props}
-      id={props.name}
+      id={id ?? props.name}
       placeholder={placeholder || 'DD-MM-YYYY'}
       value={formatDateText(value ?? '')}
       maxlength={10}

@@ -14,6 +14,7 @@ interface SelectProps {
   onChange?: React.ChangeEventHandler<HTMLSelectElement>;
   options?: SelectOption[];
   disableDefaultOption?: boolean;
+  disabled?: boolean;
   ref?: React.Ref<HTMLSelectElement>;
 }
 
@@ -22,6 +23,7 @@ function Select({ ref, ...props }: SelectProps) {
     name,
     placeholder,
     disableDefaultOption = true,
+    disabled,
     value,
     label,
     onChange,
@@ -45,6 +47,7 @@ function Select({ ref, ...props }: SelectProps) {
           id={name}
           name={name}
           value={_value}
+          disabled={disabled}
           onChange={(e) => {
             if (onChange) {
               onChange(e);

@@ -49,10 +49,10 @@ const inputProps = (props: InputProps): Record<string, unknown> => {
 };
 
 function Input({ ref, ...props }: InputProps) {
-  const { label, name, instruction, prefix, suffix, error } = props;
+  const { label, name, id, instruction, prefix, suffix, error } = props;
   return (
     <div className={`form-field-container ${error ? 'has-error' : null}`}>
-      {label && <label htmlFor={name}>{label}</label>}
+      {label && <label htmlFor={id ?? name}>{label}</label>}
       <div className="field-wrapper flex flex-grow">
         {prefix && <div className="field-prefix align-middle">{prefix}</div>}
         <input type="text" {...(inputProps(props) as React.InputHTMLAttributes<HTMLInputElement>)} ref={ref} />
