@@ -3,3 +3,8 @@ extend type Product {
   updateApi: String!
   deleteApi: String!
 }
+
+extend type Query {
+  "The products the storefront lists (enabled and visible), in display order (ADR-0017)."
+  displayOrderProducts: [Product]
+}

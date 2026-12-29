@@ -106,6 +106,14 @@ export const routes: RouteDefinition[] = [
   },
 
   {
+    routeId: 'productDisplayOrder',
+    region: 'admin',
+    middleware: [
+      { id: 'index', after: ['auth'], before: ['buildQuery'] },
+    ],
+  },
+
+  {
     routeId: 'productGrid',
     region: 'admin',
     middleware: [
@@ -377,6 +385,17 @@ export const routes: RouteDefinition[] = [
       { id: 'bodyParser', after: ['context'], before: ['auth'] },
       { id: 'updateCollection', after: ['escapeHtml'], before: ['finish'] },
       { id: 'finish', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  {
+    routeId: 'saveProductDisplayOrder',
+    region: 'api',
+    path: '/products/display-order',
+    methods: ['PUT'],
+    middleware: [
+      { id: 'bodyParser', after: ['context'], before: ['auth'] },
+      { id: 'saveProductDisplayOrder', after: ['escapeHtml'], before: ['apiResponse'] },
     ],
   },
 
