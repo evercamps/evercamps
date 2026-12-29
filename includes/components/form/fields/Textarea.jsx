@@ -5,6 +5,7 @@ import '../Field.scss';
 
 function TextArea({
   name,
+  id = name,
   value,
   label,
   onChange,
@@ -25,12 +26,12 @@ function TextArea({
 
   return (
     <div className={`form-field-container ${error ? 'has-error' : null}`}>
-      {label && <label htmlFor={name}>{label}</label>}
+      {label && <label htmlFor={id}>{label}</label>}
       <div className="field-wrapper flex flex-grow">
         <textarea
           type="text"
           className="form-field"
-          id={name}
+          id={id}
           name={name}
           placeholder={placeholder}
           value={_value}
@@ -47,6 +48,7 @@ function TextArea({
 }
 
 TextArea.propTypes = {
+  id: PropTypes.string,
   error: PropTypes.string,
   instruction: PropTypes.string,
   label: PropTypes.string,

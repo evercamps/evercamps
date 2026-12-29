@@ -1,7 +1,9 @@
+import { Input } from '@components/form/fields/Input';
 import React from 'react';
 import { toast } from 'react-toastify';
 import { _ } from '@evercamps/evercamps/lib/locale/translate/_';
 import { NationalNumberInput, isMaskedNationalNumber } from '../../../components/NationalNumberInput.js';
+import { parseDecimal } from '../../../lib/decimal.js';
 import { hideNationalNumber, isValidNationalNumber } from '../../../lib/nationalNumber.js';
 
 // "Fiscal attest – split between parents" on the customer account page.
@@ -89,15 +91,11 @@ function ChildYearRow({ item, api }: { item: ChildYear; api: string }) {
     }
   };
 
-  const field = (key: keyof OtherParent, label: string, placeholder = '') => (
+  const field = (key: keyof OtherParent, label: string) => (
     <div>
-      <label className="block text-sm mb-1">{label}</label>
-      <input
-        className="form-field w-full"
-        type={key === 'sharePercent' ? 'number' : 'text'}
-        min={key === 'sharePercent' ? 1 : undefined}
-        max={key === 'sharePercent' ? 99 : undefined}
-        placeholder={placeholder}
+      <Input
+        label={label}
+        inputMode={key === 'sharePercent' ? 'decimal' : undefined}
         value={String(other[key] ?? '')}
         onChange={(e) => setOther({ ...other, [key]: e.target.value })}
       />
@@ -186,7 +184,7 @@ function ChildYearRow({ item, api }: { item: ChildYear; api: string }) {
               type="button"
               className="button primary"
               disabled={saving || nnInvalid}
-              onClick={() => post({ ...other, sharePercent: Number(other.sharePercent) })}
+              onClick={() => post({ ...other, sharePercent: parseDecimal(other.sharePercent) })}
             >
               {saving ? _('Saving…') : item.locked ? _('Send request') : _('Save')}
             </button>

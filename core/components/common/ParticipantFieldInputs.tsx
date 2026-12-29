@@ -54,6 +54,9 @@ export function ParticipantFieldInput({
   namePrefix?: string;
 }) {
   const name = `${namePrefix}${field.code}`;
+  // Not the name: the account page has one form per participant, with the
+  // same field names in each
+  const id = React.useId();
   const label = field.required && enforceRequired ? `${field.label} *` : field.label;
   const rules = field.required && enforceRequired ? ['notEmpty'] : [];
   const change = (event: unknown) => onChange?.(field.code, inputValue(event));
@@ -77,14 +80,14 @@ export function ParticipantFieldInput({
   switch (field.type) {
     case 'long_text':
       return (
-        <Field id={name} name={name} type="textarea" label={label} value={value} validationRules={rules} onChange={change} />
+        <Field id={id} name={name} type="textarea" label={label} value={value} validationRules={rules} onChange={change} />
       );
     case 'date':
       // Typed as DD-MM-YYYY instead of a calendar: a birth date is years
       // back, and scrolling a calendar there is slow.
       return (
         <Field
-          id={name}
+          id={id}
           name={name}
           type="dateText"
           label={label}
@@ -97,7 +100,7 @@ export function ParticipantFieldInput({
     case 'choice':
       return (
         <Field
-          id={name}
+          id={id}
           name={name}
           type="select"
           label={label}
@@ -112,7 +115,7 @@ export function ParticipantFieldInput({
     case 'yes_no':
       return (
         <Field
-          id={name}
+          id={id}
           name={name}
           type="select"
           label={label}
@@ -130,7 +133,7 @@ export function ParticipantFieldInput({
     default:
       return (
         <Field
-          id={name}
+          id={id}
           name={name}
           type="text"
           label={label}

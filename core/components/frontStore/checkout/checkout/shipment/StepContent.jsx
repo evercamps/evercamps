@@ -73,7 +73,7 @@ export function StepContent({
       <div className="grid grid-cols-2 gap-5 mb-5">
         {addresses.map((address) => (
           <div
-            className="border rounded border-gray-300 p-5"
+            className="border rounded border-divider p-5"
             key={address.uuid}
           >
             <AddressSummary key={address.uuid} address={address} />
