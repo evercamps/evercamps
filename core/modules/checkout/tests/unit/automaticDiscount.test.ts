@@ -24,8 +24,8 @@ const CAMP = 300;
 const SHIRT = 301;
 const PERIODE = 7;
 (products as any[]).push(
-  { product_id: CAMP, name: 'Surfkamp', sku: 'AD-CAMP', price: 180, status: true, qty: 100, tax_class: null, manage_registrations: true },
-  { product_id: SHIRT, name: 'T-shirt', sku: 'AD-SHIRT', price: 20, status: true, qty: 100, tax_class: null, manage_registrations: false }
+  { product_id: CAMP, name: 'Surfkamp', sku: 'AD-CAMP', price: 180, status: true, tax_class: null, manage_registrations: true },
+  { product_id: SHIRT, name: 'T-shirt', sku: 'AD-SHIRT', price: 20, status: true, tax_class: null, manage_registrations: false }
 );
 coupons.push({
   coupon_id: 99,
@@ -51,13 +51,16 @@ coupons.push({
 const variants = [
   { product_variant_id: 3001, product_id: CAMP, sku: 'AD-W3A', price: '180.0000', member_price: null, status: true, total_seats: 50 },
   { product_variant_id: 3002, product_id: CAMP, sku: 'AD-W3B', price: '150.0000', member_price: null, status: true, total_seats: 50 },
-  { product_variant_id: 3003, product_id: CAMP, sku: 'AD-W5', price: '150.0000', member_price: null, status: true, total_seats: 50 }
+  { product_variant_id: 3003, product_id: CAMP, sku: 'AD-W5', price: '150.0000', member_price: null, status: true, total_seats: 50 },
+  { product_variant_id: 3011, product_id: SHIRT, sku: 'AD-SHIRT', price: '20.0000', member_price: null, status: true, is_default: true, total_seats: 50 }
 ];
 const periodOf: Record<number, number> = { 3001: 31, 3002: 31, 3003: 51 };
 
 let rules: any[] = [];
-addProcessor('cartItemVariantLoaderFunction', () => async (_productId: number, variantId: number) =>
-  variants.find((v) => v.product_variant_id === variantId) ?? null
+addProcessor('cartItemVariantLoaderFunction', () => async (productId: number, variantId: number | null) =>
+  variants.find((v) =>
+    variantId ? v.product_variant_id === variantId : v.product_id === productId && v.is_default
+  ) ?? null
 );
 addProcessor('automaticDiscountLoaderFunction', () => async () => rules);
 addProcessor('variantAttributeOptionLoaderFunction', () => async (attributeIds: number[], variantIds: number[]) =>

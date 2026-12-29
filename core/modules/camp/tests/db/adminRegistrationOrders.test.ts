@@ -136,9 +136,9 @@ async function createCamp(): Promise<Camp> {
     [product.product_id, sku]
   );
   await client.query(
-    `INSERT INTO product_inventory (product_inventory_product_id, qty, manage_stock, stock_availability)
-     VALUES ($1, 100, TRUE, TRUE)
-     ON CONFLICT (product_inventory_product_id) DO UPDATE SET qty = 100, manage_stock = TRUE`,
+    `INSERT INTO product_inventory (product_inventory_product_id, manage_stock, stock_availability)
+     VALUES ($1, TRUE, TRUE)
+     ON CONFLICT (product_inventory_product_id) DO UPDATE SET manage_stock = TRUE`,
     [product.product_id]
   );
   const variant = async (memberPrice: number | null, seats: number) => {

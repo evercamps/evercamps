@@ -1,8 +1,7 @@
 import type { Pool } from 'pg';
-import { getProductStock } from '../../../../services/product/productStock.js';
+import { getProductStock, getQuantityLeft } from '../../../../services/product/productStock.js';
 
 interface Inventory {
-  qty?: number | null;
   productId: number;
 }
 
@@ -12,7 +11,8 @@ interface Context {
 
 export default {
   Inventory: {
-    qty: (inventory: Inventory): number => inventory.qty || 0,
+    qty: (inventory: Inventory, _: unknown, { pool }: Context) =>
+      getQuantityLeft(pool, inventory.productId),
     stock: (inventory: Inventory, _: unknown, { pool }: Context) =>
       getProductStock(pool, inventory.productId)
   }

@@ -1,6 +1,7 @@
 import Area from '@components/Area';
 import { Name } from '@components/frontStore/catalog/product/list/item/Name';
 import { Price } from '@components/frontStore/catalog/product/list/item/Price';
+import { SoldOut } from '@components/frontStore/catalog/product/list/item/SoldOut';
 import { Thumbnail } from '@components/frontStore/catalog/product/list/item/Thumbnail';
 import React from 'react';
 import { _ } from '../../../../../lib/locale/translate/_.js';
@@ -23,6 +24,9 @@ interface Product {
   image?: {
     alt?: string;
     listing?: string;
+  };
+  inventory?: {
+    isInStock?: boolean;
   };
 }
 
@@ -95,7 +99,17 @@ export default function ProductList({
               },
               sortOrder: 30,
               id: 'price'
-            }
+            },
+            ...(p.inventory?.isInStock === false
+              ? [
+                  {
+                    component: { default: SoldOut },
+                    props: {},
+                    sortOrder: 40,
+                    id: 'soldOut'
+                  }
+                ]
+              : [])
           ]}
         />
       ))}

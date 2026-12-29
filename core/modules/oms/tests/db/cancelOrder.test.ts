@@ -56,16 +56,16 @@ interface Camp {
   week2Item: number;
 }
 
-async function createCamp(manageStock: boolean, qty = 10): Promise<Camp> {
+async function createCamp(manageStock: boolean): Promise<Camp> {
   const product = await one<{ product_id: number }>(
     `INSERT INTO product (sku, price, type) VALUES ($1, 230, 'simple') RETURNING product_id`,
     [unique('camp')]
   );
   await client.query(
-    `INSERT INTO product_inventory (product_inventory_product_id, qty, manage_stock, stock_availability)
-     VALUES ($1, $2, $3, true)
-     ON CONFLICT (product_inventory_product_id) DO UPDATE SET qty = $2, manage_stock = $3`,
-    [product.product_id, qty, manageStock]
+    `INSERT INTO product_inventory (product_inventory_product_id, manage_stock, stock_availability)
+     VALUES ($1, $2, true)
+     ON CONFLICT (product_inventory_product_id) DO UPDATE SET manage_stock = $2`,
+    [product.product_id, manageStock]
   );
   const variant = async () => {
     const v = await one<{ product_variant_id: number }>(
@@ -184,15 +184,6 @@ async function seatsHeld(inventoryItemId: number, orderId?: number): Promise<num
   return Number(row.seats);
 }
 
-async function qtyOf(productId: number): Promise<number> {
-  return Number(
-    (await one<{ qty: number }>(
-      `SELECT qty FROM product_inventory WHERE product_inventory_product_id = $1`,
-      [productId]
-    )).qty
-  );
-}
-
 describeDb('an order that becomes cancelled (#273)', () => {
   beforeAll(async () => {
     await client.query('BEGIN');
@@ -218,7 +209,6 @@ describeDb('an order that becomes cancelled (#273)', () => {
     const emma = { id: await createParticipant('Emma', 'Peeters'), firstName: 'Emma', lastName: 'Peeters' };
     const order = await createOrder();
     const [reg] = await addLine(order, camp, camp.week2, camp.week2Item, [emma]);
-    const qtyBefore = await qtyOf(camp.productId);
 
     await releaseCancelledOrder(order, connection);
 
@@ -229,7 +219,6 @@ describeDb('an order that becomes cancelled (#273)', () => {
     const link = await one(`SELECT first_name FROM order_item_registration WHERE registration_id = $1`, [reg]);
     expect(link?.first_name).toBe('Emma');
     expect(await seatsHeld(camp.week2Item, order)).toBe(0);
-    expect(await qtyOf(camp.productId)).toBe(qtyBefore + 1);
   });
 
   it("leaves the same child's registration in another order alone", async () => {
@@ -248,19 +237,17 @@ describeDb('an order that becomes cancelled (#273)', () => {
   });
 
   it('gives back the seats of a line without a registration', async () => {
-    const camp = await createCamp(true, 10);
+    const camp = await createCamp(true);
     const order = await createOrder();
     await addPlainLine(order, camp, camp.week2, camp.week2Item, 2);
-    const qtyBefore = await qtyOf(camp.productId);
 
     await releaseCancelledOrder(order, connection);
 
     expect(await seatsHeld(camp.week2Item, order)).toBe(0);
-    expect(await qtyOf(camp.productId)).toBe(qtyBefore + 2);
   });
 
   it('does not give back a seat twice for a registration cancelled before', async () => {
-    const camp = await createCamp(true, 10);
+    const camp = await createCamp(true);
     const a = { id: await createParticipant('Anna', 'Maes'), firstName: 'Anna', lastName: 'Maes' };
     const b = { id: await createParticipant('Bram', 'Maes'), firstName: 'Bram', lastName: 'Maes' };
     const order = await createOrder();
@@ -272,26 +259,9 @@ describeDb('an order that becomes cancelled (#273)', () => {
     // Anna was cancelled earlier, and gave back her seat
     await client.query(`UPDATE registration SET status = 'canceled' WHERE registration_id = $1`, [annaReg]);
     await releaseOrderLineSeats(line.order_item_id, connection, 1);
-    const qtyBefore = await qtyOf(camp.productId);
 
     await releaseCancelledOrder(order, connection);
 
     expect(await seatsHeld(camp.week1Item, order)).toBe(0);
-    expect(await qtyOf(camp.productId)).toBe(qtyBefore + 1);
-  });
-
-  it('restores product_inventory.qty only when the product manages stock', async () => {
-    const managed = await createCamp(true, 10);
-    const unmanaged = await createCamp(false, 10);
-    const order = await createOrder();
-    await addPlainLine(order, managed, managed.week1, managed.week1Item, 1);
-    await addPlainLine(order, unmanaged, unmanaged.week1, unmanaged.week1Item, 1);
-    const managedBefore = await qtyOf(managed.productId);
-    const unmanagedBefore = await qtyOf(unmanaged.productId);
-
-    await releaseCancelledOrder(order, connection);
-
-    expect(await qtyOf(managed.productId)).toBe(managedBefore + 1);
-    expect(await qtyOf(unmanaged.productId)).toBe(unmanagedBefore);
   });
 });

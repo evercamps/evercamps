@@ -1,18 +1,22 @@
+import type { Pool } from 'pg';
+import { isProductInStock } from '../../../../services/product/productStock.js';
+
 interface Product {
-  qty: string | number | null;
+  productId: number;
   stockAvailability: boolean;
   manageStock: boolean;
 }
 
+interface Context {
+  pool: Pool;
+}
+
 export default {
   Product: {
-    inventory: async (product: Product) => ({
-      ...product,
-      qty: Number.parseInt(String(product.qty), 10),
-      isInStock:
-        (Number.parseInt(String(product.qty), 10) > 0 &&
-          product.stockAvailability === true) ||
-        product.manageStock === false
-    })
+    inventory: (product: Product) => product
+  },
+  Inventory: {
+    isInStock: (inventory: Product, _: unknown, { pool }: Context) =>
+      isProductInStock(pool, inventory.productId)
   }
 };

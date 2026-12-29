@@ -154,7 +154,7 @@ export default async function registerDefaultProductCollectionFilters(
       operation: ['eq', 'gteq', 'lteq'],
       callback: (query, operation, filterValue, currentFilters) => {
         query.andWhere(
-          'product_inventory.qty',
+          PRODUCT_STOCK,
           OPERATION_MAP[operation],
           parseFloat(filterValue) || 0
         );

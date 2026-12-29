@@ -11,15 +11,17 @@ export const inventoryFields: ItemField[] = [
         const qty = triggeredField === 'qty' ? requestedValue : this.getData('qty');
         const product = await this.getProduct();
 
-        // product_inventory.manage_stock stays the on/off switch. With a
-        // variant, availability is that variant's seats minus the seats
-        // already reserved by orders; without one (product with only real
-        // variants and none chosen) the legacy product qty is used.
-        if (product.manage_stock === true) {
+        // product_inventory.manage_stock is the on/off switch. Availability
+        // is the variant's seats minus the seats already reserved by orders.
+        // An item without a variant has none (variant.ts refuses it).
+        if (product.stock_availability === false && !isAdminItem(this)) {
+          // The organiser switched the product off, also when it does not
+          // manage its stock. An organiser may still book it (ADR-0010).
+          this.setError('qty', 'This item is out of stock');
+        } else if (product.manage_stock === true) {
           const variant = await this.getVariant();
-          const available = variant
-            ? parseInt(variant.total_seats ?? 0, 10) - parseInt(variant.reserved_seats ?? 0, 10)
-            : product.qty;
+          const available =
+            parseInt(variant?.total_seats ?? 0, 10) - parseInt(variant?.reserved_seats ?? 0, 10);
           // Registrations of the same variant are separate lines (ADR-0006):
           // they share the variant's seats.
           const otherLinesQty = variant
