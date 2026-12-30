@@ -5,7 +5,6 @@ export const products = [
     sku: 'SKU1',
     price: 100,
     status: true,
-    qty: 100,
     tax_class: 1
   },
   {
@@ -14,7 +13,6 @@ export const products = [
     sku: 'SKU2',
     price: 200,
     status: true,
-    qty: 100,
     tax_class: 1
   },
   {
@@ -23,7 +21,6 @@ export const products = [
     sku: 'SKU3',
     price: 300,
     status: true,
-    qty: 100,
     tax_class: 1
   },
   {
@@ -32,7 +29,6 @@ export const products = [
     sku: 'SKU4',
     price: 300,
     status: true,
-    qty: 100,
     tax_class: null
   },
   {
@@ -41,7 +37,6 @@ export const products = [
     sku: 'SKU5',
     price: 123.45,
     status: true,
-    qty: 100,
     tax_class: 3
   },
   {
@@ -50,7 +45,6 @@ export const products = [
     sku: 'SKU6',
     price: 345.73,
     status: true,
-    qty: 100,
     tax_class: 4
   },
   {
@@ -59,7 +53,6 @@ export const products = [
     sku: 'SKU7',
     price: 819,
     status: true,
-    qty: 100,
     tax_class: 1
   }
 ];

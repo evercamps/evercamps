@@ -96,7 +96,7 @@ export default (): void => {
         placeHolder: '/default/image/placeholder.png'
       }
     },
-    showOutOfStockProduct: false
+    showOutOfStockProduct: true
   };
 
   config.util.setModuleDefaults('catalog', defaultCatalogConfig);

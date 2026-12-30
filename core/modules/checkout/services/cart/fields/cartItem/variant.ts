@@ -1,10 +1,8 @@
 import type { ItemContext, ItemField } from '../types.js';
 
 // product_variant_id of a cart item: the explicitly chosen variant (validated
-// against the product), otherwise the product's default variant. Null when the
-// product only has real variants and none was chosen; sku/price/stock then fall
-// back to the product (legacy behaviour, until the storefront variant picker
-// exists - see core/.docs/variation-plan.md).
+// against the product), otherwise the product's default variant. A product with
+// only real variants needs one chosen: without it the order would hold no seat.
 export const variantFields: ItemField[] = [
   {
     key: 'product_variant_id',
@@ -22,14 +20,18 @@ export const variantFields: ItemField[] = [
             return requested;
           }
         }
+        if (!variant) {
+          this.setError('product_variant_id', 'Please choose a week');
+          return null;
+        }
         // A disabled variant (e.g. a cancelled week) can't be booked; an item
         // already in the cart gets an error so checkout is blocked.
-        if (variant && variant.status === false) {
+        if (variant.status === false) {
           this.setError('product_variant_id', 'This variant is no longer available');
           return variant.product_variant_id;
         }
         this.setError('product_variant_id', undefined);
-        return variant ? variant.product_variant_id : null;
+        return variant.product_variant_id;
       }
     ],
     dependencies: ['product_id']

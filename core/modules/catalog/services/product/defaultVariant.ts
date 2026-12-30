@@ -158,10 +158,8 @@ export async function syncDefaultVariant(
   }
 
   if (changes.qty !== undefined) {
-    // inventory_item.total_seats is the total capacity, while the product qty
-    // the admin edits is what's still free: the legacy
-    // reduce_product_stock_when_order_placed trigger lowers it on every order,
-    // and those same orders hold inventory_reservation rows. So capacity =
+    // inventory_item.total_seats is the total capacity, while the quantity
+    // the admin edits is what's still free (getQuantityLeft). So capacity =
     // free qty + seats already reserved, otherwise sold seats count twice.
     const inventoryItem = await select('inventory_item_id')
       .from('inventory_item')

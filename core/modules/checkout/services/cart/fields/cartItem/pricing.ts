@@ -20,7 +20,9 @@ async function catalogPrice(item: ItemContext): Promise<number> {
   }
   const variant = await item.getVariant();
   if (variant) {
-    const memberPrice = (await memberPricesEnabled()) ? variant.member_price : null;
+    const ownMemberPrice = variant.member_price ?? null;
+    const memberPrice =
+      ownMemberPrice !== null && (await memberPricesEnabled()) ? ownMemberPrice : null;
     return linePrice(variant.price, memberPrice, item.getData('registrations'));
   }
   return parseFloat((await item.getProduct()).price);

@@ -140,9 +140,6 @@ interface Product {
   productId: number;
   sku: string;
   name: string;
-  inventory: {
-    isInStock: boolean;
-  };
   manageRegistrations: number;
   bookableVariants?: BookableVariant[];
 }
@@ -293,10 +290,7 @@ export default function ProductForm({ product, action, currentCustomer, loginUrl
   // settings and each field's condition (e.g. the membership number only for
   // a variant with a member price) are applied by the server.
   const participantFields = selectedVariant?.participantFields ?? [];
-  const isInStock =
-    bookableVariants.length > 0
-      ? bookableVariants.some((variant) => !variant.soldOut)
-      : product.inventory.isInStock;
+  const isInStock = bookableVariants.some((variant) => !variant.soldOut);
 
   const onSuccess = (response: any) => {
     if (!response.error) {
@@ -438,9 +432,6 @@ export const query = `
       name
       gallery {
         thumb
-      }
-      inventory {
-        isInStock
       }
       manageRegistrations
       bookableVariants {

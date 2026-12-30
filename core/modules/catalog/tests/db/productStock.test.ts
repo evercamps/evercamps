@@ -4,7 +4,12 @@ import type { PoolClient } from '@evershop/postgres-query-builder';
 import pg from 'pg';
 import 'dotenv/config';
 import migrateProductStock from '../../migration/Version-1.1.9.js';
-import { PRODUCT_STOCK } from '../../services/product/productStock.js';
+import {
+  getQuantityLeft,
+  isProductInStock,
+  onlyListedProducts,
+  PRODUCT_STOCK
+} from '../../services/product/productStock.js';
 
 // Stock of a product (#242, see GLOSSARY.md): how many more of its variants
 // can still be sold, as the admin products overview shows it. Counts the same
@@ -50,16 +55,17 @@ function unique(prefix: string): string {
 let groupId: number;
 let weekId: number;
 
-async function createProduct(manageStock: boolean): Promise<number> {
+async function createProduct(manageStock: boolean, available = true): Promise<number> {
   const product = await one<{ product_id: number }>(
     `INSERT INTO product (sku, price, type, group_id) VALUES ($1, 230, 'configurable', $2) RETURNING product_id`,
     [unique('camp'), groupId]
   );
   await client.query(
-    `INSERT INTO product_inventory (product_inventory_product_id, qty, manage_stock, stock_availability)
-     VALUES ($1, 999, $2, true)
-     ON CONFLICT (product_inventory_product_id) DO UPDATE SET qty = 999, manage_stock = $2`,
-    [product.product_id, manageStock]
+    `INSERT INTO product_inventory (product_inventory_product_id, manage_stock, stock_availability)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (product_inventory_product_id)
+     DO UPDATE SET manage_stock = $2, stock_availability = $3`,
+    [product.product_id, manageStock, available]
   );
   return product.product_id;
 }
@@ -130,6 +136,18 @@ async function createOrder(): Promise<number> {
 async function stock(productId: number): Promise<number | null> {
   const row = await one<{ stock: number | null }>(`SELECT product_stock($1) AS stock`, [productId]);
   return row.stock;
+}
+
+// The products of `ids` a storefront list shows
+async function listed(ids: number[]): Promise<number[]> {
+  const query = select('product.product_id').from('product');
+  query
+    .innerJoin('product_inventory')
+    .on('product_inventory.product_inventory_product_id', '=', 'product.product_id');
+  query.where('product.product_id', 'IN', ids);
+  onlyListedProducts(query);
+  const rows = await query.execute(connection, false);
+  return rows.map((r: { product_id: number }) => r.product_id).sort((a: number, b: number) => a - b);
 }
 
 function daysFromToday(days: number): string {
@@ -249,5 +267,52 @@ describeDb('stock of a product (#242)', () => {
     query.orderBy(PRODUCT_STOCK);
     const rows = await query.execute(connection, false);
     expect(rows.map((r: { product_id: number }) => r.product_id)).toEqual([few, many, unmanaged]);
+  });
+
+  it('has the free seats of its default variant left, whether or not it manages stock', async () => {
+    const product = await createProduct(false);
+    const variant = await addVariant(product, { seats: 20, booked: 5 });
+    expect(await getQuantityLeft(client as any, product)).toBe(0);
+    await client.query(`UPDATE product_variant SET is_default = true WHERE product_variant_id = $1`, [variant]);
+    expect(await getQuantityLeft(client as any, product)).toBe(15);
+  });
+
+  // #261: the storefront uses the same stock
+  it('is in stock while a variant can still be booked, whether or not it manages stock', async () => {
+    const managed = await createProduct(true);
+    await addVariant(managed, { seats: 2, booked: 1 });
+    const unmanaged = await createProduct(false);
+    await addVariant(unmanaged, { seats: 0 });
+    expect(await isProductInStock(client as any, managed)).toBe(true);
+    expect(await isProductInStock(client as any, unmanaged)).toBe(true);
+    expect(await listed([managed, unmanaged])).toEqual([managed, unmanaged]);
+  });
+
+  it('is sold out but still listed when every seat is taken', async () => {
+    const product = await createProduct(true);
+    await addVariant(product, { seats: 2, booked: 2 });
+    expect(await isProductInStock(client as any, product)).toBe(false);
+    expect(await listed([product])).toEqual([product]);
+  });
+
+  it('is sold out when the organiser switched it off, also when it does not manage stock', async () => {
+    const managed = await createProduct(true, false);
+    await addVariant(managed, { seats: 5 });
+    const unmanaged = await createProduct(false, false);
+    await addVariant(unmanaged, { seats: 5 });
+    expect(await isProductInStock(client as any, managed)).toBe(false);
+    expect(await isProductInStock(client as any, unmanaged)).toBe(false);
+    expect(await listed([managed, unmanaged])).toEqual([managed, unmanaged]);
+  });
+
+  it('is no longer listed when all its variants are past or disabled', async () => {
+    const ended = { text: 'Week 1', startDate: daysFromToday(-14), endDate: daysFromToday(-10) };
+    const managed = await createProduct(true);
+    await addVariant(managed, { seats: 5, week: ended });
+    const unmanaged = await createProduct(false);
+    await addVariant(unmanaged, { seats: 5, week: ended });
+    await addVariant(unmanaged, { seats: 5, enabled: false });
+    expect(await isProductInStock(client as any, unmanaged)).toBe(false);
+    expect(await listed([managed, unmanaged])).toEqual([]);
   });
 });

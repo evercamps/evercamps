@@ -49,11 +49,13 @@ export default {
     },
 
     bookableVariants: async (product: Product, _: unknown, { pool }: Context) => {
-      const inventory = await select('manage_stock')
+      const inventory = await select('manage_stock', 'stock_availability')
         .from('product_inventory')
         .where('product_inventory_product_id', '=', product.productId)
         .load(pool);
       const manageStock = inventory?.manage_stock === true;
+      // The organiser switched the product off: every variant is sold out
+      const switchedOff = inventory?.stock_availability === false;
 
       const query = select(
         'product_variant.product_variant_id',
@@ -141,7 +143,7 @@ export default {
             startDate,
             endDate,
             availableSeats: availableSeats === null ? null : Math.max(availableSeats, 0),
-            soldOut: availableSeats !== null && availableSeats < 1,
+            soldOut: switchedOff || (availableSeats !== null && availableSeats < 1),
             past
           };
         })

@@ -1,8 +1,8 @@
-import { node, select } from '@evershop/postgres-query-builder';
+import { select } from '@evershop/postgres-query-builder';
 import { pool } from '../../../lib/postgres/connection.js';
 import { camelCase } from '../../../lib/util/camelCase.js';
-import { getConfig } from '../../../lib/util/getConfig.js';
 import { getValue } from '../../../lib/util/registry.js';
+import { onlyListedProducts } from './product/productStock.js';
 import { breakTiesNewestFirst, orderByDefault } from './productSortOrder.js';
 
 interface FilterInput {
@@ -55,36 +55,11 @@ export class ProductCollection {
     filters: FilterInput[] = [],
     isAdmin = false
   ): Promise<void> {
-    // If the user is not admin, we need to filter out the
-    // out of stock products and the disabled products
+    // Customers only see enabled products that are still offered (and, when
+    // configured, not sold out)
     if (!isAdmin) {
       this.baseQuery.andWhere('product.status', '=', 1);
-
-      if (
-        getConfig('catalog.showOutOfStockProduct', false) === false
-      ) {
-        this.baseQuery
-          .andWhere(
-            'product_inventory.manage_stock',
-            '=',
-            false
-          )
-          .addNode(
-            node('OR')
-              .addLeaf(
-                'AND',
-                'product_inventory.qty',
-                '>',
-                0
-              )
-              .addLeaf(
-                'AND',
-                'product_inventory.stock_availability',
-                '=',
-                true
-              )
-          );
-      }
+      onlyListedProducts(this.baseQuery);
     }
 
     // The display order on the storefront, newest first in the admin

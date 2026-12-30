@@ -21,7 +21,7 @@ Something that can be booked, usually a camp. It holds what all its variants hav
 _Avoid_: Configurable product, parent product
 
 **Display order**:
-The order in which the organiser wants products to appear on the storefront. The organiser gives each product a whole number from 0 up; lower numbers come first, and products with the same number show newest first. A product starts at 10, so the organiser can move products ahead of the rest without renumbering them. There is one display order for all products, and every storefront page that lists products follows it unless the customer sorts by something else, such as price.
+The order in which the organiser wants products to appear on the storefront. The organiser drags the products into this order, which gives each product a whole number from 0 up; lower numbers come first, and products with the same number show newest first. A product starts at 10, so the organiser can move products ahead of the rest without renumbering them. There is one display order for all products, and every storefront page that lists products follows it unless the customer sorts by something else, such as price.
 _Avoid_: Position, sort order, ranking, manual sort
 
 **Variant**:
@@ -31,6 +31,10 @@ _Avoid_: Variant group, child product, sibling product, configurable product, va
 **Stock**:
 How many more of a product's variants can still be sold. For a camp each unit is a seat, which one registration takes; for anything else, such as merchandise, each unit is one item. Only variants that are enabled and not yet past count. A product that does not manage its stock has no stock: it can be sold without limit.
 _Avoid_: Inventory, qty, capacity
+
+**Sold out**:
+A product or variant that customers can't book right now, because no stock is left or because the organiser switched it off. A product is only sold out when all of its variants that can be offered are. A product whose variants are all past or disabled is not sold out; it is no longer offered, and the storefront doesn't list it. An organiser can still add registrations to a sold-out variant.
+_Avoid_: Out of stock, unavailable
 
 **Attribute group**:
 A kind of product, such as "Day camp", "Overnight camp" or "Merchandise". It decides which product attributes and variant attributes a product of that kind can have. Every product belongs to exactly one.
