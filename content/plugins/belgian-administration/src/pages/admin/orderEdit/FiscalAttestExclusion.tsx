@@ -1,4 +1,6 @@
 import { Card } from '@components/admin/cms/Card';
+import { Input } from '@components/form/fields/Input';
+import { Select } from '@components/form/fields/Select';
 import React from 'react';
 import { toast } from 'react-toastify';
 
@@ -15,9 +17,9 @@ interface Props {
 }
 
 const EXCLUSION_REASONS = [
-  { value: 'not_belgian', label: 'Not Belgian' },
-  { value: 'organisation', label: 'Organisation' },
-  { value: 'other', label: 'Other' }
+  { value: 'not_belgian', text: 'Not Belgian' },
+  { value: 'organisation', text: 'Organisation' },
+  { value: 'other', text: 'Other' }
 ];
 
 export default function FiscalAttestExclusion({ order, saveApi }: Props) {
@@ -49,7 +51,7 @@ export default function FiscalAttestExclusion({ order, saveApi }: Props) {
         excluded
           ? {
               reason,
-              reasonLabel: EXCLUSION_REASONS.find((r) => r.value === reason)?.label ?? reason,
+              reasonLabel: EXCLUSION_REASONS.find((r) => r.value === reason)?.text ?? reason,
               note
             }
           : null
@@ -109,20 +111,10 @@ export default function FiscalAttestExclusion({ order, saveApi }: Props) {
         )}
         {editing && (
           <div className="flex flex-col gap-2">
-            <select className="form-field" value={reason} onChange={(e) => setReason(e.target.value)}>
-              {EXCLUSION_REASONS.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-            <input
-              className="form-field"
-              type="text"
-              placeholder="Note (optional)"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
+            <Select value={reason} onChange={(e) => setReason(e.target.value)} options={EXCLUSION_REASONS} />
+            <div>
+              <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
             <div className="flex gap-4">
               <button type="button" className="button primary" disabled={saving} onClick={() => save(true)}>
                 Don&apos;t generate

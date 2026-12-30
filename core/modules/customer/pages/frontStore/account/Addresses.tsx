@@ -49,6 +49,34 @@ export default function Addresses({
   const isLoading = useRef(false);
   const editingAddress = useRef<Address | null>(null);
 
+  const changeAddress = async (
+    api: string,
+    options: RequestInit,
+    successMessage: string
+  ) => {
+    if (isLoading.current) return;
+
+    isLoading.current = true;
+    try {
+      const response = await fetch(api, options);
+      const data = await response.json();
+
+      if (data.error) {
+        toast.error(data.error.message);
+        return;
+      }
+
+      toast.success(successMessage);
+      setTimeout(() => {
+        window.location.reload();
+      }, 1500);
+    } catch {
+      toast.error(_('Something went wrong. Please try again'));
+    } finally {
+      isLoading.current = false;
+    }
+  };
+
   return (
     <div>
       {addresses.length === 0 && (
@@ -63,8 +91,8 @@ export default function Addresses({
             key={address.uuid}
             className={
               address.isDefault
-                ? 'border rounded border-green-700 p-5'
-                : 'border rounded border-gray-300 p-5'
+                ? 'border rounded border-success p-5'
+                : 'border rounded border-divider p-5'
             }
           >
             <AddressSummary address={address} />
@@ -89,35 +117,21 @@ export default function Addresses({
                 <a
                   href="#"
                   className="text-interactive underline"
-                  onClick={async (e) => {
+                  onClick={(e) => {
                     e.preventDefault();
-
-                    if (isLoading.current) return;
-
-                    isLoading.current = true;
-
-                    const response = await fetch(address.deleteApi, {
-                      method: 'PATCH',
-                      headers: {
-                        'Content-Type': 'application/json'
+                    changeAddress(
+                      address.deleteApi,
+                      {
+                        method: 'PATCH',
+                        headers: {
+                          'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                          is_default: 1
+                        })
                       },
-                      body: JSON.stringify({
-                        is_default: 1
-                      })
-                    });
-
-                    const data = await response.json();
-
-                    if (!data.error) {
-                      toast.success(_('Address has been set as default!'));
-                      isLoading.current = false;
-
-                      setTimeout(() => {
-                        window.location.reload();
-                      }, 1500);
-                    } else {
-                      toast.error(data.error.message);
-                    }
+                      _('Address has been set as default!')
+                    );
                   }}
                 >
                   {_('Make default')}
@@ -127,32 +141,13 @@ export default function Addresses({
               <a
                 href="#"
                 className="text-critical underline"
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.preventDefault();
-
-                  if (isLoading.current) return;
-
-                  isLoading.current = true;
-
-                  const response = await fetch(address.deleteApi, {
-                    method: 'DELETE'
-                  });
-
-                  const data = await response.json();
-
-                  if (!data.error) {
-                    toast.success(
-                      _('Address has been deleted successfully!')
-                    );
-
-                    isLoading.current = false;
-
-                    setTimeout(() => {
-                      window.location.reload();
-                    }, 1500);
-                  } else {
-                    toast.error(data.error.message);
-                  }
+                  changeAddress(
+                    address.deleteApi,
+                    { method: 'DELETE' },
+                    _('Address has been deleted successfully!')
+                  );
                 }}
               >
                 {_('Delete')}

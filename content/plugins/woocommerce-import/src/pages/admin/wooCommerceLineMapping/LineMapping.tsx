@@ -1,6 +1,10 @@
 import { OptionPeriodInput, type OptionPeriodValue } from '@components/admin/catalog/OptionPeriodInput';
 import { Card } from '@components/admin/cms/Card';
 import ProductSkuSelector from '@components/admin/promotion/couponEdit/ProductSkuSelector';
+import { Checkbox } from '@components/form/fields/Checkbox';
+import { Input } from '@components/form/fields/Input';
+import { Select } from '@components/form/fields/Select';
+import { Tabs } from '@components/form/fields/Tabs';
 import { useModal } from '@components/modal/useModal';
 import React from 'react';
 import { toast } from 'react-toastify';
@@ -284,6 +288,7 @@ function NewVariantModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  const id = React.useId();
   const [form, setForm] = React.useState<VariantForm | null>(null);
   // the attributes the variant gets options of
   const [attributeIds, setAttributeIds] = React.useState<number[]>([]);
@@ -404,20 +409,15 @@ function NewVariantModal({
           </div>
         )}
         {form.attributes.every((a) => !a.usedByProduct) && periodAttributes.length > 1 && (
-          <label className="block mb-4">
-            <span className="text-sm">Attribute</span>
-            <select
-              className="form-field w-full"
+          <div className="mb-4">
+            <Select
+              name={`${id}-attribute`}
+              label="Attribute"
               value={attributeIds[0] ?? ''}
               onChange={(e) => setAttributeIds([Number(e.target.value)])}
-            >
-              {periodAttributes.map((a) => (
-                <option key={a.attributeId} value={a.attributeId}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={periodAttributes.map((a) => ({ value: a.attributeId, text: a.name }))}
+            />
+          </div>
         )}
         {attributeIds.map((attributeId) => {
           const attribute = attributeById.get(attributeId)!;
@@ -425,48 +425,35 @@ function NewVariantModal({
           return (
             <div key={attributeId} className="mb-4">
               <div className="font-semibold mb-2">{attribute.name}</div>
-              <div className="flex gap-4 mb-2 text-sm">
-                <label className="flex gap-1 items-center">
-                  <input
-                    type="radio"
-                    checked={choice.mode === 'existing'}
-                    onChange={() => update(attributeId, { mode: 'existing' })}
-                  />
-                  Existing option
-                </label>
-                <label className="flex gap-1 items-center">
-                  <input
-                    type="radio"
-                    checked={choice.mode === 'new'}
-                    onChange={() => update(attributeId, { mode: 'new' })}
-                  />
-                  New option
-                </label>
-              </div>
+              <Tabs<OptionChoice['mode']>
+                value={choice.mode}
+                onChange={(mode) => update(attributeId, { mode })}
+                tabs={[
+                  { value: 'existing', label: 'Existing option' },
+                  { value: 'new', label: 'New option' }
+                ]}
+              />
               {choice.mode === 'existing' ? (
-                <select
-                  className="form-field w-full"
-                  value={choice.optionId ?? ''}
-                  onChange={(e) =>
-                    update(attributeId, { optionId: e.target.value ? Number(e.target.value) : null })
-                  }
-                >
-                  <option value="">— choose option —</option>
-                  {attribute.options.map((o) => (
-                    <option key={o.optionId} value={o.optionId}>
-                      {optionLabel(o)}
-                    </option>
-                  ))}
-                </select>
+                <div>
+                  <Select
+                    value={choice.optionId ?? ''}
+                    onChange={(e) =>
+                      update(attributeId, { optionId: e.target.value ? Number(e.target.value) : null })
+                    }
+                    placeholder="— choose option —"
+                    disableDefaultOption={false}
+                    options={attribute.options.map((o) => ({ value: o.optionId, text: optionLabel(o) }))}
+                  />
+                </div>
               ) : (
                 <div className="grid gap-2">
-                  <input
-                    type="text"
-                    className="form-field w-full"
-                    placeholder="Option name, e.g. Week 1 zomer 2021"
-                    value={choice.text}
-                    onChange={(e) => update(attributeId, { text: e.target.value })}
-                  />
+                  <div>
+                    <Input
+                      placeholder="Option name, e.g. Week 1 zomer 2021"
+                      value={choice.text}
+                      onChange={(e) => update(attributeId, { text: e.target.value })}
+                    />
+                  </div>
                   {attribute.type === 'period' && (
                     <OptionPeriodInput
                       value={choice.period}
@@ -485,36 +472,36 @@ function NewVariantModal({
           </div>
         )}
         <div className="grid grid-cols-2 gap-4">
-          <label className="block">
-            <span className="text-sm">SKU</span>
-            <input className="form-field w-full" value={shownSku} onChange={(e) => setSku(e.target.value)} />
-          </label>
-          <label className="block">
-            <span className="text-sm">Price{unitPrice !== null ? ` (order line: ${unitPrice})` : ''}</span>
-            <input
-              className="form-field w-full"
-              type="number"
-              min="0"
-              step="0.01"
+          <div>
+            <Input id={`${id}-sku`} label="SKU" value={shownSku} onChange={(e) => setSku(e.target.value)} />
+          </div>
+          <div>
+            <Input
+              id={`${id}-price`}
+              label={`Price${unitPrice !== null ? ` (order line: ${unitPrice})` : ''}`}
+              inputMode="decimal"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
             />
-          </label>
-          <label className="block">
-            <span className="text-sm">Seats</span>
-            <input
-              className="form-field w-full"
-              type="number"
-              min="0"
+          </div>
+          <div>
+            <Input
+              id={`${id}-seats`}
+              label="Seats"
+              inputMode="numeric"
               value={seats}
-              onChange={(e) => setSeats(e.target.value)}
+              onChange={(e) => setSeats(e.target.value.replace(/\D/g, ''))}
             />
-          </label>
+          </div>
         </div>
-        <label className="flex gap-2 items-center mt-4 text-sm">
-          <input type="checkbox" checked={bookable} onChange={(e) => setBookable(e.target.checked)} />
-          Bookable in the shop (leave off for past seasons)
-        </label>
+        <div className="mt-4">
+          <Checkbox
+            id={`${id}-bookable`}
+            label="Bookable in the shop (leave off for past seasons)"
+            isChecked={bookable}
+            onChange={(e) => setBookable(e.target.checked)}
+          />
+        </div>
       </Card.Session>
       <Card.Session>
         <div className="flex justify-end gap-4">
@@ -556,6 +543,7 @@ function MappingEditor({
   onSaved: () => void;
 }) {
   const { productsApi, saveApi } = apis;
+  const id = React.useId();
   const variantModal = useModal();
   const productModal = useModal();
   const [product, setProduct] = React.useState<ProductRef | null>(initialProduct);
@@ -636,19 +624,16 @@ function MappingEditor({
       )}
       {product && (
         <div className="flex gap-2 items-center">
-          <select
-            className="form-field border rounded px-2 py-1 flex-1"
-            value={variantId ?? ''}
-            onChange={(e) => setVariantId(e.target.value ? Number(e.target.value) : null)}
-            disabled={!variants}
-          >
-            <option value="">{variants ? '— choose variant —' : 'Loading variants…'}</option>
-            {(variants ?? []).map((v) => (
-              <option key={v.variantId} value={v.variantId}>
-                {variantLabel(v)}
-              </option>
-            ))}
-          </select>
+          <div className="flex-1">
+            <Select
+              value={variantId ?? ''}
+              onChange={(e) => setVariantId(e.target.value ? Number(e.target.value) : null)}
+              disabled={!variants}
+              placeholder={variants ? '— choose variant —' : 'Loading variants…'}
+              disableDefaultOption={false}
+              options={(variants ?? []).map((v) => ({ value: v.variantId, text: variantLabel(v) }))}
+            />
+          </div>
           <button
             type="button"
             className="text-interactive text-sm whitespace-nowrap"
@@ -679,10 +664,14 @@ function MappingEditor({
         </div>
       )}
       {seasonDiffers && (
-        <label className="text-sm flex gap-2 items-center">
-          <input type="checkbox" checked={useSeason} onChange={(e) => setUseSeason(e.target.checked)} />
-          Book on the {year} version of this week (created when it doesn&apos;t exist)
-        </label>
+        <div>
+          <Checkbox
+            id={`${id}-season`}
+            label={`Book on the ${year} version of this week (created when it doesn't exist)`}
+            isChecked={useSeason}
+            onChange={(e) => setUseSeason(e.target.checked)}
+          />
+        </div>
       )}
       <div>
         <button
@@ -714,7 +703,7 @@ function UnmappedRow({
     <tr className="align-top border-t">
       <td className="py-2 pr-4">
         <div className="font-semibold">{group.productName}</div>
-        <div className="text-sm text-gray-500">
+        <div className="text-sm text-textSubdued">
           SKU {group.skus.join(', ')} · {formatDay(group.firstOrderAt)} – {formatDay(group.lastOrderAt)}
         </div>
         <button type="button" className="text-interactive text-sm" onClick={() => setOpen(!open)}>
@@ -736,7 +725,7 @@ function UnmappedRow({
       </td>
       <td className="py-2" style={{ minWidth: 360 }}>
         {group.suggestedVariantId && (
-          <div className="text-sm text-gray-500 mb-1">Suggested variant pre-selected, check before saving.</div>
+          <div className="text-sm text-textSubdued mb-1">Suggested variant pre-selected, check before saving.</div>
         )}
         <MappingEditor
           lineName={group.productName}
@@ -849,23 +838,25 @@ export default function LineMapping({
             order import again after mapping them to create those.
           </p>
           <div className="flex gap-4 items-center mb-4">
-            <select
-              className="form-field border rounded px-2 py-1"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value as typeof filter)}
-            >
-              <option value="all">All</option>
-              <option value="product">Product found</option>
-              <option value="noProduct">No product</option>
-            </select>
-            <input
-              type="text"
-              className="form-field border rounded px-2 py-1"
-              placeholder="Filter on line name"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <span className="text-sm text-gray-500">
+            <div style={{ width: '18rem' }}>
+              <Select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as typeof filter)}
+                options={[
+                  { value: 'all', text: 'All' },
+                  { value: 'product', text: 'Product found' },
+                  { value: 'noProduct', text: 'No product' }
+                ]}
+              />
+            </div>
+            <div style={{ width: '24rem' }}>
+              <Input
+                placeholder="Filter on line name"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <span className="text-sm text-textSubdued">
               {loading
                 ? 'Loading…'
                 : `${overview?.unmapped.length ?? 0} names, ${totalLines} order lines`}

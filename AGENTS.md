@@ -21,3 +21,8 @@ Admin screens and shared components use the shared form components; plain radios
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Technical conventions
+
+This repo is being moved from Javascript to Typescript. When you touch a .jsx-file or a .js-file, it should be converted to typescript. 
+Before adding or moving a file in a module, or defining a model or query, read "Module Structure" in `README.md`. Domain models go in the module's `domain/`, database models and queries in its `database/`.

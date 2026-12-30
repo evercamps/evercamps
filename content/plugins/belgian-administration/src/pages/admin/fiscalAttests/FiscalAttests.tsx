@@ -1,4 +1,6 @@
 import { Card } from '@components/admin/cms/Card';
+import { Input } from '@components/form/fields/Input';
+import { Select } from '@components/form/fields/Select';
 import { useAlertContext } from '@components/modal/Alert';
 import { OptionPeriodInput } from '@components/admin/catalog/OptionPeriodInput';
 import { useModal } from '@components/modal/useModal';
@@ -263,7 +265,8 @@ function AmountCell({
     String(registration.amount ?? registration.suggestedPrice ?? '')
   );
 
-  const save = async (amount: number | null) => {
+  // The amount as typed: the server reads a decimal comma
+  const save = async (amount: string | null) => {
     try {
       await post(amountApi, { registrationId: registration.registrationId, amount });
       toast.success('Amount saved');
@@ -310,15 +313,10 @@ function AmountCell({
   }
   return (
     <div className="flex gap-2 items-center">
-      <input
-        className="form-field w-24"
-        type="number"
-        min="0"
-        step="0.01"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-      />
-      <button type="button" className="button primary" onClick={() => save(value === '' ? null : Number(value))}>
+      <div style={{ width: '10rem' }}>
+        <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+      </div>
+      <button type="button" className="button primary" onClick={() => save(value.trim() === '' ? null : value)}>
         Save
       </button>
       <a
@@ -335,9 +333,9 @@ function AmountCell({
 }
 
 const EXCLUSION_REASONS = [
-  { value: 'not_belgian', label: 'Not Belgian' },
-  { value: 'organisation', label: 'Organisation' },
-  { value: 'other', label: 'Other' }
+  { value: 'not_belgian', text: 'Not Belgian' },
+  { value: 'organisation', text: 'Organisation' },
+  { value: 'other', text: 'Other' }
 ];
 
 // "Don't generate a fiscal attest" for the row's order (all its
@@ -410,20 +408,10 @@ function ExclusionCell({
 
   return (
     <div className="flex flex-col gap-1 mt-1" style={{ minWidth: '12rem' }}>
-      <select className="form-field" value={reason} onChange={(e) => setReason(e.target.value)}>
-        {EXCLUSION_REASONS.map((r) => (
-          <option key={r.value} value={r.value}>
-            {r.label}
-          </option>
-        ))}
-      </select>
-      <input
-        className="form-field"
-        type="text"
-        placeholder="Note (optional)"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-      />
+      <Select value={reason} onChange={(e) => setReason(e.target.value)} options={EXCLUSION_REASONS} />
+      <div>
+        <Input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
       <div className="flex gap-2 items-center">
         <button type="button" className="button primary" onClick={() => save(true)}>
           Don&apos;t generate
@@ -442,6 +430,10 @@ function ExclusionCell({
   );
 }
 
+// A payer being edited: the share stays as typed (e.g. "33,") until the
+// server reads it.
+type PayerDraft = Omit<Payer, 'sharePercent'> & { sharePercent: number | string };
+
 function PayersCell({
   registration,
   payersApi,
@@ -452,9 +444,9 @@ function PayersCell({
   onSaved: () => void;
 }) {
   const [editing, setEditing] = React.useState(false);
-  const [rows, setRows] = React.useState<Payer[]>(registration.payers);
+  const [rows, setRows] = React.useState<PayerDraft[]>(registration.payers);
 
-  const save = async (payers: Payer[] | null) => {
+  const save = async (payers: PayerDraft[] | null) => {
     try {
       await post(payersApi, { registrationId: registration.registrationId, payers });
       toast.success('Payers saved');
@@ -514,54 +506,55 @@ function PayersCell({
     );
   }
 
-  const update = (index: number, patch: Partial<Payer>) =>
+  const update = (index: number, patch: Partial<PayerDraft>) =>
     setRows(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
 
   return (
     <div className="flex flex-col gap-2" style={{ minWidth: '22rem' }}>
       {rows.map((row, index) => (
         <div key={index} className="border border-divider rounded p-2 grid grid-cols-2 gap-2">
-          <input
-            className="form-field"
-            placeholder="Name"
-            value={row.fullName}
-            onChange={(e) => update(index, { fullName: e.target.value })}
-          />
+          <div>
+            <Input
+              placeholder="Name"
+              value={row.fullName}
+              onChange={(e) => update(index, { fullName: e.target.value })}
+            />
+          </div>
           <NationalNumberInput
             compact
             value={row.nationalNumber ?? ''}
             onChange={(digits) => update(index, { nationalNumber: digits })}
           />
-          <input
-            className="form-field"
-            placeholder="Street"
-            value={row.address?.street ?? ''}
-            onChange={(e) => update(index, { address: { ...row.address, street: e.target.value } })}
-          />
-          <div className="flex gap-2">
-            <input
-              className="form-field w-1/3"
-              placeholder="Postcode"
-              value={row.address?.postcode ?? ''}
-              onChange={(e) => update(index, { address: { ...row.address, postcode: e.target.value } })}
-            />
-            <input
-              className="form-field w-2/3"
-              placeholder="City"
-              value={row.address?.city ?? ''}
-              onChange={(e) => update(index, { address: { ...row.address, city: e.target.value } })}
+          <div>
+            <Input
+              placeholder="Street"
+              value={row.address?.street ?? ''}
+              onChange={(e) => update(index, { address: { ...row.address, street: e.target.value } })}
             />
           </div>
-          <div className="flex gap-2 items-center">
-            <input
-              className="form-field w-20"
-              type="number"
-              min="1"
-              max="100"
+          <div className="flex gap-2">
+            <div className="w-1/3">
+              <Input
+                placeholder="Postcode"
+                value={row.address?.postcode ?? ''}
+                onChange={(e) => update(index, { address: { ...row.address, postcode: e.target.value } })}
+              />
+            </div>
+            <div className="w-2/3">
+              <Input
+                placeholder="City"
+                value={row.address?.city ?? ''}
+                onChange={(e) => update(index, { address: { ...row.address, city: e.target.value } })}
+              />
+            </div>
+          </div>
+          <div style={{ width: '10rem' }}>
+            <Input
+              inputMode="decimal"
+              suffix="%"
               value={row.sharePercent}
-              onChange={(e) => update(index, { sharePercent: Number(e.target.value) })}
+              onChange={(e) => update(index, { sharePercent: e.target.value })}
             />
-            %
           </div>
           {rows.length > 1 && (
             <a
@@ -734,18 +727,17 @@ export default function FiscalAttests({
       <div className="flex justify-between items-center mb-6">
         <div className="flex items-center gap-4">
           <label htmlFor="fiscal-year">Income year</label>
-          <select
-            id="fiscal-year"
-            className="form-field"
-            value={year}
-            onChange={(e) => setYear(parseInt(e.target.value, 10))}
-          >
-            {[thisYear + 1, thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          <div style={{ width: '12rem' }}>
+            <Select
+              name="fiscal-year"
+              value={year}
+              onChange={(e) => setYear(parseInt(e.target.value, 10))}
+              options={[thisYear + 1, thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map((y) => ({
+                value: y,
+                text: String(y)
+              }))}
+            />
+          </div>
           {loading && <span className="text-textSubdued">Loading…</span>}
         </div>
         <div className="flex items-center gap-4">

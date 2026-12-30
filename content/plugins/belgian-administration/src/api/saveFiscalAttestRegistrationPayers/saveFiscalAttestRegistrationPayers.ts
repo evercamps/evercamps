@@ -1,4 +1,5 @@
 import { apiHandler } from '../../lib/apiHandler.js';
+import { parseDecimal } from '../../lib/decimal.js';
 import { saveRegistrationPayers } from '../../services/fiscalAttest/generateFiscalAttests.js';
 import { adminActor } from '../../services/fiscalAuditLog.js';
 
@@ -9,7 +10,9 @@ export default apiHandler(async (request) => {
   const { registrationId, payers } = request.body || {};
   await saveRegistrationPayers(
     Number(registrationId),
-    Array.isArray(payers) && payers.length ? payers : null,
+    Array.isArray(payers) && payers.length
+      ? payers.map((payer) => ({ ...payer, sharePercent: parseDecimal(payer.sharePercent) }))
+      : null,
     adminActor(request)
   );
 });

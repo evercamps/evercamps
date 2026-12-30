@@ -6,6 +6,8 @@ import type { SelectOption } from '../../../types/form';
 
 interface SelectProps {
   name?: string;
+  // The select's id (default: its name)
+  id?: string;
   label?: string;
   instruction?: string;
   error?: string;
@@ -14,14 +16,17 @@ interface SelectProps {
   onChange?: React.ChangeEventHandler<HTMLSelectElement>;
   options?: SelectOption[];
   disableDefaultOption?: boolean;
+  disabled?: boolean;
   ref?: React.Ref<HTMLSelectElement>;
 }
 
 function Select({ ref, ...props }: SelectProps) {
   const {
     name,
+    id = name,
     placeholder,
     disableDefaultOption = true,
+    disabled,
     value,
     label,
     onChange,
@@ -38,13 +43,14 @@ function Select({ ref, ...props }: SelectProps) {
 
   return (
     <div className={`form-field-container dropdown ${error ? 'has-error' : null}`}>
-      {label && <label htmlFor={name}>{label}</label>}
+      {label && <label htmlFor={id}>{label}</label>}
       <div className="field-wrapper flex flex-grow items-baseline">
         <select
           className="form-field"
-          id={name}
+          id={id}
           name={name}
           value={_value}
+          disabled={disabled}
           onChange={(e) => {
             if (onChange) {
               onChange(e);

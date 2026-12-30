@@ -1,4 +1,5 @@
 import Button from '@components/form/Button';
+import { Password } from '@components/form/fields/Password';
 import React from 'react';
 
 import './UpdatePasswordForm.scss';
@@ -93,23 +94,19 @@ export default function UpdatePasswordForm({
         <h1 className="text-center">{_('Set a new password')}</h1>
         {error && <div className="text-critical mb-4">{error}</div>}
         <form id="updatePasswordForm" onSubmit={submit}>
-          <div className="form-field-container">
-            <input
-              className="form-field"
-              type="password"
+          <div>
+            <Password
               name="password"
-              autoComplete="new-password"
+              autocomplete="new-password"
               placeholder={_('New password')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
-          <div className="form-field-container mt-4">
-            <input
-              className="form-field"
-              type="password"
+          <div className="mt-4">
+            <Password
               name="confirm_password"
-              autoComplete="new-password"
+              autocomplete="new-password"
               placeholder={_('Confirm new password')}
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}

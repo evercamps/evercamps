@@ -218,7 +218,7 @@ function Options({ originOptions = [], isPeriod = false }: OptionsProps) {
                   })
                 }
               />
-              {/* The form posts these (and validates them); the date pickers above only edit the state. */}
+              {/* The form posts these (and validates them); the date inputs above only edit the state. */}
               <Field
                 type="hidden"
                 name={`options[${index}][start_date]`}

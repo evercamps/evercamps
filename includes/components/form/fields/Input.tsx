@@ -49,13 +49,16 @@ const inputProps = (props: InputProps): Record<string, unknown> => {
 };
 
 function Input({ ref, ...props }: InputProps) {
-  const { label, name, instruction, prefix, suffix, error } = props;
+  const { label, instruction, prefix, suffix, error } = props;
+  // Without an id of its own the input still gets one, so its label focuses it
+  const generatedId = React.useId();
+  const id = props.id ?? generatedId;
   return (
     <div className={`form-field-container ${error ? 'has-error' : null}`}>
-      {label && <label htmlFor={name}>{label}</label>}
+      {label && <label htmlFor={id}>{label}</label>}
       <div className="field-wrapper flex flex-grow">
         {prefix && <div className="field-prefix align-middle">{prefix}</div>}
-        <input type="text" {...(inputProps(props) as React.InputHTMLAttributes<HTMLInputElement>)} ref={ref} />
+        <input type="text" {...(inputProps(props) as React.InputHTMLAttributes<HTMLInputElement>)} id={id} ref={ref} />
         <div className="field-border" />
         {suffix && <div className="field-suffix">{suffix}</div>}
       </div>
