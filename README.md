@@ -96,6 +96,94 @@ A few things worth knowing before you dig in:
 - **Plugins never live inside `core/` or `includes/`.** They live in `content/plugins/<name>` and are registered in `config/default.json` under `system.extensions`. See [`content/plugins/README.md`](./content/plugins/README.md) for the full plugin architecture and a guide to writing one.
 - **`config/`, `dist/`, `public/`, `.env` and `content/media/` are all generated**, not committed. `npm run setup` creates `.env`; `config/default.json` is created from `includes/bin/install/templates/config.json` (or hand-edited) and holds the `system.extensions` list plugins are registered in.
 
+## Module Structure
+
+Every folder in `core/modules/` is one module, and plugins use the same structure inside their `src/`. A module only has the folders it needs:
+
+```
+core/modules/<module>/
+├── bootstrap.ts               # Runs once at boot: registers hooks, value processors, cart fields, jobs
+├── api/<routeId>/             # Endpoints: validate the request, call a service, send the response
+├── pages/                     # React pages and their middleware, in admin/, frontStore/ and global/
+├── graphql/types/<Type>/      # GraphQL schema and resolvers
+├── services/                  # Use cases: transactions, hooks and events
+├── domain/                    # Domain models and the rules about them
+│   └── participant.ts            # Participant, NewParticipant, ParticipantChanges
+├── database/                  # Everything that knows tables and columns
+│   └── participant/
+│       ├── participantRow.ts         # ParticipantRow: the database model
+│       ├── participantMapper.ts      # Converts between the database and domain model
+│       └── participantRepository.ts  # Queries; takes and returns domain models
+├── subscribers/<event>/       # React to events
+├── jobs/                      # Scheduled jobs
+├── migration/                 # Version-x.y.z.ts: schema changes
+└── tests/                     # unit/ and db/
+```
+
+The framework finds `bootstrap.ts`, `api/`, `pages/`, `graphql/types/`, `subscribers/` and `migration/` by name, so those can't be renamed.
+
+### Domain models and database models
+
+A **domain model** describes something from the [glossary](./GLOSSARY.md) the way the code works with it. A **database model** describes one table row exactly as it is stored. They are separate types, and only a mapper converts between them. See [ADR-0018](./docs/adr/0018-domain-models-are-separate-from-database-models.md) for why.
+
+| | Domain model | Database model |
+| --- | --- | --- |
+| Folder | `domain/` | `database/<model>/` |
+| Name | The glossary term: `Participant` | The table name plus `Row`: `ParticipantRow` |
+| Fields | camelCase: `firstName` | The column names: `first_name` |
+| Used by | Every layer | Only `database/` |
+
+```ts
+// domain/participant.ts
+export interface Participant {
+  id: number;
+  firstName: string;
+  lastName: string;
+}
+
+export type NewParticipant = Omit<Participant, 'id'>;
+
+export function fullName(participant: Participant): string {
+  return `${participant.firstName} ${participant.lastName}`;
+}
+
+// database/participant/participantRow.ts
+export interface ParticipantRow {
+  participant_id: number;
+  first_name: string;
+  last_name: string;
+}
+
+// database/participant/participantMapper.ts
+export function toParticipant(row: ParticipantRow): Participant {
+  return {
+    id: row.participant_id,
+    firstName: row.first_name,
+    lastName: row.last_name
+  };
+}
+```
+
+- **Domain models are plain types with pure functions next to them**, not classes. `domain/` has no SQL and imports nothing from the framework, so React components can use it too.
+- **Input for creating or updating gets its own type** (`NewParticipant`, `ParticipantChanges`) next to the domain model, when it differs from the model.
+- **A model has its own file.** Don't declare it at the top of a service, resolver or page. Component props and other types that only one file uses can stay in that file. `includes/types/` is for framework types only.
+
+### Which layer may use which
+
+`api`, `pages`, `graphql`, `subscribers` and `jobs` → `services` → `database` → `domain`. A layer may use any layer to its right, with one exception: only `services` uses `database`, plus resolvers that just read.
+
+- **Queries live in repositories.** Migrations are the exception. The `*Collection` classes behind the admin grids stay in `services/` for now.
+- **A repository function takes the connection as a parameter**, so the service decides what is in one transaction.
+- **Resolvers return domain models.** They only add a field when the GraphQL schema differs from the model.
+- **Other modules may use a module's `domain/` and `services/`, never its `database/`.** Only the module that owns a table writes to it. A repository may join another module's table in a query that only reads. The order tables belong to `oms`, even though migrations in `checkout` created them.
+- **Existing hooks and events keep their snake_case data**, because plugins depend on it: the service converts at the hook. New hooks and events use domain models.
+
+### Existing code
+
+Most modules don't follow this yet. Move code gradually: when you change how a model is read, saved or defined, move that model to `domain/` and `database/`. A small fix elsewhere in a file doesn't require it. New models follow the structure from the start.
+
+Some modules still have a `types/` folder or a `types.ts` file. Their models move to `domain/` and `database/` over time; don't add new models there.
+
 ## Getting Started (Developer Setup)
 
 Prerequisites:

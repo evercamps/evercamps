@@ -25,4 +25,4 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 ### Technical conventions
 
 This repo is being moved from Javascript to Typescript. When you touch a .jsx-file or a .js-file, it should be converted to typescript. 
-Be sure not to put the models on top, but respect the project and module structure. This can be found in the `README.md` .
+Before adding or moving a file in a module, or defining a model or query, read "Module Structure" in `README.md`. Domain models go in the module's `domain/`, database models and queries in its `database/`.
