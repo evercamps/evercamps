@@ -6,6 +6,7 @@ import { Card } from '@components/admin/cms/Card';
 import { Name } from '@components/admin/oms/orderEdit/items/Name';
 import { Price } from '@components/admin/oms/orderEdit/items/Price';
 import { Thumbnail } from '@components/admin/oms/orderEdit/items/Thumbnail';
+import type { AskedParticipantField } from '../../../../../types/checkout';
 
 interface PriceValue {
   value: number;
@@ -18,6 +19,8 @@ interface Registration {
   participant?: {
     editUrl?: string;
   };
+  // The registration fields with this registration's current answers
+  fieldAnswers?: (AskedParticipantField & { value: string | null })[];
 }
 
 interface OrderItem {
@@ -170,6 +173,16 @@ export const query = `
           lastName
           participant {
             editUrl
+          }
+          fieldAnswers {
+            code
+            label
+            type
+            options
+            placeholder
+            required
+            drawnByPlugin
+            value
           }
         }
         productName

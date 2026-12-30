@@ -27,7 +27,8 @@ interface Props {
   customer?: Customer | null;
   loginUrl: string;
   registerUrl: string;
-  // The participant fields asked for the chosen variant (#225)
+  // The participant fields asked for the chosen variant (#225), then the
+  // registration fields
   fields?: AskedParticipantField[];
 }
 

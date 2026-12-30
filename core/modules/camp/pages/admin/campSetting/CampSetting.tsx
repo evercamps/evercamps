@@ -13,7 +13,9 @@ import { toast } from 'react-toastify';
 // position. Saved as the setting participant_fields (the camp module
 // normalises it on save and keeps entries of switched-off plugins). The
 // organiser creates, changes, deletes and erases the answers of their own
-// fields through the participantFields API.
+// fields through the participantFields API. The registration fields are a
+// second list that works the same way (setting registration_fields); the
+// organiser creates all of those.
 
 type FieldType = 'text' | 'long_text' | 'date' | 'choice' | 'yes_no';
 type FieldState = 'not_asked' | 'optional' | 'required';
@@ -146,13 +148,21 @@ function OrganiserFieldEditor({
   );
 }
 
-function ParticipantFields({
+function FieldList({
+  title,
+  description,
+  subject,
   initialFields,
   createFieldApi
 }: {
+  title: string;
+  description: string;
+  // What the fields are about; also decides the setting they're saved in
+  subject: 'participant' | 'registration';
   initialFields: ParticipantFieldSetting[];
   createFieldApi: string;
 }) {
+  const setting = `${subject}_fields`;
   const [fields, setFields] = useState<ParticipantFieldSetting[]>(initialFields);
   // The organiser field being edited ('' = a new one), or null
   const [editing, setEditing] = useState<string | null>(null);
@@ -185,7 +195,7 @@ function ParticipantFields({
     try {
       const body = { label: draft.label, type: draft.type, options: draft.options };
       if (editing === '') {
-        const created = await callApi(createFieldApi, 'POST', body);
+        const created = await callApi(createFieldApi, 'POST', { ...body, subject });
         // A new field is asked as Optional once the settings are saved.
         setFields((previous) => [
           ...previous,
@@ -262,11 +272,8 @@ function ParticipantFields({
   };
 
   return (
-    <Card.Session title="Participant fields">
-      <p className="text-textSubdued mb-4">
-        What you want to know about each participant when they are registered. Fields are asked in this
-        order on the product page, in the cart, on the admin participant page and on the account page.
-      </p>
+    <Card.Session title={title}>
+      <p className="text-textSubdued mb-4">{description}</p>
       <table className="listing sticky">
         <thead>
           <tr>
@@ -281,8 +288,8 @@ function ParticipantFields({
           {fields.map((field, index) => (
             <tr key={field.code}>
               <td className="whitespace-nowrap">
-                <input type="hidden" name={`participant_fields[${index}][code]`} value={field.code} />
-                <input type="hidden" name={`participant_fields[${index}][position]`} value={index} />
+                <input type="hidden" name={`${setting}[${index}][code]`} value={field.code} />
+                <input type="hidden" name={`${setting}[${index}][position]`} value={index} />
                 <button type="button" className="px-1" disabled={index === 0} onClick={() => move(index, -1)} aria-label="Move up">
                   ▲
                 </button>
@@ -306,7 +313,7 @@ function ParticipantFields({
               </td>
               <td>
                 <Input
-                  name={`participant_fields[${index}][label]`}
+                  name={`${setting}[${index}][label]`}
                   value={field.label === field.defaultLabel ? '' : field.label}
                   placeholder={field.defaultLabel}
                   onChange={(e) => update(index, { label: e.target.value || field.defaultLabel })}
@@ -315,14 +322,14 @@ function ParticipantFields({
               <td>
                 {field.stateLocked ? (
                   <>
-                    <input type="hidden" name={`participant_fields[${index}][state]`} value={field.state} />
+                    <input type="hidden" name={`${setting}[${index}][state]`} value={field.state} />
                     <span title="Always optional, and only asked when the variant has a member price">
                       {field.state === 'optional' ? 'Optional' : field.state}
                     </span>
                   </>
                 ) : (
                   <Select
-                    name={`participant_fields[${index}][state]`}
+                    name={`${setting}[${index}][state]`}
                     value={field.state}
                     onChange={(e) => update(index, { state: e.target.value as FieldState })}
                     options={[
@@ -381,13 +388,15 @@ interface Props {
     memberPricesEnabled?: boolean;
   };
   participantFieldSettings?: ParticipantFieldSetting[];
+  registrationFieldSettings?: ParticipantFieldSetting[];
 }
 
 export default function CampSetting({
   saveSettingApi,
   createParticipantFieldApi,
   setting: { memberPricesEnabled = false },
-  participantFieldSettings = []
+  participantFieldSettings = [],
+  registrationFieldSettings = []
 }: Props) {
   return (
     <div className="main-content-inner">
@@ -409,8 +418,20 @@ export default function CampSetting({
             }}
           >
             <Card>
-              <ParticipantFields
+              <FieldList
+                title="Participant fields"
+                description="What you want to know about each participant when they are registered. Fields are asked in this order on the product page, in the cart, on the admin participant page and on the account page."
+                subject="participant"
                 initialFields={participantFieldSettings}
+                createFieldApi={createParticipantFieldApi}
+              />
+            </Card>
+            <Card>
+              <FieldList
+                title="Registration fields"
+                description="What you want to know about one registration, such as remarks. Asked again for every registration, after the participant fields, and kept with that registration only."
+                subject="registration"
+                initialFields={registrationFieldSettings}
                 createFieldApi={createParticipantFieldApi}
               />
             </Card>
@@ -445,6 +466,23 @@ export const query = `
       memberPricesEnabled
     }
     participantFieldSettings {
+      code
+      label
+      defaultLabel
+      type
+      options
+      source
+      state
+      stateLocked
+      neverRequired
+      drawnByPlugin
+      hasCondition
+      hasAnswers
+      updateApi
+      deleteApi
+      eraseAnswersApi
+    }
+    registrationFieldSettings {
       code
       label
       defaultLabel

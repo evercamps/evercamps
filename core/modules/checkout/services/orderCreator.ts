@@ -19,7 +19,11 @@ import { validateBeforeCreateOrder } from './orderValidator.js';
 import { MEMBERSHIP_NUMBER_FIELD } from '../../camp/services/membership.js';
 import { memberPricesEnabled } from '../../camp/services/memberPricesSetting.js';
 import { answersForOrderLine, fillEmptyParticipantAnswers } from '../../camp/services/participantFields/storage.js';
-import { getParticipantFieldDefinitions } from '../../camp/services/participantFields/fieldService.js';
+import {
+  getParticipantFieldDefinitions,
+  getRegistrationFieldDefinitions
+} from '../../camp/services/participantFields/fieldService.js';
+import { splitRegistrationAnswers } from '../../camp/services/participantFields/registrationAnswers.js';
 import type { ParticipantFieldDefinition } from '../../camp/services/participantFields/definitions.js';
 import {
   findCustomerParticipant,
@@ -163,6 +167,7 @@ export async function saveOrderItems(
   // cart is not copied to the participant (#210).
   const copyMembershipNumber = await memberPricesEnabled();
   const definitions = await getParticipantFieldDefinitions();
+  const registrationDefinitions = await getRegistrationFieldDefinitions(connection);
 
   // One line at a time: the same new child on two lines (two weeks) must
   // find the participant the first line created, not create a second one.
@@ -206,7 +211,10 @@ export async function saveOrderItems(
         participantId = participant.insertId as number;
       }
 
-      const participantData = { ...extraData };
+      // Answers to registration fields are about this registration only: they
+      // never fill the participant.
+      const answers = splitRegistrationAnswers(extraData, registrationDefinitions);
+      const participantData = answers.participant as Record<string, string>;
       if (!copyMembershipNumber) {
         delete participantData[MEMBERSHIP_NUMBER_FIELD];
       }
@@ -216,7 +224,8 @@ export async function saveOrderItems(
         .given({
           registration_participant_id: participantId,
           registration_product_id: item.getData('product_id'),
-          product_variant_id: item.getData('product_variant_id')
+          product_variant_id: item.getData('product_variant_id'),
+          field_answers: JSON.stringify(answers.registration)
         })
         .execute(connection);
 

@@ -1,4 +1,4 @@
-import ParticipantFieldInputs from '@components/common/ParticipantFieldInputs';
+import ParticipantFieldInputs, { participantFieldAnswerLines } from '@components/common/ParticipantFieldInputs';
 import { Form } from '@components/form/Form';
 import React from 'react';
 import { toast } from 'react-toastify';
@@ -9,10 +9,19 @@ import type { AskedParticipantField } from '../../../../../types/checkout';
 // fields, editable on the account page (#225). Saved through
 // updateMyParticipantFields. "Required" isn't enforced here (a parent may
 // leave a field empty), only when registering.
+// Below them, read-only: what was answered to the registration fields for each
+// registration. Later changes go through the organiser.
 
 interface ParticipantFieldAnswer extends AskedParticipantField {
   asked: boolean;
   value: string | null;
+}
+
+interface Registration {
+  registrationId: number;
+  name: string | null;
+  variantLabel: string | null;
+  fieldAnswers: ParticipantFieldAnswer[];
 }
 
 interface Participant {
@@ -21,10 +30,41 @@ interface Participant {
   lastName: string;
   saveFieldAnswersApi: string;
   fieldAnswers: ParticipantFieldAnswer[];
+  registrations?: { items?: Registration[] } | null;
 }
 
 interface Props {
   customer?: { participants?: Participant[] } | null;
+}
+
+function answerLines(registration: Registration) {
+  return participantFieldAnswerLines(
+    registration.fieldAnswers,
+    Object.fromEntries(registration.fieldAnswers.map((field) => [field.code, field.value]))
+  );
+}
+
+function answeredRegistrations(participant: Participant): Registration[] {
+  return (participant.registrations?.items ?? []).filter((registration) => answerLines(registration).length > 0);
+}
+
+function RegistrationAnswers({ participant }: { participant: Participant }) {
+  return (
+    <>
+      {answeredRegistrations(participant).map((registration) => (
+        <div key={registration.registrationId} className="mt-4">
+          <div className="font-semibold">
+            {[registration.name, registration.variantLabel].filter(Boolean).join(' – ')}
+          </div>
+          {answerLines(registration).map((line) => (
+            <div key={line.code} className="whitespace-pre-line">
+              {line.label}: {line.text}
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
+  );
 }
 
 function ParticipantAnswersForm({ participant }: { participant: Participant }) {
@@ -36,39 +76,35 @@ function ParticipantAnswersForm({ participant }: { participant: Participant }) {
     return null;
   }
   return (
-    <div className="mt-6">
-      <h4 className="font-semibold mb-2">
-        {participant.firstName} {participant.lastName}
-      </h4>
-      <Form
-        id={`participantAnswers-${participant.uuid}`}
-        action={participant.saveFieldAnswersApi}
-        method="POST"
-        isJSON
-        btnText={_('Save')}
-        onSuccess={(response: any) => {
-          if (response?.error) {
-            toast.error(response.error.message);
-          } else {
-            toast.success(_('Saved'));
-          }
-        }}
-      >
-        <ParticipantFieldInputs
-          fields={fields}
-          values={values}
-          screen="account"
-          enforceRequired={false}
-          onChange={(code, value) => setValues((previous) => ({ ...previous, [code]: value }))}
-        />
-      </Form>
-    </div>
+    <Form
+      id={`participantAnswers-${participant.uuid}`}
+      action={participant.saveFieldAnswersApi}
+      method="POST"
+      isJSON
+      btnText={_('Save')}
+      onSuccess={(response: any) => {
+        if (response?.error) {
+          toast.error(response.error.message);
+        } else {
+          toast.success(_('Saved'));
+        }
+      }}
+    >
+      <ParticipantFieldInputs
+        fields={fields}
+        values={values}
+        screen="account"
+        enforceRequired={false}
+        onChange={(code, value) => setValues((previous) => ({ ...previous, [code]: value }))}
+      />
+    </Form>
   );
 }
 
 export default function ParticipantAnswers({ customer }: Props) {
-  const participants = (customer?.participants ?? []).filter((participant) =>
-    participant.fieldAnswers.some((field) => field.asked)
+  const participants = (customer?.participants ?? []).filter(
+    (participant) =>
+      participant.fieldAnswers.some((field) => field.asked) || answeredRegistrations(participant).length > 0
   );
   if (participants.length === 0) {
     return null;
@@ -79,7 +115,13 @@ export default function ParticipantAnswers({ customer }: Props) {
         <h3>{_('Participants')}</h3>
       </div>
       {participants.map((participant) => (
-        <ParticipantAnswersForm key={participant.uuid} participant={participant} />
+        <div key={participant.uuid} className="mt-6">
+          <h4 className="font-semibold mb-2">
+            {participant.firstName} {participant.lastName}
+          </h4>
+          <ParticipantAnswersForm participant={participant} />
+          <RegistrationAnswers participant={participant} />
+        </div>
       ))}
     </div>
   );
@@ -108,6 +150,24 @@ export const query = `
           drawnByPlugin
           asked
           value
+        }
+        registrations(filters: [{ key: "limit", operation: eq, value: "100" }]) {
+          items {
+            registrationId
+            name
+            variantLabel
+            fieldAnswers {
+              code
+              label
+              type
+              options
+              placeholder
+              required
+              drawnByPlugin
+              asked
+              value
+            }
+          }
         }
       }
     }

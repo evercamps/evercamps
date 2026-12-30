@@ -1,6 +1,7 @@
 process.env.ALLOW_CONFIG_MUTATIONS = 'true';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { PoolClient } from '@evershop/postgres-query-builder';
+import migrateRegistrationFields from '../../migration/Version-1.0.9.js';
 import pg from 'pg';
 import 'dotenv/config';
 
@@ -18,6 +19,7 @@ import 'dotenv/config';
 
 const settings: Record<string, unknown> = {
   memberPricesEnabled: '1',
+  registration_fields: JSON.stringify([{ code: 'remarks_227', state: 'required', position: 0 }]),
   participant_checkout_fields: JSON.stringify([
     { code: 'birth_date', label: 'Date of Birth', type: 'date', required: true }
   ])
@@ -204,6 +206,11 @@ describeDb('admin registration orders (#227)', () => {
     await client.query('BEGIN');
     // The query builder must not release this connection after a query
     (client as any).INTRANSACTION = true;
+    await migrateRegistrationFields(client);
+    await client.query(
+      `INSERT INTO participant_field (code, label, type, subject)
+       VALUES ('remarks_227', 'Remarks', 'long_text', 'registration') ON CONFLICT (code) DO NOTHING`
+    );
   });
 
   afterAll(async () => {
@@ -344,6 +351,39 @@ describeDb('admin registration orders (#227)', () => {
     );
     const row = await one(`SELECT to_char(birth_date, 'YYYY-MM-DD') AS birth_date FROM participant WHERE participant_id = $1`, [lou]);
     expect(row.birth_date).toBe('2015-04-01');
+  });
+
+  it('keeps registration field answers on their own registration and the order line, never on the participant', async () => {
+    const camp = await createCamp();
+    const parent = await createCustomer();
+    const emma = await createParticipant('Emma', parent.customerId);
+
+    // Required for parents, not in the admin
+    const week1 = await addRegistrationAsOrder(
+      { participantId: emma, productId: camp.productId, variantId: camp.week1, paymentState: 'unpaid' },
+      opts
+    );
+    const week2 = await addRegistrationAsOrder(
+      {
+        participantId: emma,
+        productId: camp.productId,
+        variantId: camp.week2,
+        registrationFields: { remarks_227: 'Arrives late' },
+        paymentState: 'unpaid'
+      },
+      opts
+    );
+
+    const answers = async (id: number) =>
+      (await one(`SELECT field_answers FROM registration WHERE registration_id = $1`, [id])).field_answers;
+    expect(await answers(week1.registrationId)).toEqual({});
+    expect(await answers(week2.registrationId)).toEqual({ remarks_227: 'Arrives late' });
+    const line = await one(`SELECT extra_data FROM order_item_registration WHERE registration_id = $1`, [
+      week2.registrationId
+    ]);
+    expect(line.extra_data).toEqual({ remarks_227: 'Arrives late' });
+    const participant = await one(`SELECT field_answers FROM participant WHERE participant_id = $1`, [emma]);
+    expect(participant.field_answers).toEqual({});
   });
 
   it('gives a participant without a customer the existing customer chosen', async () => {

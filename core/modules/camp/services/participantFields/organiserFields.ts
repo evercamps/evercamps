@@ -1,4 +1,4 @@
-import type { ParticipantFieldDefinition, ParticipantFieldType } from './definitions.js';
+import type { FieldSubject, ParticipantFieldDefinition, ParticipantFieldType } from './definitions.js';
 import {
   normaliseOrganiserFieldInput,
   uniqueCodeFromLabel,
@@ -12,6 +12,11 @@ import {
 // extra_data). The code is made from the label when the field is created and
 // never changes. While answers exist, the type can't change and the field
 // can't be deleted; "erase answers" removes them first.
+//
+// The organiser's registration fields (GLOSSARY.md) are kept in the same table
+// with subject 'registration' and follow the same rules. Their answers go to
+// registration.field_answers instead of the participant. Codes are unique
+// across both, because the registration copies hold the answers to both.
 
 export interface Queryable {
   query: (sql: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount?: number | null }>;
@@ -40,11 +45,16 @@ function toDefinition(row: OrganiserFieldRow): ParticipantFieldDefinition {
   };
 }
 
-export async function loadOrganiserFields(connection: unknown): Promise<ParticipantFieldDefinition[]> {
+export async function loadOrganiserFields(
+  connection: unknown,
+  subject: FieldSubject = 'participant'
+): Promise<ParticipantFieldDefinition[]> {
   const { rows } = await db(connection).query(
     `SELECT participant_field_id, code, label, type, options
      FROM participant_field
-     ORDER BY participant_field_id`
+     WHERE subject = $1
+     ORDER BY participant_field_id`,
+    [subject]
   );
   return rows.map((row) => toDefinition(row as OrganiserFieldRow));
 }
@@ -58,13 +68,14 @@ export async function findOrganiserField(connection: unknown, code: string): Pro
 }
 
 /**
- * Whether any participant (JSON store) or registration copy (cart or order)
- * still has an answer for this code.
+ * Whether any participant or registration (JSON store) or registration copy
+ * (cart or order) still has an answer for this code.
  */
 export async function fieldHasAnswers(connection: unknown, code: string): Promise<boolean> {
   const { rows } = await db(connection).query(
     `SELECT
        EXISTS (SELECT 1 FROM participant WHERE field_answers ? $1)
+       OR EXISTS (SELECT 1 FROM registration WHERE field_answers ? $1)
        OR EXISTS (
          SELECT 1 FROM cart_item_registration
          WHERE extra_data IS NOT NULL AND json_typeof(extra_data) = 'object' AND extra_data::jsonb ? $1
@@ -80,21 +91,22 @@ export async function fieldHasAnswers(connection: unknown, code: string): Promis
 
 /**
  * Creates an organiser field. `takenCodes` are the codes of the fields from
- * core and plugins; existing organiser codes are read here.
+ * core and plugins; existing organiser codes (of both subjects) are read here.
  */
 export async function createOrganiserField(
   connection: unknown,
   input: OrganiserFieldInput,
-  takenCodes: Iterable<string>
+  takenCodes: Iterable<string>,
+  subject: FieldSubject = 'participant'
 ): Promise<ParticipantFieldDefinition> {
   const { label, type, options } = normaliseOrganiserFieldInput(input);
   const { rows: existing } = await db(connection).query(`SELECT code FROM participant_field`);
   const code = uniqueCodeFromLabel(label, [...takenCodes, ...existing.map((r) => r.code)]);
   const { rows } = await db(connection).query(
-    `INSERT INTO participant_field (code, label, type, options)
-     VALUES ($1, $2, $3, $4::jsonb)
+    `INSERT INTO participant_field (code, label, type, options, subject)
+     VALUES ($1, $2, $3, $4::jsonb, $5)
      RETURNING participant_field_id, code, label, type, options`,
-    [code, label, type, options === null ? null : JSON.stringify(options)]
+    [code, label, type, options === null ? null : JSON.stringify(options), subject]
   );
   return toDefinition(rows[0] as OrganiserFieldRow);
 }
@@ -107,7 +119,7 @@ export async function updateOrganiserField(
 ): Promise<ParticipantFieldDefinition> {
   const current = await findOrganiserField(connection, code);
   if (!current) {
-    throw new Error('Participant field not found');
+    throw new Error('Field not found');
   }
   const { label, type, options } = normaliseOrganiserFieldInput(input, current);
   if (type !== current.type && (await fieldHasAnswers(connection, code))) {
@@ -128,7 +140,7 @@ export async function updateOrganiserField(
 export async function deleteOrganiserField(connection: unknown, code: string): Promise<void> {
   const current = await findOrganiserField(connection, code);
   if (!current) {
-    throw new Error('Participant field not found');
+    throw new Error('Field not found');
   }
   if (await fieldHasAnswers(connection, code)) {
     throw new Error(
@@ -139,19 +151,21 @@ export async function deleteOrganiserField(connection: unknown, code: string): P
 }
 
 /**
- * Removes every answer to the field from participants and from registration
- * copies (cart and order). Run it inside one transaction: the caller starts
+ * Removes every answer to the field from participants, registrations and
+ * registration copies (cart and order). Run it inside one transaction: the caller starts
  * and commits it.
  */
 export async function eraseOrganiserFieldAnswers(connection: unknown, code: string): Promise<void> {
   const current = await findOrganiserField(connection, code);
   if (!current) {
-    throw new Error('Participant field not found');
+    throw new Error('Field not found');
   }
-  await db(connection).query(
-    `UPDATE participant SET field_answers = field_answers - $1 WHERE field_answers ? $1`,
-    [code]
-  );
+  for (const table of ['participant', 'registration']) {
+    await db(connection).query(
+      `UPDATE ${table} SET field_answers = field_answers - $1 WHERE field_answers ? $1`,
+      [code]
+    );
+  }
   for (const table of ['cart_item_registration', 'order_item_registration']) {
     await db(connection).query(
       `UPDATE ${table}

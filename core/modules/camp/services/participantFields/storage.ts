@@ -11,6 +11,8 @@ import type { Queryable } from './organiserFields.js';
 // (cart_item_registration / order_item_registration extra_data), except the
 // answers of a field with its own column: an order line doesn't copy those
 // (#249), the participant keeps them.
+// The answers to registration fields are on the registration instead
+// (registration.field_answers, registrationAnswers.ts), never on the participant.
 
 export const FIELD_ANSWERS_COLUMN = 'field_answers';
 

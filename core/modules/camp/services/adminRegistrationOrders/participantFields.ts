@@ -4,7 +4,8 @@ import type { ParticipantFieldTarget } from '../participantFields/definitions.js
 import {
   collectAnswers,
   fieldsToAsk,
-  getParticipantFieldDefinitions
+  getParticipantFieldDefinitions,
+  registrationFieldsToAsk
 } from '../participantFields/fieldService.js';
 import { readParticipantAnswers, readStoredAnswers } from '../participantFields/storage.js';
 import { loadFieldTarget } from '../participantFields/target.js';
@@ -52,7 +53,15 @@ export async function getAdminParticipantFields(
 }
 
 /**
- * The answers to store on the registration: the fields asked for this
+ * The registration fields for a new registration (GLOSSARY.md): always empty,
+ * also when the participant was registered before. Never required here.
+ */
+export async function getAdminRegistrationFields(connection: PoolClient): Promise<AdminParticipantField[]> {
+  return (await registrationFieldsToAsk(connection)).map((field) => ({ ...field, required: false, value: '' }));
+}
+
+/**
+ * The answers to store on the registration: the participant and registration fields asked for this
  * variant that were filled in, checked and normalised as at checkout (a date
  * typed as DD-MM-YYYY becomes YYYY-MM-DD). Nothing is required in the admin.
  * A hidden answer (prefilled as shown) left as it was keeps the
@@ -67,7 +76,7 @@ export async function collectAdminParticipantAnswers(
   const target = await targetFor(connection, variant.product_id, variant.product_variant_id);
   const kept = participant ? readStoredAnswers(participant, await getParticipantFieldDefinitions()) : null;
   try {
-    return await collectAnswers(values ?? {}, target, { enforceRequired: false, kept });
+    return await collectAnswers(values ?? {}, target, { enforceRequired: false, kept, connection });
   } catch (e) {
     // An invalid answer (e.g. "Date of Birth: enter a valid date")
     throw new AdminRegistrationOrderError('INVALID_INPUT', (e as Error).message);

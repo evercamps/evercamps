@@ -1,0 +1,32 @@
+extend type BookableVariant {
+  """
+  The registration fields (GLOSSARY) to ask when registering for this
+  variant, in order, after the participant fields
+  """
+  registrationFields: [AskedParticipantField!]!
+}
+
+extend type CartItem {
+  """
+  The registration fields asked for this item, in order, after the
+  participant fields. Their answers are in the registration's extraData too.
+  """
+  registrationFields: [AskedParticipantField!]!
+}
+
+extend type Registration {
+  """
+  Every asked registration field, plus every one that still has an answer,
+  with this registration's current answer. Only for an admin user or the
+  participant's own customer; empty for anyone else.
+  """
+  fieldAnswers: [ParticipantFieldAnswer!]!
+}
+
+extend type OrderItemRegistration {
+  """
+  As Registration.fieldAnswers: the registration's current answers, not what
+  was entered when the order was placed
+  """
+  fieldAnswers: [ParticipantFieldAnswer!]!
+}

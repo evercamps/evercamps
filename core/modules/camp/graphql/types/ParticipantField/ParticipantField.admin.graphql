@@ -1,5 +1,5 @@
 """
-A participant field with its Camp settings, for the Camp settings page
+A participant or registration field with its Camp settings, for the Camp settings page
 """
 type ParticipantFieldSetting {
   code: String!

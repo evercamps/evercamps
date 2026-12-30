@@ -9,8 +9,9 @@ import type { ParticipantFieldWithSetting } from '../participantFields/settings.
 // sensitive field (GLOSSARY.md), whatever its Camp settings state, headed with
 // its label (the organiser's override included). The membership number only
 // while member prices are on. Checkout fields are never a column.
+// Registration fields have their own group and key prefix.
 
-export const EXPORT_GROUPS = ['registration', 'participant', 'participant_fields', 'customer', 'order'] as const;
+export const EXPORT_GROUPS = ['registration', 'participant', 'participant_fields', 'registration_fields', 'customer', 'order'] as const;
 export type ExportGroup = (typeof EXPORT_GROUPS)[number];
 
 export interface ExportColumn {
@@ -22,6 +23,8 @@ export interface ExportColumn {
 
 // The key prefix of a participant field column, followed by the field code
 export const FIELD_KEY_PREFIX = 'field.';
+// The same for a registration field column
+export const REGISTRATION_FIELD_KEY_PREFIX = 'registration_field.';
 
 const BEFORE_FIELDS: ExportColumn[] = [
   { key: 'registration.id', heading: 'ID', group: 'registration' },
@@ -66,19 +69,48 @@ export function fieldCodeOf(key: string): string | null {
   return key.startsWith(FIELD_KEY_PREFIX) ? key.slice(FIELD_KEY_PREFIX.length) : null;
 }
 
+/** The field code of a registration field column key, or null. */
+export function registrationFieldCodeOf(key: string): string | null {
+  return key.startsWith(REGISTRATION_FIELD_KEY_PREFIX) ? key.slice(REGISTRATION_FIELD_KEY_PREFIX.length) : null;
+}
+
 /**
  * Every column to offer, in export order. `fields` are the participant
- * fields with their Camp settings, in position order (listParticipantFields).
+ * fields with their Camp settings, in position order (listParticipantFields);
+ * `registrationFields` the registration fields (listRegistrationFields).
  */
 export function buildExportableColumns(
   fields: Pick<ParticipantFieldWithSetting, 'code' | 'label' | 'sensitive'>[],
-  memberPricesOn: boolean
+  memberPricesOn: boolean,
+  registrationFields: Pick<ParticipantFieldWithSetting, 'code' | 'label'>[] = []
 ): ExportColumn[] {
   const fieldColumns: ExportColumn[] = fields
     .filter((field) => field.sensitive !== true)
     .filter((field) => memberPricesOn || field.code !== MEMBERSHIP_NUMBER_FIELD)
     .map((field) => ({ key: fieldKey(field.code), heading: field.label, group: 'participant_fields' }));
-  return [...BEFORE_FIELDS, ...fieldColumns, ...AFTER_FIELDS];
+  const registrationFieldColumns: ExportColumn[] = registrationFields.map((field) => ({
+    key: `${REGISTRATION_FIELD_KEY_PREFIX}${field.code}`,
+    heading: field.label,
+    group: 'registration_fields'
+  }));
+  return [...BEFORE_FIELDS, ...fieldColumns, ...registrationFieldColumns, ...AFTER_FIELDS];
+}
+
+/**
+ * The headings of the chosen columns. A registration field may have the same
+ * label as a participant field ("Remarks"): when both are chosen, the
+ * registration field's heading says so.
+ */
+export function columnHeadings(columns: ExportColumn[]): string[] {
+  const normalised = (heading: string) => heading.trim().toLowerCase();
+  const others = new Set(
+    columns.filter((column) => column.group !== 'registration_fields').map((column) => normalised(column.heading))
+  );
+  return columns.map((column) =>
+    column.group === 'registration_fields' && others.has(normalised(column.heading))
+      ? `${column.heading} (registration)`
+      : column.heading
+  );
 }
 
 export class RegistrationExportError extends Error {

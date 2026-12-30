@@ -1,0 +1,13 @@
+extend type Registration {
+  """
+  Where the organiser saves this registration's answers
+  """
+  saveFieldAnswersApi: String!
+}
+
+extend type Query {
+  """
+  Every registration field with its Camp settings, in position order
+  """
+  registrationFieldSettings: [ParticipantFieldSetting!]!
+}

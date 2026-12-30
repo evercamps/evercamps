@@ -8,7 +8,12 @@ import {
   type ParticipantFieldType
 } from './definitions.js';
 import { loadOrganiserFields } from './organiserFields.js';
-import { getFieldSettings, mergeFieldSettings, type ParticipantFieldWithSetting } from './settings.js';
+import {
+  getFieldSettings,
+  mergeFieldSettings,
+  type ParticipantFieldWithSetting,
+  REGISTRATION_FIELDS_SETTING
+} from './settings.js';
 
 // The participant field service (#225, ADR-0009). Two operations:
 //
@@ -23,6 +28,11 @@ import { getFieldSettings, mergeFieldSettings, type ParticipantFieldWithSetting 
 // Used by add-to-cart, cart edit, the admin participant page and the account
 // page. "Required" applies only when registering (add-to-cart, cart edit),
 // not on the admin participant and account pages.
+//
+// Registration fields (GLOSSARY.md) go through the same service. They have
+// their own list (registrationFieldsToAsk), so they never show up where the
+// participant is meant; only collectAnswers takes both, because a request to
+// register someone answers both.
 
 export interface AskedParticipantField {
   code: string;
@@ -50,6 +60,22 @@ export async function getParticipantFieldDefinitions(connection: unknown = pool)
 /** Every field with its Camp settings (state, label, position), in order. */
 export async function listParticipantFields(connection: unknown = pool): Promise<ParticipantFieldWithSetting[]> {
   return mergeFieldSettings(await getParticipantFieldDefinitions(connection), await getFieldSettings());
+}
+
+/** The definitions of the organiser's registration fields. */
+export async function getRegistrationFieldDefinitions(
+  connection: unknown = pool
+): Promise<ParticipantFieldDefinition[]> {
+  const codes = new Set(getRegisteredParticipantFields().map((field) => field.code));
+  return (await loadOrganiserFields(connection, 'registration')).filter((field) => !codes.has(field.code));
+}
+
+/** Every registration field with its Camp settings, in order. */
+export async function listRegistrationFields(connection: unknown = pool): Promise<ParticipantFieldWithSetting[]> {
+  return mergeFieldSettings(
+    await getRegistrationFieldDefinitions(connection),
+    await getFieldSettings(REGISTRATION_FIELDS_SETTING)
+  );
 }
 
 function toAsked(field: ParticipantFieldWithSetting): AskedParticipantField {
@@ -98,6 +124,14 @@ export async function fieldsToAsk(target: ParticipantFieldTarget | null): Promis
   return (await resolveFieldsToAsk(target)).map(({ asked }) => asked);
 }
 
+/**
+ * The registration fields to ask, in order, after the participant fields.
+ * They have no condition: every camp asks the same ones.
+ */
+export async function registrationFieldsToAsk(connection: unknown = pool): Promise<AskedParticipantField[]> {
+  return (await resolveFieldsToAsk(null, await listRegistrationFields(connection))).map(({ asked }) => asked);
+}
+
 function toValues(source: unknown): Record<string, unknown> {
   if (typeof source === 'string') {
     try {
@@ -137,6 +171,8 @@ export interface CollectOptions {
   // The answers this registration kept so far (cart edit), as stored: a
   // hidden field posted back as shown keeps its answer.
   kept?: Record<string, unknown> | null;
+  // Where the organiser's fields are read, e.g. inside a transaction
+  connection?: unknown;
 }
 
 /** A field whose kept answer is never given back, only shown (display). */
@@ -154,19 +190,20 @@ function isShownValue(text: string, shown: string): boolean {
 
 /**
  * The answers to keep from a request body (or a registration's extra data)
- * for the fields asked for this target. Throws a message for the parent when
+ * for the participant and registration fields asked for this target. Throws a message for the parent when
  * a required answer is missing or an answer is invalid. Answers for fields
  * that are not asked are ignored; empty optional answers are skipped.
  */
 export async function collectAnswers(
   source: unknown,
   target: ParticipantFieldTarget | null,
-  { enforceRequired = true, kept = null }: CollectOptions = {}
+  { enforceRequired = true, kept = null, connection = pool }: CollectOptions = {}
 ): Promise<ParticipantAnswers> {
   const values = toValues(source);
   const keptValues = toValues(kept);
   const collected: ParticipantAnswers = {};
-  for (const { asked, definition } of await resolveFieldsToAsk(target)) {
+  const fields = [...(await listParticipantFields(connection)), ...(await listRegistrationFields(connection))];
+  for (const { asked, definition } of await resolveFieldsToAsk(target, fields)) {
     const text = answerText(values[asked.code]);
     if (isHiddenField(definition)) {
       const keptAnswer = answerText(keptValues[asked.code]);
@@ -199,10 +236,14 @@ export interface ParticipantFieldWithAnswer extends AskedParticipantField {
  * field that still has an answer whatever its state, so no data is hidden.
  * A field whose condition rules it out everywhere (the membership number
  * while member prices are off, ADR-0006) stays hidden. Required is shown but
- * never enforced there.
+ * never enforced there. With `fields`: the same for the registration fields of
+ * one registration.
  */
-export async function fieldsWithAnswers(answers: Record<string, string>): Promise<ParticipantFieldWithAnswer[]> {
-  const all = await listParticipantFields();
+export async function fieldsWithAnswers(
+  answers: Record<string, string>,
+  fields?: ParticipantFieldWithSetting[]
+): Promise<ParticipantFieldWithAnswer[]> {
+  const all = fields ?? (await listParticipantFields());
   const asked = new Map((await resolveFieldsToAsk(null, all)).map((entry) => [entry.asked.code, entry.asked]));
   const result: ParticipantFieldWithAnswer[] = [];
   for (const field of all) {
@@ -228,6 +269,8 @@ export interface EditOptions {
   // field posted back as shown is left as it is.
   shownAnswers?: Record<string, string>;
   enforceRequired?: boolean;
+  // The fields that can be edited; default: the participant fields
+  fields?: ParticipantFieldWithSetting[];
 }
 
 /**
@@ -240,11 +283,11 @@ export interface EditOptions {
  */
 export async function collectEditedAnswers(
   source: unknown,
-  { answeredCodes, shownAnswers = {}, enforceRequired = false }: EditOptions = {}
+  { answeredCodes, shownAnswers = {}, enforceRequired = false, fields }: EditOptions = {}
 ): Promise<Record<string, string | null>> {
   const values = toValues(source);
   const answered = new Set(answeredCodes ?? Object.keys(shownAnswers));
-  const all = await listParticipantFields();
+  const all = fields ?? (await listParticipantFields());
   const asked = new Map((await resolveFieldsToAsk(null, all)).map((entry) => [entry.asked.code, entry]));
   const edited: Record<string, string | null> = {};
   const posted = (code: string) => Object.prototype.hasOwnProperty.call(values, code);

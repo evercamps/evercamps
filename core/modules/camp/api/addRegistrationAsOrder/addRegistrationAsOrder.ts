@@ -51,6 +51,7 @@ export default async (request: EvercampsRequest, response: Response, _next: Next
       variantId: toId(body.variantId),
       price: body.price,
       participantFields: body.participantFields ?? null,
+      registrationFields: body.registrationFields ?? null,
       checkoutFields: body.checkoutFields ?? null,
       customer: customerChoice(body),
       customerPhone: body.customerPhone ?? null,

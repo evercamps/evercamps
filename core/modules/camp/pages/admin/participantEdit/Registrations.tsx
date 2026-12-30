@@ -14,6 +14,7 @@ import { useQuery } from 'urql';
 
 import './Registrations.scss';
 import AddRegistrations from '@components/admin/camp/participantEdit/AddRegistrations.jsx';
+import RegistrationAnswers from '@components/admin/camp/participantEdit/RegistrationAnswers';
 import Spinner from '@components/Spinner';
 
 const RegistrationsQuery = `
@@ -35,6 +36,17 @@ const RegistrationsQuery = `
         orderEditUrl
         takeOffApi
         takeOffPreviewApi
+        saveFieldAnswersApi
+        fieldAnswers {
+          code
+          label
+          type
+          options
+          placeholder
+          required
+          drawnByPlugin
+          value
+        }
       }
     }
   }
@@ -286,6 +298,11 @@ export default function Registrations({
                               'No order'
                             )}
                           </div>
+                          <RegistrationAnswers
+                            fields={r.fieldAnswers}
+                            saveApi={r.saveFieldAnswersApi}
+                            onSaved={() => reexecuteQuery({ requestPolicy: 'network-only' })}
+                          />
                         </div>
                         <div className="col-span-2 text-right">
                           <a

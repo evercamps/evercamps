@@ -1,5 +1,16 @@
+import { participantFieldAnswerLines } from '@components/common/ParticipantFieldInputs';
 import PropTypes from 'prop-types';
 import React from 'react';
+
+// The registration's current answers to the registration fields, read-only;
+// they are edited on the participant page.
+function answerLines(registration) {
+  const fields = registration.fieldAnswers ?? [];
+  return participantFieldAnswerLines(
+    fields,
+    Object.fromEntries(fields.map((field) => [field.code, field.value]))
+  );
+}
 
 export function Name({ name, productSku, productUrl, variantLabel, registrations = [] }) {
   return (
@@ -41,7 +52,13 @@ export function Name({ name, productSku, productUrl, variantLabel, registrations
                       {reg.firstName} {reg.lastName}
                     </span>
                   )}
-                </div>              
+                </div>
+                {answerLines(reg).map((line) => (
+                  <div key={line.code} className="whitespace-pre-line">
+                    <span className="font-semibold">{line.label}: </span>
+                    {line.text}
+                  </div>
+                ))}
               </div>
             ))}
           </div>

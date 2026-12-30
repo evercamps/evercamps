@@ -5,7 +5,7 @@ import { memberPricesEnabled } from '../memberPricesSetting.js';
 import { AdminCheckoutField, getAdminCheckoutFields } from './checkoutFields.js';
 import { findCustomerByEmail, participantCustomerOf } from './customer.js';
 import { AdminRegistrationOrderError } from './errors.js';
-import { AdminParticipantField, getAdminParticipantFields } from './participantFields.js';
+import { AdminParticipantField, getAdminParticipantFields, getAdminRegistrationFields } from './participantFields.js';
 import { describeRegistration, freeSeats, inTransaction, loadVariant } from './shared.js';
 import type { AdminServiceOptions } from './addRegistrationAsOrder.js';
 
@@ -94,6 +94,8 @@ export interface RegistrationOrderDraft {
     full: boolean;
   } | null;
   participantFields: AdminParticipantField[];
+  /** Asked after the participant fields, always empty */
+  registrationFields: AdminParticipantField[];
   /** For the customer given (or the participant's own); asked for a new order */
   checkoutFields: AdminCheckoutField[];
   /** The customer that already has the email asked about, if any */
@@ -171,6 +173,7 @@ export async function getRegistrationOrderDraft(
       },
       variant,
       participantFields: await getAdminParticipantFields(connection, participant, variantRow),
+      registrationFields: await getAdminRegistrationFields(connection),
       checkoutFields: await getAdminCheckoutFields(customerId, variantRow?.product_id ?? null),
       emailCustomer: emailRow ? await wizardCustomer(connection, emailRow.customer_id) : null
     };

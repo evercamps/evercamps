@@ -17,7 +17,8 @@ interface Props<T extends BaseRegistration> {
   loading?: boolean;
   onCancel: () => void;
   onSubmit: () => void;
-  // The participant fields asked for the item's variant (#225)
+  // The participant fields asked for the item's variant (#225), then the
+  // registration fields
   fields?: AskedParticipantField[];
 }
 

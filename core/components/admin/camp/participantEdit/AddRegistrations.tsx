@@ -1,3 +1,4 @@
+import { AnswerInput, type AnswerField, TextInput } from '@components/admin/camp/participantEdit/AnswerInput';
 import CustomerSelector from '@components/admin/camp/participantEdit/CustomerSelector';
 import RegistrationSkuSelector from '@components/admin/promotion/couponEdit/RegistrationSkuSelector';
 import { Checkbox } from '@components/form/fields/Checkbox';
@@ -6,7 +7,6 @@ import { Tabs } from '@components/form/fields/Tabs';
 import React from 'react';
 import { toast } from 'react-toastify';
 import { useClient } from 'urql';
-import { formatDateText, maskDateText } from '../../../../lib/util/dateText.js';
 
 // "Add registration" on the participant page (ADR-0010): a short wizard that
 // follows the storefront - product, participant, customer, then order and
@@ -40,17 +40,6 @@ interface FieldDefinition {
   hint?: string;
 }
 
-// A participant field as the storefront asks it (#225); prefilled from the
-// participant, dates as YYYY-MM-DD.
-interface WizardParticipantField {
-  code: string;
-  label: string;
-  type: 'text' | 'long_text' | 'date' | 'choice' | 'yes_no';
-  options: string[];
-  placeholder?: string | null;
-  value?: string;
-}
-
 interface WizardCustomer {
   customerId: number;
   fullName: string | null;
@@ -76,7 +65,9 @@ interface Draft {
     freeSeats: number | null;
     full: boolean;
   } | null;
-  participantFields: WizardParticipantField[];
+  participantFields: AnswerField[];
+  // About this registration only (e.g. remarks): always start empty
+  registrationFields: AnswerField[];
   checkoutFields: FieldDefinition[];
   emailCustomer: WizardCustomer | null;
 }
@@ -176,126 +167,6 @@ function WizardCard({
   );
 }
 
-function TextInput({
-  label,
-  value,
-  onChange,
-  placeholder,
-  hint,
-  type = 'text',
-  inputMode
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  hint?: string;
-  // Only text, email, password and tel get the form styles (Field.scss):
-  // other types sit under the field border and can't be clicked.
-  type?: 'text' | 'email' | 'password' | 'tel';
-  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
-}) {
-  return (
-    <div className="form-field-container mb-4">
-      <label>{label}</label>
-      <div className="field-wrapper flex flex-grow">
-        <input
-          type={type}
-          inputMode={inputMode}
-          value={value}
-          placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        <div className="field-border" />
-      </div>
-      {hint && <p className="text-textSubdued text-sm mt-1">{hint}</p>}
-    </div>
-  );
-}
-
-function SelectInput({
-  label,
-  value,
-  onChange,
-  options
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; text: string }[];
-}) {
-  return (
-    <div className="form-field-container dropdown mb-4">
-      <label>{label}</label>
-      <div className="field-wrapper flex flex-grow items-baseline">
-        <select className="form-field" value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">-</option>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.text}
-            </option>
-          ))}
-        </select>
-        <div className="field-border" />
-      </div>
-    </div>
-  );
-}
-
-// One participant field, drawn by its type. A date is typed as DD-MM-YYYY;
-// the server turns it into YYYY-MM-DD.
-function ParticipantFieldInput({
-  field,
-  value,
-  onChange
-}: {
-  field: WizardParticipantField;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  switch (field.type) {
-    case 'date':
-      return (
-        <TextInput
-          label={field.label}
-          value={formatDateText(value)}
-          placeholder={field.placeholder || 'DD-MM-YYYY'}
-          onChange={(typed) => onChange(maskDateText(typed))}
-        />
-      );
-    case 'choice':
-      return (
-        <SelectInput
-          label={field.label}
-          value={value}
-          onChange={onChange}
-          options={field.options.map((option) => ({ value: option, text: option }))}
-        />
-      );
-    case 'yes_no':
-      return (
-        <SelectInput
-          label={field.label}
-          value={value}
-          onChange={onChange}
-          options={[
-            { value: 'yes', text: 'Yes' },
-            { value: 'no', text: 'No' }
-          ]}
-        />
-      );
-    default:
-      return (
-        <TextInput
-          label={field.label}
-          value={value}
-          placeholder={field.placeholder ?? undefined}
-          onChange={onChange}
-        />
-      );
-  }
-}
-
 function Actions({ children }: { children: React.ReactNode }) {
   return <div className="flex justify-end gap-4 mt-8">{children}</div>;
 }
@@ -313,6 +184,7 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
 
   // 2. Participant
   const [participantValues, setParticipantValues] = React.useState<Record<string, string>>({});
+  const [registrationValues, setRegistrationValues] = React.useState<Record<string, string>>({});
 
   // 3. Customer
   const [customerMode, setCustomerMode] = React.useState<'participant' | 'existing' | 'new'>('participant');
@@ -366,6 +238,7 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
         values[f.code] = f.value ?? '';
       });
       setParticipantValues(values);
+      setRegistrationValues({});
       setCustomerMode(d.participant.customer ? 'participant' : 'existing');
       setStep(d.variant?.full ? 'full' : 'participant');
     } catch (e: any) {
@@ -473,6 +346,7 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
           variantId,
           price: price.trim() === '' ? null : price,
           participantFields: participantValues,
+          registrationFields: registrationValues,
           checkoutFields: target === 'new' ? checkoutValues : {},
           customer: customerPayload(),
           customerPhone: customerPhone || null,
@@ -579,16 +453,32 @@ function AddRegistrations({ participantId, draftApi, addApi, openOrdersApiTempla
         onBack={() => setStep(variants.length > 1 ? 'variant' : 'product')}
         onClose={closeModal}
       >
-        {draft.participantFields.length === 0 && <p className="mb-4">No participant fields are asked.</p>}
+        {draft.participantFields.length === 0 && draft.registrationFields.length === 0 && (
+          <p className="mb-4">No participant or registration fields are asked.</p>
+        )}
         {draft.participantFields.length > 0 && (
           <p className="text-textSubdued mb-4">Filled in from the participant. Nothing is required here.</p>
         )}
         {draft.participantFields.map((field) => (
-          <ParticipantFieldInput
+          <AnswerInput
             key={field.code}
             field={field}
             value={participantValues[field.code] ?? ''}
             onChange={(value) => setParticipantValues({ ...participantValues, [field.code]: value })}
+          />
+        ))}
+        {draft.registrationFields.length > 0 && (
+          <>
+            <h4 className="mb-2">This registration</h4>
+            <p className="text-textSubdued mb-4">Kept with this registration only, not with the participant.</p>
+          </>
+        )}
+        {draft.registrationFields.map((field) => (
+          <AnswerInput
+            key={field.code}
+            field={field}
+            value={registrationValues[field.code] ?? ''}
+            onChange={(value) => setRegistrationValues({ ...registrationValues, [field.code]: value })}
           />
         ))}
         <Actions>

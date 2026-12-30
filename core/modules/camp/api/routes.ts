@@ -160,7 +160,8 @@ export const routes: RouteDefinition[] = [
     ],
   },
 
-  // Participant fields (#225): organiser fields on Camp settings
+  // Organiser fields on Camp settings (#225): participant fields, and
+  // registration fields (created with subject "registration")
   {
     routeId: 'createParticipantField',
     region: 'api',
@@ -201,6 +202,19 @@ export const routes: RouteDefinition[] = [
     middleware: [
       { id: 'bodyParser', after: ['context'], before: ['auth'] },
       { id: 'eraseParticipantFieldAnswers', after: ['escapeHtml'], before: ['apiResponse'] },
+    ],
+  },
+
+  // The participant page: the organiser edits one registration's answers to
+  // the registration fields
+  {
+    routeId: 'updateRegistrationFields',
+    region: 'api',
+    path: '/registrations/:id/fields',
+    methods: ['PATCH'],
+    middleware: [
+      { id: 'bodyParser', after: ['context'], before: ['auth'] },
+      { id: 'updateRegistrationFields', after: ['escapeHtml'], before: ['apiResponse'] },
     ],
   },
 

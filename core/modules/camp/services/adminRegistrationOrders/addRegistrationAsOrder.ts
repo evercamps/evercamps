@@ -50,6 +50,8 @@ export interface AddRegistrationInput {
   price?: number | string | null;
   /** Participant field answers (see participantFields.ts) */
   participantFields?: Record<string, unknown> | null;
+  /** Registration field answers, about this registration only */
+  registrationFields?: Record<string, unknown> | null;
   /** Checkout field answers; only used when a new order is created */
   checkoutFields?: Record<string, unknown> | null;
   /** Default: the participant's own customer */
@@ -273,7 +275,12 @@ async function addRegistrationAsOrderFunc(
     input.customer,
     input.customerPhone
   );
-  const answers = await collectAdminParticipantAnswers(connection, input.participantFields, variant, participant);
+  const answers = await collectAdminParticipantAnswers(
+    connection,
+    { ...input.participantFields, ...input.registrationFields },
+    variant,
+    participant
+  );
 
   // An open order to add to: checked before anything is written for it
   const openOrder =

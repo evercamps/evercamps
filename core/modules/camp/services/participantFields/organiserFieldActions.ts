@@ -1,6 +1,6 @@
 import { commit, rollback, startTransaction } from '@evershop/postgres-query-builder';
 import { getConnection } from '../../../../lib/postgres/connection.js';
-import { getRegisteredParticipantFields, type ParticipantFieldDefinition } from './definitions.js';
+import { getRegisteredParticipantFields, type FieldSubject, type ParticipantFieldDefinition } from './definitions.js';
 import type { OrganiserFieldInput } from './organiserFieldInput.js';
 import {
   createOrganiserField,
@@ -9,9 +9,11 @@ import {
   findOrganiserField,
   updateOrganiserField
 } from './organiserFields.js';
-import { getFieldSettings } from './settings.js';
+import { getFieldSettings, REGISTRATION_FIELDS_SETTING } from './settings.js';
 
 // The organiser field actions of Camp settings, each in its own transaction.
+// They serve participant fields and registration fields: a code belongs to one
+// field only, so only creating one needs to know what it is about.
 
 async function inTransaction<T>(work: (connection: unknown) => Promise<T>): Promise<T> {
   const connection = await getConnection();
@@ -26,14 +28,18 @@ async function inTransaction<T>(work: (connection: unknown) => Promise<T>): Prom
   }
 }
 
-export async function createParticipantField(input: OrganiserFieldInput): Promise<ParticipantFieldDefinition> {
+export async function createParticipantField(
+  input: OrganiserFieldInput,
+  subject: FieldSubject = 'participant'
+): Promise<ParticipantFieldDefinition> {
   // Codes of core and plugin fields, also of plugins switched off now (their
   // setting entries are kept), are never given to an organiser field.
   const taken = [
     ...getRegisteredParticipantFields().map((field) => field.code),
-    ...(await getFieldSettings()).map((entry) => entry.code)
+    ...(await getFieldSettings()).map((entry) => entry.code),
+    ...(await getFieldSettings(REGISTRATION_FIELDS_SETTING)).map((entry) => entry.code)
   ];
-  return inTransaction((connection) => createOrganiserField(connection, input, taken));
+  return inTransaction((connection) => createOrganiserField(connection, input, taken, subject));
 }
 
 export async function updateParticipantField(
@@ -55,7 +61,7 @@ export async function eraseParticipantFieldAnswers(code: string, confirmation: u
   await inTransaction(async (connection) => {
     const field = await findOrganiserField(connection, code);
     if (!field) {
-      throw new Error('Participant field not found');
+      throw new Error('Field not found');
     }
     const typed = typeof confirmation === 'string' ? confirmation.trim().toLowerCase() : '';
     if (typed !== field.label.trim().toLowerCase()) {

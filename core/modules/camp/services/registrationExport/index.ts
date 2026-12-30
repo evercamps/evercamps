@@ -4,14 +4,17 @@ import { formatDateText } from '../../../../lib/util/dateText.js';
 import { getConfig } from '../../../../lib/util/getConfig.js';
 import { getRegistrationsBaseQuery } from '../getRegistrationsBaseQuery.js';
 import { memberPricesEnabled } from '../memberPricesSetting.js';
-import { listParticipantFields } from '../participantFields/fieldService.js';
+import { listParticipantFields, listRegistrationFields } from '../participantFields/fieldService.js';
+import { loadRegistrationAnswers } from '../participantFields/registrationAnswers.js';
 import { readParticipantAnswers } from '../participantFields/storage.js';
 import { applyRegistrationFilters } from '../RegistrationCollection.js';
 import {
   buildExportableColumns,
+  columnHeadings,
   defaultColumnKeys,
   type ExportColumn,
   fieldCodeOf,
+  registrationFieldCodeOf,
   RegistrationExportError,
   selectColumns,
   splitFullName
@@ -21,7 +24,7 @@ import {
 // admin's export dialog use. Two operations:
 //
 // - getExportableColumns: the groups and columns to offer (Registration,
-//   Participant, Participant fields, Customer, Order), each with a stable key
+//   Participant, Participant fields, Registration fields, Customer, Order), each with a stable key
 //   and a heading, plus the columns ticked the first time.
 // - getExportRows: for the grid's filters (keyword, name, product, variant,
 //   as the registrations grid applies them, without pagination) or a list of
@@ -30,7 +33,8 @@ import {
 //   (unknown, a sensitive field, a checkout field) is refused.
 //
 // Values: participant fields from the participant (dedicated column or the
-// JSON store, ADR-0009), never the registration's copy; customer columns from
+// JSON store, ADR-0009), never the registration's copy; registration fields
+// from the registration itself, never the order line's copy; customer columns from
 // the participant's customer and its default address (phone number from that
 // address); order columns from the order the registration came from
 // (ADR-0010). Missing data gives an empty cell (null).
@@ -70,7 +74,11 @@ function db(connection: unknown): Queryable {
 /** The columns to offer, in export order, and the ones ticked the first time. */
 export async function getExportableColumns(connection: unknown = pool): Promise<ExportableColumns> {
   const memberPricesOn = await memberPricesEnabled();
-  const columns = buildExportableColumns(await listParticipantFields(connection), memberPricesOn);
+  const columns = buildExportableColumns(
+    await listParticipantFields(connection),
+    memberPricesOn,
+    await listRegistrationFields(connection)
+  );
   return { columns, defaultKeys: defaultColumnKeys(memberPricesOn) };
 }
 
@@ -184,6 +192,13 @@ function text(value: unknown): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+function answerCell(value: string | undefined, type: string | undefined): string | null {
+  if (value === undefined) {
+    return null;
+  }
+  return type === 'date' ? formatDateText(value) : value;
+}
+
 function amount(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
@@ -222,9 +237,13 @@ function unique(values: (number | null | undefined)[]): number[] {
  */
 export async function getExportRows(connection: unknown, request: ExportRowsRequest): Promise<ExportRows> {
   const fields = await listParticipantFields(connection);
-  const columns = selectColumns(buildExportableColumns(fields, await memberPricesEnabled()), request.keys);
+  const registrationFields = await listRegistrationFields(connection);
+  const columns = selectColumns(
+    buildExportableColumns(fields, await memberPricesEnabled(), registrationFields),
+    request.keys
+  );
   const registrations = await loadRegistrations(connection, request);
-  const result = { columns, headings: columns.map((column) => column.heading) };
+  const result = { columns, headings: columnHeadings(columns) };
   if (registrations.length === 0) {
     return { ...result, rows: [] };
   }
@@ -242,6 +261,10 @@ export async function getExportRows(connection: unknown, request: ExportRowsRequ
     ? await loadCustomers(connection, participantIds)
     : new Map<number, CustomerRow>();
   const orders = groups.has('order') ? await loadOrders(connection, registrationIds) : new Map<number, OrderRow>();
+  const registrationAnswers = groups.has('registration_fields')
+    ? await loadRegistrationAnswers(connection, registrationIds, registrationFields)
+    : new Map<number, Record<string, string>>();
+  const registrationFieldByCode = new Map(registrationFields.map((field) => [field.code, field]));
   const fieldByCode = new Map(fields.map((field) => [field.code, field]));
   const chosenFields = columns
     .map((column) => fieldCodeOf(column.key))
@@ -259,9 +282,14 @@ export async function getExportRows(connection: unknown, request: ExportRowsRequ
     return columns.map((column): ExportCell => {
       const code = fieldCodeOf(column.key);
       if (code !== null) {
-        const value = answers[code];
-        if (value === undefined) return null;
-        return fieldByCode.get(code)?.type === 'date' ? formatDateText(value) : value;
+        return answerCell(answers[code], fieldByCode.get(code)?.type);
+      }
+      const registrationCode = registrationFieldCodeOf(column.key);
+      if (registrationCode !== null) {
+        return answerCell(
+          registrationAnswers.get(Number(registration.registration_id))?.[registrationCode],
+          registrationFieldByCode.get(registrationCode)?.type
+        );
       }
       switch (column.key) {
         case 'registration.id':

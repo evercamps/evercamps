@@ -11,6 +11,8 @@ import {
 // off are kept, so switching the plugin back on restores them.
 
 export const PARTICIPANT_FIELDS_SETTING = 'participant_fields';
+// The same for registration fields (GLOSSARY.md), in their own order
+export const REGISTRATION_FIELDS_SETTING = 'registration_fields';
 // The setting before #225: the configured fields only ({code, label, type,
 // required}). Converted by the camp migration Version-1.0.8.
 export const LEGACY_PARTICIPANT_FIELDS_SETTING = 'participant_checkout_fields';
@@ -73,8 +75,10 @@ export function parseFieldSettings(raw: unknown): ParticipantFieldSettingEntry[]
   return entries;
 }
 
-export async function getFieldSettings(): Promise<ParticipantFieldSettingEntry[]> {
-  return parseFieldSettings(await getSetting<unknown>(PARTICIPANT_FIELDS_SETTING, null));
+export async function getFieldSettings(
+  setting: string = PARTICIPANT_FIELDS_SETTING
+): Promise<ParticipantFieldSettingEntry[]> {
+  return parseFieldSettings(await getSetting<unknown>(setting, null));
 }
 
 /**

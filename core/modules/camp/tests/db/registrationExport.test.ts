@@ -1,5 +1,6 @@
 process.env.ALLOW_CONFIG_MUTATIONS = 'true';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import migrateRegistrationFields from '../../migration/Version-1.0.9.js';
 import type { PoolClient } from '@evershop/postgres-query-builder';
 import pg from 'pg';
 import 'dotenv/config';
@@ -22,6 +23,10 @@ const settings: Record<string, unknown> = {
     { code: 'birth_date', state: 'required', label: 'Geboortedatum', position: 0 },
     // Organiser field switched to Not asked: still exported
     { code: 'allergies_228', state: 'not_asked', label: 'Allergieën', position: 1 }
+  ]),
+  registration_fields: JSON.stringify([
+    { code: 'allergies_228_2', state: 'optional', label: 'Allergieën', position: 0 },
+    { code: 'arrival_228', state: 'optional', position: 1 }
   ])
 };
 jest.unstable_mockModule('../../../setting/services/setting.js', () => ({
@@ -245,6 +250,13 @@ describeDb('registrations export (#228)', () => {
       `INSERT INTO participant_field (code, label, type) VALUES ('allergies_228', 'Allergies', 'long_text')
        ON CONFLICT (code) DO NOTHING`
     );
+    // Registration fields, one with the same label as a participant field
+    await migrateRegistrationFields(client);
+    await client.query(
+      `INSERT INTO participant_field (code, label, type, subject)
+       VALUES ('allergies_228_2', 'Allergies', 'long_text', 'registration'), ('arrival_228', 'Arrival', 'date', 'registration')
+       ON CONFLICT (code) DO NOTHING`
+    );
   });
 
   afterAll(async () => {
@@ -298,6 +310,7 @@ describeDb('registrations export (#228)', () => {
         'registration',
         'participant',
         'participant_fields',
+        'registration_fields',
         'customer',
         'order'
       ]);
@@ -386,6 +399,28 @@ describeDb('registrations export (#228)', () => {
       expect(result.rows).toEqual([
         ['Lucas', null, null, null],
         ['Emma', '01-04-2016', 'Nuts', 'WWSV-1']
+      ]);
+    });
+
+    it("takes registration field values from each registration, never the order line's copy", async () => {
+      const camp = await createCamp();
+      const emma = await createParticipant('Emma', null, { answers: { allergies_228: 'Nuts' } });
+      const week1 = await createRegistration(emma, camp, camp.week1);
+      const week2 = await createRegistration(emma, camp, camp.week2);
+      await client.query(`UPDATE registration SET field_answers = $2::jsonb WHERE registration_id = $1`, [
+        week1,
+        JSON.stringify({ allergies_228_2: 'Brings own lunch', arrival_228: '2027-07-05' })
+      ]);
+      await addOrder(week2, camp, camp.week2, 'pending', 230, { allergies_228_2: 'As entered' });
+
+      const result = await getExportRows(connection, {
+        keys: ['registration.id', 'field.allergies_228', 'registration_field.allergies_228_2', 'registration_field.arrival_228'],
+        filters: byProduct(camp)
+      });
+      expect(result.headings).toEqual(['ID', 'Allergieën', 'Allergieën (registration)', 'Arrival']);
+      expect(result.rows).toEqual([
+        [week2, 'Nuts', null, null],
+        [week1, 'Nuts', 'Brings own lunch', '05-07-2027']
       ]);
     });
 

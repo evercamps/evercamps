@@ -130,6 +130,8 @@ interface BookableVariant {
   memberPrice?: { value: number; text: string } | null;
   // The participant fields to ask for this variant (#225)
   participantFields?: AskedParticipantField[];
+  // The registration fields (about this registration only, e.g. remarks)
+  registrationFields?: AskedParticipantField[];
   startDate?: string | null;
   endDate?: string | null;
   availableSeats?: number | null;
@@ -257,8 +259,9 @@ export default function ProductForm({ product, action, currentCustomer, loginUrl
     bookableVariants.find((variant) => variant.productVariantId === selectedVariantId) ?? null;
   // The participant fields asked for the chosen variant (#225): Camp
   // settings and each field's condition (e.g. the membership number only for
-  // a variant with a member price) are applied by the server.
-  const participantFields = selectedVariant?.participantFields ?? [];
+  // a variant with a member price) are applied by the server. The
+  // registration fields come after them.
+  const fields = [...(selectedVariant?.participantFields ?? []), ...(selectedVariant?.registrationFields ?? [])];
   const isInStock =
     bookableVariants.length > 0
       ? bookableVariants.some((variant) => !variant.soldOut)
@@ -385,7 +388,7 @@ export default function ProductForm({ product, action, currentCustomer, loginUrl
                 customer={currentCustomer}
                 loginUrl={loginUrl}
                 registerUrl={registerUrl}
-                fields={participantFields}
+                fields={fields}
               />
             </div>
           </div>
@@ -425,6 +428,15 @@ export const query = `
           text
         }
         participantFields {
+          code
+          label
+          type
+          options
+          placeholder
+          required
+          drawnByPlugin
+        }
+        registrationFields {
           code
           label
           type

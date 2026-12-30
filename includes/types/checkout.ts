@@ -23,6 +23,8 @@ export interface CartItem {
   variantLabel?: string | null;
   // The participant fields asked for this item's variant (#225)
   participantFields?: AskedParticipantField[];
+  // The registration fields asked, after the participant fields
+  registrationFields?: AskedParticipantField[];
   // The variant has a member price: ask for a membership number (ADR-0006)
   hasMemberPrice?: boolean;
   // The line pays the member price; regularPrice is the variant's normal price

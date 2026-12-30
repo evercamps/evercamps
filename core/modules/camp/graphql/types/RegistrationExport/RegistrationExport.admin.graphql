@@ -8,7 +8,8 @@ type RegistrationExportColumn {
   key: String!
   heading: String!
   """
-  registration, participant, participant_fields, customer or order
+  registration, participant, participant_fields, registration_fields, customer
+  or order
   """
   group: String!
 }

@@ -22,8 +22,10 @@ jest.unstable_mockModule('../../../../lib/postgres/connection.js', () => ({
 }));
 
 let organiserFields: ParticipantFieldDefinition[] = [];
+let registrationFields: ParticipantFieldDefinition[] = [];
 jest.unstable_mockModule('../../services/participantFields/organiserFields.js', () => ({
-  loadOrganiserFields: async () => organiserFields
+  loadOrganiserFields: async (_connection: unknown, subject = 'participant') =>
+    subject === 'registration' ? registrationFields : organiserFields
 }));
 
 const { addProcessor } = await import('../../../../lib/util/registry.js');
@@ -85,7 +87,15 @@ addProcessor<ParticipantFieldDefinition[]>('participantFields', (fields) => [
   { code: 'birth_date', label: 'Another birth date', type: 'text' }
 ]);
 
-const { fieldsToAsk, collectAnswers, collectEditedAnswers, listParticipantFields } = await import(
+const {
+  fieldsToAsk,
+  fieldsWithAnswers,
+  collectAnswers,
+  collectEditedAnswers,
+  listParticipantFields,
+  listRegistrationFields,
+  registrationFieldsToAsk
+} = await import(
   '../../services/participantFields/fieldService.js'
 );
 const { convertLegacyFieldSettings, normaliseFieldSettingsForSave, parseFieldSettings } = await import(
@@ -97,6 +107,8 @@ const { codeFromLabel, uniqueCodeFromLabel, normaliseOrganiserFieldInput } = awa
 const { readParticipantAnswers, readStoredAnswers, displayAnswers, answersForOrderLine, withoutAnswers } = await import(
   '../../services/participantFields/storage.js'
 );
+const { splitRegistrationAnswers } = await import('../../services/participantFields/registrationAnswers.js');
+const { canSeeAnswers } = await import('../../services/participantFields/answerAccess.js');
 
 const camp = { product: { product_id: 1, has_shirt: false }, variant: { product_variant_id: 10, member_price: null } };
 const shirtCamp = { product: { product_id: 2, has_shirt: true }, variant: { product_variant_id: 20, member_price: null } };
@@ -111,6 +123,7 @@ beforeEach(() => {
     delete settings[key];
   }
   organiserFields = [];
+  registrationFields = [];
 });
 
 describe('fieldsToAsk', () => {
@@ -506,5 +519,94 @@ describe('answers on an order line', () => {
         definitions
       )
     ).toEqual({ shirt_size: 'M', unknown: 'x' });
+  });
+});
+
+// Registration fields (GLOSSARY): about one registration, not the participant
+describe('registration fields', () => {
+  const remarks: ParticipantFieldDefinition = {
+    code: 'remarks_2',
+    label: 'Remarks',
+    type: 'long_text',
+    source: 'organiser'
+  };
+  const pickup: ParticipantFieldDefinition = { code: 'pickup', label: 'Pickup', type: 'yes_no', source: 'organiser' };
+
+  function setRegistrationFields(entries: { code: string; state: string }[]) {
+    settings.registration_fields = JSON.stringify(entries.map((entry, position) => ({ position, ...entry })));
+  }
+
+  beforeEach(() => {
+    organiserFields = [{ code: 'remarks', label: 'Remarks', type: 'long_text', source: 'organiser' }];
+    registrationFields = [remarks, pickup];
+    setFields([{ code: 'remarks', state: 'optional' }]);
+    setRegistrationFields([
+      { code: 'pickup', state: 'required' },
+      { code: 'remarks_2', state: 'optional' }
+    ]);
+  });
+
+  it('are asked in their own order and never listed as participant fields', async () => {
+    expect((await registrationFieldsToAsk()).map((f) => [f.code, f.required])).toEqual([
+      ['pickup', true],
+      ['remarks_2', false]
+    ]);
+    expect((await fieldsToAsk(camp)).map((f) => f.code)).toEqual(['remarks']);
+    expect((await listParticipantFields()).map((f) => f.code)).not.toContain('pickup');
+  });
+
+  it('are not asked without a setting', async () => {
+    delete settings.registration_fields;
+    expect(await registrationFieldsToAsk()).toEqual([]);
+  });
+
+  it('are collected together with the participant fields when registering', async () => {
+    expect(await collectAnswers({ remarks: 'Nuts', remarks_2: 'Arrives late', pickup: '1' }, camp)).toEqual({
+      remarks: 'Nuts',
+      remarks_2: 'Arrives late',
+      pickup: 'yes'
+    });
+    await expect(collectAnswers({ remarks: 'Nuts' }, camp)).rejects.toThrow('Pickup is required');
+    expect(await collectAnswers({ remarks: 'Nuts' }, camp, { enforceRequired: false })).toEqual({ remarks: 'Nuts' });
+  });
+
+  it("are kept apart from the participant's answers", () => {
+    expect(
+      splitRegistrationAnswers({ remarks: 'Nuts', remarks_2: 'Arrives late', pickup: '' }, registrationFields)
+    ).toEqual({ registration: { remarks_2: 'Arrives late' }, participant: { remarks: 'Nuts' } });
+  });
+
+  it('stay on the order line copy', async () => {
+    expect(answersForOrderLine({ remarks_2: 'Arrives late', birth_date: '2016-04-01' }, await listParticipantFields()))
+      .toEqual({ remarks_2: 'Arrives late' });
+  });
+
+  it("can't be posted as an edit of the participant", async () => {
+    expect(await collectEditedAnswers({ remarks: 'Milk', remarks_2: 'Leaves early' })).toEqual({ remarks: 'Milk' });
+  });
+
+  it('are edited per registration: nothing required, empty clears, not asked only while answered', async () => {
+    setRegistrationFields([
+      { code: 'pickup', state: 'required' },
+      { code: 'remarks_2', state: 'not_asked' }
+    ]);
+    const fields = await listRegistrationFields();
+    expect(await collectEditedAnswers({ pickup: '', remarks_2: 'x', remarks: 'x' }, { fields })).toEqual({ pickup: null });
+    expect(
+      await collectEditedAnswers({ remarks_2: 'x' }, { fields, shownAnswers: { remarks_2: 'Arrives late' } })
+    ).toEqual({ remarks_2: 'x' });
+    expect((await fieldsWithAnswers({}, fields)).map((f) => f.code)).toEqual(['pickup']);
+    expect((await fieldsWithAnswers({ remarks_2: 'x' }, fields)).map((f) => [f.code, f.asked, f.value])).toEqual([
+      ['pickup', true, null],
+      ['remarks_2', false, 'x']
+    ]);
+  });
+
+  it("are shown to an admin user or the participant's own customer only", () => {
+    expect(canSeeAnswers(5, { user: { id: 1 } })).toBe(true);
+    expect(canSeeAnswers(5, { customer: { customer_id: 5 } })).toBe(true);
+    expect(canSeeAnswers(5, { customer: { customer_id: 6 } })).toBe(false);
+    expect(canSeeAnswers(null, { customer: null })).toBe(false);
+    expect(canSeeAnswers(5, {})).toBe(false);
   });
 });

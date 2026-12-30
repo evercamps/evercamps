@@ -28,11 +28,17 @@ function parseExtraData(extraData?: string): Record<string, unknown> {
   }
 }
 
+// Everything asked for an item: the participant fields (#225), then the
+// registration fields. A registration's extraData holds the answers to both.
+function askedFields(item: CartItem): AskedParticipantField[] {
+  return [...(item.participantFields ?? []), ...(item.registrationFields ?? [])];
+}
+
 export default function Items({ items, setting: { priceIncludingTax } }: Props) {
   const AppContextDispatch = useAppDispatch();
   const modal = useModal();
   const [editingRegistration, setEditingRegistration] = useState<CartItemRegistration | null>(null);
-  // The participant fields asked for the item being edited (#225)
+  // The fields asked for the item being edited
   const [editingFields, setEditingFields] = useState<AskedParticipantField[]>([]);
   const [loading, setLoading] = React.useState(false);
 
@@ -143,7 +149,7 @@ export default function Items({ items, setting: { priceIncludingTax } }: Props) 
                               <div className="font-semibold">Participant {idx + 1}:</div>
                               <div>Name: {reg.firstName} {reg.lastName}</div>
                               {participantFieldAnswerLines(
-                                item.participantFields ?? [],
+                                askedFields(item),
                                 parseExtraData(reg.extraData)
                               ).map((line) => (
                                 <div key={line.code}>
@@ -163,7 +169,7 @@ export default function Items({ items, setting: { priceIncludingTax } }: Props) 
                                   onClick={(e) => {
                                     e.preventDefault();
                                     setEditingRegistration(reg);
-                                    setEditingFields(item.participantFields ?? []);
+                                    setEditingFields(askedFields(item));
                                     modal.openModal();
                                   }}
                                   className="text-textSubdued underline"

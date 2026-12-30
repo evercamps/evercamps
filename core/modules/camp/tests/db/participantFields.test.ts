@@ -2,14 +2,20 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import pg from 'pg';
 import 'dotenv/config';
 import migrateParticipantFields from '../../migration/Version-1.0.8.js';
+import migrateRegistrationFields from '../../migration/Version-1.0.9.js';
 import type { ParticipantFieldDefinition } from '../../services/participantFields/definitions.js';
 import {
   createOrganiserField,
   deleteOrganiserField,
   eraseOrganiserFieldAnswers,
   fieldHasAnswers,
+  loadOrganiserFields,
   updateOrganiserField
 } from '../../services/participantFields/organiserFields.js';
+import {
+  loadRegistrationAnswers,
+  writeRegistrationAnswers
+} from '../../services/participantFields/registrationAnswers.js';
 import {
   fillEmptyParticipantAnswers,
   readParticipantAnswers,
@@ -89,6 +95,7 @@ describeDb('participant field storage and organiser fields (#225)', () => {
   beforeAll(async () => {
     await client.query('BEGIN');
     await migrateParticipantFields(client);
+    await migrateRegistrationFields(client);
     await client.query(`ALTER TABLE cart_item_registration DROP CONSTRAINT IF EXISTS fk_cart_item`);
     await client.query(`ALTER TABLE order_item_registration DROP CONSTRAINT IF EXISTS fk_order_item`);
   });
@@ -208,5 +215,45 @@ describeDb('participant field storage and organiser fields (#225)', () => {
     expect(second.code).toBe('can_swim_225_2');
     const taken = await createOrganiserField(client, { label: 'Birth date', type: 'date' }, ['birth_date']);
     expect(taken.code).toBe('birth_date_2');
+  });
+
+  it('keeps registration fields apart, with codes unique across both kinds', async () => {
+    const participantField = await createOrganiserField(client, { label: 'Remarks 225', type: 'long_text' }, []);
+    const field = await createOrganiserField(client, { label: 'Remarks 225', type: 'long_text' }, [], 'registration');
+    expect(field.code).toBe('remarks_225_2');
+    const codes = async (subject: 'participant' | 'registration') =>
+      (await loadOrganiserFields(client, subject)).map((f) => f.code);
+    expect(await codes('participant')).toContain(participantField.code);
+    expect(await codes('participant')).not.toContain(field.code);
+    expect(await codes('registration')).toContain(field.code);
+    expect(await codes('registration')).not.toContain(participantField.code);
+  });
+
+  it('edits, counts and erases the answers on a registration', async () => {
+    const field = await createOrganiserField(client, { label: 'Pickup 225', type: 'text' }, [], 'registration');
+    const other = await createOrganiserField(client, { label: 'Arrival 225', type: 'text' }, [], 'registration');
+    const participantId = await createParticipant();
+    const { rows: products } = await client.query(
+      `INSERT INTO product (sku, price, type, status) VALUES ($1, 1, 'simple', TRUE) RETURNING product_id`,
+      [`camp-225-${Date.now()}`]
+    );
+    const { rows } = await client.query(
+      `INSERT INTO registration (registration_participant_id, registration_product_id) VALUES ($1, $2)
+       RETURNING registration_id`,
+      [participantId, products[0].product_id]
+    );
+    const id = rows[0].registration_id;
+    const answers = async () => (await loadRegistrationAnswers(client, [id], [field, other])).get(id);
+
+    expect(await answers()).toEqual({});
+    await writeRegistrationAnswers(client, id, { [field.code]: 'By grandma', [other.code]: 'Late' });
+    await writeRegistrationAnswers(client, id, { [other.code]: null });
+    expect(await answers()).toEqual({ [field.code]: 'By grandma' });
+
+    expect(await fieldHasAnswers(client, field.code)).toBe(true);
+    await expect(deleteOrganiserField(client, field.code)).rejects.toThrow("can't be deleted");
+    await eraseOrganiserFieldAnswers(client, field.code);
+    expect(await answers()).toEqual({});
+    await deleteOrganiserField(client, field.code);
   });
 });

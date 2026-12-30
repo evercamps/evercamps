@@ -49,12 +49,13 @@ const GROUP_TITLES: Record<string, string> = {
   registration: _('Registration'),
   participant: _('Participant'),
   participant_fields: _('Participant fields'),
+  registration_fields: _('Registration fields'),
   customer: _('Customer'),
   order: _('Order')
 };
 
-// The fixed columns' headings, translated here; participant fields keep the
-// label from Camp settings that the server sends.
+// The fixed columns' headings, translated here; participant and
+// registration fields keep the label from Camp settings that the server sends.
 const HEADINGS: Record<string, string> = {
   'registration.id': _('ID'),
   'registration.product': _('Product'),

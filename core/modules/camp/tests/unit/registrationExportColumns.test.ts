@@ -1,9 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 import {
   buildExportableColumns,
+  columnHeadings,
   defaultColumnKeys,
   fieldCodeOf,
   RegistrationExportError,
+  registrationFieldCodeOf,
   selectColumns,
   splitFullName
 } from '../../services/registrationExport/columns.js';
@@ -110,5 +112,36 @@ describe('splitFullName / fieldCodeOf', () => {
   it('reads the field code of a participant field key', () => {
     expect(fieldCodeOf('field.birth_date')).toBe('birth_date');
     expect(fieldCodeOf('registration.id')).toBeNull();
+  });
+});
+
+describe('registration fields', () => {
+  const exportable = buildExportableColumns(fields, true, [{ code: 'allergies_2', label: 'allergieën' }, { code: 'pickup', label: 'Pickup' }]);
+
+  it('are their own group after the participant fields, not ticked the first time', () => {
+    const keys = exportable.map((c) => c.key);
+    expect(keys.slice(keys.indexOf('field.allergies'), keys.indexOf('customer.first_name'))).toEqual([
+      'field.allergies',
+      'registration_field.allergies_2',
+      'registration_field.pickup'
+    ]);
+    expect(exportable.find((c) => c.key === 'registration_field.pickup')?.group).toBe('registration_fields');
+    expect(defaultColumnKeys(true).some((key) => key.startsWith('registration_field.'))).toBe(false);
+  });
+
+  it('have a key that is never read as a participant field', () => {
+    expect(fieldCodeOf('registration_field.pickup')).toBeNull();
+    expect(registrationFieldCodeOf('registration_field.pickup')).toBe('pickup');
+    expect(registrationFieldCodeOf('field.pickup')).toBeNull();
+  });
+
+  it('say so in the heading only when a chosen column has the same one', () => {
+    const headings = (keys: string[]) => columnHeadings(selectColumns(exportable, keys));
+    expect(headings(['field.allergies', 'registration_field.allergies_2', 'registration_field.pickup'])).toEqual([
+      'Allergieën',
+      'allergieën (registration)',
+      'Pickup'
+    ]);
+    expect(headings(['registration_field.allergies_2'])).toEqual(['allergieën']);
   });
 });

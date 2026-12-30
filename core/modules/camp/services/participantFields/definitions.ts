@@ -37,6 +37,12 @@ export type ParticipantFieldType = (typeof PARTICIPANT_FIELD_TYPES)[number];
 export const PARTICIPANT_FIELD_STATES = ['not_asked', 'optional', 'required'] as const;
 export type ParticipantFieldState = (typeof PARTICIPANT_FIELD_STATES)[number];
 
+/**
+ * What an organiser field is about (GLOSSARY.md): the participant, or one
+ * registration (a registration field, such as remarks).
+ */
+export type FieldSubject = 'participant' | 'registration';
+
 export type ParticipantFieldSource = 'core' | 'plugin' | 'organiser';
 
 /**

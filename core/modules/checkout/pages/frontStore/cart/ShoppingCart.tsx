@@ -111,6 +111,15 @@ export const query = `
           required
           drawnByPlugin
         }
+        registrationFields {
+          code
+          label
+          type
+          options
+          placeholder
+          required
+          drawnByPlugin
+        }
         regularPrice {
           value
           text
