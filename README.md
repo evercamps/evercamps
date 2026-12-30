@@ -74,7 +74,6 @@ evercamps/
 │   ├── modules/            # One folder per domain (auth, camp, catalog, checkout, cms, customer,
 │   │                        #   mollie, oms, paypal, promotion, setting, stripe, tax, ...)
 │   ├── components/         # Shared React components used across core admin/front-store pages
-│   └── .docs/               # Architecture notes and design docs for maintainers
 ├── includes/              # Framework internals — the engine core/ and plugins run on
 │   ├── bin/                  # CLI entry points: dev, build, start, install, user mgmt, extension loading
 │   ├── lib/                   # Routing, middleware, hooks/registry, widgets, cron, events, webpack, DB connection
