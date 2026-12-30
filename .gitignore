@@ -21,6 +21,7 @@ npm-debug.log
 /content/media
 /content/themes/*
 !/content/themes/.gitkeep
+/content/plugins/event-calendar
 /public
 .DS_Store
 .log

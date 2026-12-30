@@ -47,6 +47,13 @@ or when `resolve` contains `node_modules` (an npm-installed plugin), it requires
 `dist/` folder instead. In practice this means: always ship both a `compile` script and commit
 to running it before a production build.
 
+## Translations
+
+A plugin can bring its own storefront translations: csv files in
+`translations/<language>/` in the plugin folder (not in `src/`), with an English text and its
+translation per line. The shop's own files in `content/translations/<language>/` win when both
+translate the same text. See `includes/lib/webpack/loaders/loadTranslationFromCsv.ts`.
+
 ## Enabling / disabling a plugin
 
 There are two layers:

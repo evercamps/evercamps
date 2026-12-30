@@ -15,3 +15,4 @@ Each client gets its own evercamps deployment, and the storefront theme is picke
 - A theme's `tailwind.config.js` extends the default config instead of replacing its `theme` key.
 - Client theme folders under `content/themes/` are gitignored; the deploy pipeline must clone them before `npm run build`.
 - The same goes for plugins written for one client, such as an importer from that client's old shop: they live in the client's private repository next to its theme, are copied into `content/plugins/` by the deploy pipeline, and are registered only in that deployment's config. Plugins useful to any client, such as `belgian-administration`, stay in this repo.
+- A plugin any shop could use but most don't need, such as `event-calendar`, has its own public repository instead. It is cloned into `content/plugins/<name>` (gitignored) and registered only in the config of deployments that use it. It must not contain client branding, data or copy.
